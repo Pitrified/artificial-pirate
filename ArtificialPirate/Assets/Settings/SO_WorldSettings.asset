@@ -13,7 +13,11 @@ MonoBehaviour:
   m_Name: SO_WorldSettings
   m_EditorClassIdentifier: Game.Gameplay::Game.Gameplay.World.SO_WorldSettings
   _cellSize: 400
-  _islandChance: 0.5
+  _regionCells: 2
+  _openSeaShare: 0.3
+  _settledShare: 0.4
+  _openSeaChance: 0.05
+  _archipelagoChance: 0.9
   _radius: {x: 30, y: 110}
   _peak: {x: 4, y: 40}
   _stretch: 2
@@ -26,6 +30,20 @@ MonoBehaviour:
   _redistribution: 1.6
   _shelfWidth: 25
   _seabed: -20
+  _settledRadius: {x: 120, y: 180}
+  _settledPeak: {x: 10, y: 25}
+  _settledWarp: 0.15
+  _settledCoastWobble: 0.08
+  _stripSize: {x: 100, y: 60}
+  _stripHeight: 2
+  _stripBeach: 10
+  _stripMargin: 15
+  _pierLength: 50
+  _pierWidth: 8
+  _pierInland: 5
+  _pierApproach: 80
+  _pierSide: 40
+  _fixedSettledRadius: 150
   _startRadius: 24
   _startPeak: 8
   _startClearing: 340

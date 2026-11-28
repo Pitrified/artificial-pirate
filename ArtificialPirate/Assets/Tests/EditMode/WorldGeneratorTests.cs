@@ -1,5 +1,6 @@
 namespace Game.Tests.EditMode
 {
+    using System.Reflection;
     using NUnit.Framework;
     using UnityEngine;
     using Game.Gameplay.World;
@@ -7,9 +8,11 @@ namespace Game.Tests.EditMode
     /// <summary>
     /// <see cref="WorldGenerator"/> with the default settings: a seed always gives the same world
     /// and another seed another one, islands reach no further than the next cell and are seabed
-    /// outside their bounds, about the asked share of cells has one, and the start island is at
-    /// the origin in every world, in open water, with the scene's props on land and in water where
-    /// they belong.
+    /// outside their bounds, each region kind has about its share of cells with an island, and the
+    /// start island is at the origin in every world, in open water, with the scene's props on land
+    /// and in water where they belong. A settled region holds one settled island with a low strip
+    /// and deep water at its pier on the lee side and no other island in its way, and every world
+    /// has a settled island just outside the start clearing facing the start.
     /// </summary>
     public sealed class WorldGeneratorTests
     {
@@ -19,6 +22,24 @@ namespace Game.Tests.EditMode
         private const int WindSectorsSeen = 6;
         private const int Span = 20; // cells each way from the origin
         private const float Tolerance = 1e-4f;
+        private const int RegionSpan = 12; // regions each way from the origin
+        private const float BrigDraft = 3.4f;
+        private const float LeeTurnDeg = 180f;
+        private const float StripStep = 5f;
+        private const float StripLowest = 1f;
+        private const float StripHighest = 3f;
+        private const float StripFromRoot = 25f; // metres inland of the root where the strip is fully blended
+        private const float StripFromCentreline = 20f; // the shore bends away from the root further out, so the beach is wider there
+        private const float WaterBeyondRoot = 2f;
+        private const int SearchCells = 4; // cells round a settled island searched for islands in its way
+        private const float GiantHalfLength = 41.5f;
+        private const float AnchoredGiantX = -150f;
+        private const float AnchoredGiantZ = 200f;
+        private const float BrigCircleX = 70f;
+        private const float BrigCircleZ = -70f;
+        private const float BrigCircleRadius = 45f;
+        private const float ShareTolerance = 0.03f;
+        private const float KeepClearShareLoss = 0.15f; // the most an archipelago's share falls to the settled islands' keep-clear areas
 
         private SO_WorldSettings _settings;
 
@@ -117,7 +138,17 @@ namespace Game.Tests.EditMode
                     Assert.That(bounds.xMax, Is.LessThanOrEqualTo(centre.x + 1.5f * cell + Tolerance), $"cell {coord}");
                     Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(centre.y - 1.5f * cell - Tolerance), $"cell {coord}");
                     Assert.That(bounds.yMax, Is.LessThanOrEqualTo(centre.y + 1.5f * cell + Tolerance), $"cell {coord}");
-                    if (x != 0 || z != 0) // the start island has its own size
+                    if (x == 0 && z == 0) // the start island has its own size
+                    {
+                        continue;
+                    }
+                    if (site.Settlement.Settled)
+                    {
+                        Assert.That(site.Radius, Is.InRange(_settings.SettledRadius.x, _settings.SettledRadius.y), $"cell {coord}");
+                        Assert.That(site.Peak, Is.InRange(_settings.SettledPeak.x, _settings.SettledPeak.y), $"cell {coord}");
+                        Assert.AreEqual(1f, site.Stretch, $"cell {coord}");
+                    }
+                    else
                     {
                         Assert.That(site.Radius, Is.LessThanOrEqualTo(_settings.Radius.y), $"cell {coord}");
                         Assert.That(site.Peak, Is.InRange(_settings.Peak.x, _settings.Peak.y), $"cell {coord}");
@@ -171,24 +202,201 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void IslandChance_IsTheShareOfCellsWithAnIsland()
+        public void IslandChance_IsTheRegionKindsShareOfItsCellsWithAnIsland()
         {
-            var world = new WorldGenerator(Seed, _settings);
-            int islands = 0;
-            int cells = 0;
-            for (int x = -Span; x <= Span; x++)
+            typeof(SO_WorldSettings).GetField("_settledShare", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_settings, 0f);
+            (float open, float archipelago) = IslandShares(new WorldGenerator(Seed, _settings));
+
+            Assert.That(open, Is.EqualTo(_settings.OpenSeaChance).Within(ShareTolerance), "open sea");
+            Assert.That(archipelago, Is.EqualTo(_settings.ArchipelagoChance).Within(ShareTolerance), "archipelagos");
+        }
+
+        [Test]
+        public void SettledIslands_TakeOnlyTheirKeepClearAreasFromTheCellsAround()
+        {
+            (float open, float archipelago) = IslandShares(new WorldGenerator(Seed, _settings));
+
+            Assert.That(open, Is.LessThanOrEqualTo(_settings.OpenSeaChance + ShareTolerance), "open sea");
+            Assert.That(archipelago, Is.LessThanOrEqualTo(_settings.ArchipelagoChance + ShareTolerance), "archipelagos");
+            Assert.That(archipelago, Is.GreaterThan(_settings.ArchipelagoChance - KeepClearShareLoss), "archipelagos");
+        }
+
+        [Test]
+        public void RegionKinds_AreTheSameInAnyOrder_AndHaveTheirShares()
+        {
+            var first = new WorldGenerator(Seed, _settings);
+            var second = new WorldGenerator(Seed, _settings);
+            int[] counts = new int[3];
+            int regions = 0;
+
+            for (int x = -RegionSpan; x <= RegionSpan; x++)
             {
-                for (int z = -Span; z <= Span; z++)
+                for (int z = -RegionSpan; z <= RegionSpan; z++)
                 {
-                    cells++;
-                    if (world.TryGetIsland(new CellCoord(x, z), out _))
-                    {
-                        islands++;
-                    }
+                    counts[(int)first.KindOf(new RegionCoord(x, z))]++;
+                    regions++;
+                }
+            }
+            for (int x = RegionSpan; x >= -RegionSpan; x--)
+            {
+                for (int z = RegionSpan; z >= -RegionSpan; z--)
+                {
+                    var region = new RegionCoord(x, z);
+                    Assert.AreEqual(first.KindOf(region), second.KindOf(region), $"{region}");
                 }
             }
 
-            Assert.That((float)islands / cells, Is.EqualTo(_settings.IslandChance).Within(0.05f));
+            Assert.That((float)counts[(int)RegionKind.OpenSea] / regions, Is.EqualTo(_settings.OpenSeaShare).Within(0.08f), "open sea");
+            Assert.That((float)counts[(int)RegionKind.Settled] / regions, Is.EqualTo(_settings.SettledShare).Within(0.08f), "settled");
+        }
+
+        [Test]
+        public void EachSettledRegion_HoldsExactlyOneSettledIsland([Values(1, 777, -42, 2024, 5, 99)] int seed)
+        {
+            var world = new WorldGenerator(seed, _settings);
+            int side = _settings.RegionCells;
+            int settledRegions = 0;
+
+            for (int rx = -RegionSpan; rx <= RegionSpan; rx++)
+            {
+                for (int rz = -RegionSpan; rz <= RegionSpan; rz++)
+                {
+                    var region = new RegionCoord(rx, rz);
+                    int settled = 0;
+                    for (int i = 0; i < side; i++)
+                    {
+                        for (int j = 0; j < side; j++)
+                        {
+                            var cell = new CellCoord(rx * side + i, rz * side + j);
+                            Assert.AreEqual(region, world.RegionAt(cell));
+                            if (world.TryGetIsland(cell, out IslandSite site) && site.Settlement.Settled)
+                            {
+                                settled++;
+                                Assert.IsTrue(world.TryGetSettled(region, out IslandSite recorded), $"{region}");
+                                Assert.AreEqual(recorded.Cell, cell, $"{region}");
+                            }
+                        }
+                    }
+                    bool isSettled = world.KindOf(region) == RegionKind.Settled;
+                    Assert.AreEqual(isSettled ? 1 : 0, settled, $"{region}");
+                    settledRegions += isSettled ? 1 : 0;
+                }
+            }
+
+            Assert.That(settledRegions, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void SettledIsland_HasALowStripAndDeepWaterAtItsPier_OnTheLeeSide([Values(1, 777, -42, 2024, 5, 99)] int seed)
+        {
+            var world = new WorldGenerator(seed, _settings);
+            float lee = Mathf.Repeat(world.WindFromDeg + LeeTurnDeg, 360f);
+            int checkedIslands = 0;
+
+            foreach (IslandSite site in SettledIslands(world))
+            {
+                IslandSettlement settlement = site.Settlement;
+                string id = $"seed {seed}, cell {site.Cell}";
+                Assert.AreEqual(0f, Mathf.DeltaAngle(lee, settlement.BearingDeg), Tolerance, id);
+                Assert.That(Vector2.Dot(settlement.Strip.Centre - site.Centre, settlement.Seaward), Is.GreaterThan(0f), $"{id}: the strip lies on the lee side");
+
+                Assert.That(world.HeightAt(settlement.Root.x, settlement.Root.y), Is.GreaterThan(0f), $"{id}: the root is land");
+                Vector2 beyond = settlement.Root + settlement.Seaward * WaterBeyondRoot;
+                Assert.That(world.HeightAt(beyond.x, beyond.y), Is.LessThanOrEqualTo(0f), $"{id}: the root is at the waterline");
+
+                Vector2 across = new Vector2(-settlement.Seaward.y, settlement.Seaward.x);
+                for (float inland = 0f; inland <= _settings.StripSize.y; inland += StripStep)
+                {
+                    for (float side = -_settings.StripSize.x * 0.5f; side <= _settings.StripSize.x * 0.5f; side += StripStep)
+                    {
+                        Vector2 at = settlement.Root - settlement.Seaward * inland + across * side;
+                        float height = world.HeightAt(at.x, at.y);
+                        Assert.That(height, Is.LessThanOrEqualTo(StripHighest), $"{id}: strip at {inland} m inland, {side} m aside");
+                        if (inland >= StripFromRoot && Mathf.Abs(side) <= StripFromCentreline)
+                        {
+                            Assert.That(height, Is.GreaterThanOrEqualTo(StripLowest), $"{id}: strip at {inland} m inland, {side} m aside");
+                        }
+                    }
+                }
+
+                float halfWidth = _settings.PierWidth * 0.5f;
+                for (float reach = _settings.PierLength * 0.5f; reach <= _settings.PierLength; reach += StripStep)
+                {
+                    foreach (float side in new[] { -halfWidth, 0f, halfWidth })
+                    {
+                        Vector2 at = settlement.Root + settlement.Seaward * reach + across * side;
+                        Assert.That(world.HeightAt(at.x, at.y), Is.LessThanOrEqualTo(-BrigDraft), $"{id}: pier water at {reach} m out, {side} m aside");
+                    }
+                }
+                checkedIslands++;
+            }
+
+            Assert.That(checkedIslands, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void NoOtherIsland_ReachesIntoASettledIslandsKeepClearArea([Values(1, 777, -42, 2024, 5, 99)] int seed)
+        {
+            var world = new WorldGenerator(seed, _settings);
+
+            foreach (IslandSite settled in SettledIslands(world))
+            {
+                for (int dx = -SearchCells; dx <= SearchCells; dx++)
+                {
+                    for (int dz = -SearchCells; dz <= SearchCells; dz++)
+                    {
+                        var cell = new CellCoord(settled.Cell.X + dx, settled.Cell.Z + dz);
+                        if (cell.Equals(settled.Cell) || !world.TryGetIsland(cell, out IslandSite other))
+                        {
+                            continue;
+                        }
+                        Assert.IsFalse(settled.Settlement.KeepClear.Overlaps(other.Bounds), $"seed {seed}: island {cell} in the way of {settled.Cell}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void FixedSettledIsland_IsJustOutsideTheClearing_FacingTheStart([Values(1, 777, -42, 2024)] int seed)
+        {
+            var world = new WorldGenerator(seed, _settings);
+            IslandSite island = world.FixedSettled;
+
+            Assert.IsTrue(world.TryGetIsland(island.Cell, out IslandSite found));
+            Assert.AreEqual(island.Centre, found.Centre);
+            Assert.IsTrue(found.Settlement.Settled);
+            Assert.AreEqual(_settings.FixedSettledRadius, island.Radius, Tolerance);
+            Assert.AreEqual(island.Cell, world.CellAt(island.Centre.x, island.Centre.y));
+
+            Rect b = island.Bounds;
+            var nearest = new Vector2(Mathf.Clamp(0f, b.xMin, b.xMax), Mathf.Clamp(0f, b.yMin, b.yMax));
+            Assert.That(nearest.magnitude, Is.GreaterThanOrEqualTo(_settings.StartClearing), "outside the clearing");
+            Assert.That(nearest.magnitude, Is.LessThan(_settings.StartClearing + 2f), "just outside");
+
+            Vector2 upwind = island.Centre.normalized;
+            float windRad = world.WindFromDeg * Mathf.Deg2Rad;
+            Assert.AreEqual(Mathf.Sin(windRad), upwind.x, Tolerance, "upwind of the origin");
+            Assert.AreEqual(Mathf.Cos(windRad), upwind.y, Tolerance, "upwind of the origin");
+            Assert.That(Vector2.Dot(island.Settlement.Seaward, -upwind), Is.GreaterThan(1f - Tolerance), "the pier faces the start");
+            Assert.That(island.Settlement.Strip.Centre.magnitude, Is.LessThan(island.Centre.magnitude), "the strip is on the start's side");
+
+            Assert.IsTrue(world.TryGetSettled(world.RegionAt(island.Cell), out IslandSite regional));
+            Assert.AreEqual(island.Cell, regional.Cell);
+        }
+
+        [Test]
+        public void FixedSettledIsland_IsClearOfTheAnchoredShips([Values(1, 777, -42, 2024)] int seed)
+        {
+            var world = new WorldGenerator(seed, _settings);
+            IslandSettlement settlement = world.FixedSettled.Settlement;
+            var giant = new Vector2(AnchoredGiantX, AnchoredGiantZ);
+            var brig = new Vector2(BrigCircleX, BrigCircleZ);
+
+            foreach (OrientedRect rect in new[] { settlement.Strip, settlement.Pier })
+            {
+                Assert.That(rect.DistanceOutside(giant), Is.GreaterThan(GiantHalfLength));
+                Assert.That(rect.DistanceOutside(brig), Is.GreaterThan(BrigCircleRadius));
+            }
         }
 
         [Test]
@@ -217,6 +425,49 @@ namespace Game.Tests.EditMode
             Assert.That(world.HeightAt(0f, 40f), Is.LessThan(-2f), "the floating props are in water");
             Assert.That(world.HeightAt(0f, 55f), Is.LessThan(-10f), "the sloop starts in deep water");
             Assert.That(world.HeightAt(-35f, 70f), Is.LessThan(-10f), "the brig lies in deep water");
+        }
+
+        /// <summary>The share of cells with an island in the open sea regions, and in the archipelagos.</summary>
+        private (float open, float archipelago) IslandShares(WorldGenerator world)
+        {
+            int openCells = 0;
+            int openIslands = 0;
+            int archipelagoCells = 0;
+            int archipelagoIslands = 0;
+            for (int x = -Span; x <= Span; x++)
+            {
+                for (int z = -Span; z <= Span; z++)
+                {
+                    var cell = new CellCoord(x, z);
+                    bool has = world.TryGetIsland(cell, out _);
+                    RegionKind kind = world.KindOf(world.RegionAt(cell));
+                    if (kind == RegionKind.OpenSea)
+                    {
+                        openCells++;
+                        openIslands += has ? 1 : 0;
+                    }
+                    else if (kind == RegionKind.Archipelago)
+                    {
+                        archipelagoCells++;
+                        archipelagoIslands += has ? 1 : 0;
+                    }
+                }
+            }
+            return ((float)openIslands / openCells, (float)archipelagoIslands / archipelagoCells);
+        }
+
+        private System.Collections.Generic.IEnumerable<IslandSite> SettledIslands(WorldGenerator world)
+        {
+            for (int rx = -RegionSpan; rx <= RegionSpan; rx++)
+            {
+                for (int rz = -RegionSpan; rz <= RegionSpan; rz++)
+                {
+                    if (world.TryGetSettled(new RegionCoord(rx, rz), out IslandSite site))
+                    {
+                        yield return site;
+                    }
+                }
+            }
         }
     }
 }

@@ -9,8 +9,11 @@ namespace Game.Gameplay.World
     /// be asked for in any order and always comes out the same. A cell holds at most one island,
     /// centred anywhere in it and free to spill into the next cells but no further, so
     /// <see cref="HeightAt"/> asks the 3 x 3 cells around a point and takes the highest ground.
-    /// The origin's cell always holds the start island, with open water kept around it. A cell's
-    /// island is kept once worked out. See docs/systems/world.md.
+    /// The origin's cell always holds the start island, with open water kept around it.
+    /// Cells are grouped into square regions, each open sea, an archipelago or a settled
+    /// archipelago by a draw of its own: the region sets its cells' island chance, and a settled
+    /// one holds exactly one settled island, with the room a village needs kept clear of other
+    /// islands. A cell's island is kept once worked out. See docs/systems/world.md.
     /// </summary>
     public sealed class WorldGenerator
     {
@@ -24,6 +27,10 @@ namespace Game.Gameplay.World
         private const int WarpOctaves = 2;
         private const float CoastFeature = 0.5f; // coastline bays and points about half a radius apart
         private const float HillFeature = 0.35f;
+        private const float HalfTurnDeg = 180f;
+        private const float RootStep = 1f; // the march from the centre to the waterline, in metres
+        private const float FixedStep = 1f; // the march out from the origin to the fixed island's place, in metres
+        private const int KeepClearCells = 2; // how many cells away a settled island's keep-clear area can still reach another cell's island
         private const float WarpFeature = 1.6f;
 
         // Each draw a cell makes has its own stream, so adding one later moves none of the others.
@@ -43,11 +50,20 @@ namespace Game.Gameplay.World
         private const int LobeCZStream = 14;
         private const int LobeCSizeStream = 15;
         private const int WindStream = 16;
+        private const int RegionKindStream = 17;
+        private const int SettledCellStream = 18;
+        private const int SettledRadiusStream = 19;
+        private const int SettledPeakStream = 20;
+        private const int SettledOffsetXStream = 21;
+        private const int SettledOffsetZStream = 22;
         private const float FullTurnDeg = 360f;
 
         private readonly SO_WorldSettings _settings;
         private readonly int _seed;
         private readonly Dictionary<CellCoord, (bool has, IslandSite site)> _sites = new Dictionary<CellCoord, (bool, IslandSite)>();
+        private readonly Dictionary<RegionCoord, (RegionKind kind, bool has, IslandSite site)> _regions = new Dictionary<RegionCoord, (RegionKind, bool, IslandSite)>();
+        private IslandSite _fixed;
+        private bool _fixedMade;
 
         /// <summary>The world of <paramref name="seed"/>, shaped by <paramref name="settings"/>.</summary>
         public WorldGenerator(int seed, SO_WorldSettings settings)
@@ -76,6 +92,43 @@ namespace Game.Gameplay.World
         public Vector2 CellCentre(CellCoord cell)
         {
             return new Vector2(cell.X, cell.Z) * _settings.CellSize;
+        }
+
+        /// <summary>
+        /// The settled island every world has just outside the start clearing, upwind of the
+        /// origin so its lee strip and pier face the start.
+        /// </summary>
+        public IslandSite FixedSettled
+        {
+            get
+            {
+                if (!_fixedMade)
+                {
+                    _fixed = MakeFixed();
+                    _fixedMade = true;
+                }
+                return _fixed;
+            }
+        }
+
+        /// <summary>The region holding <paramref name="cell"/>.</summary>
+        public RegionCoord RegionAt(CellCoord cell)
+        {
+            return new RegionCoord(FloorDiv(cell.X, _settings.RegionCells), FloorDiv(cell.Z, _settings.RegionCells));
+        }
+
+        /// <summary>What <paramref name="region"/> holds.</summary>
+        public RegionKind KindOf(RegionCoord region)
+        {
+            return Region(region).kind;
+        }
+
+        /// <summary>The settled island of <paramref name="region"/>, if it is a settled one.</summary>
+        public bool TryGetSettled(RegionCoord region, out IslandSite site)
+        {
+            (RegionKind kind, bool has, IslandSite site) entry = Region(region);
+            site = entry.site;
+            return entry.has;
         }
 
         /// <summary>The island of <paramref name="cell"/>, if it has one.</summary>
@@ -145,7 +198,7 @@ namespace Game.Gameplay.World
             float pz = z + (2f * WorldHash.Fractal(site.Seed ^ WarpZSalt, x * warpScale, z * warpScale, WarpOctaves) - 1f) * warp;
 
             float coastScale = 1f / (radius * CoastFeature);
-            float coast = 1f + _settings.CoastWobble * (2f * WorldHash.Fractal(site.Seed, px * coastScale, pz * coastScale, CoastOctaves) - 1f);
+            float coast = 1f + site.CoastWobble * (2f * WorldHash.Fractal(site.Seed, px * coastScale, pz * coastScale, CoastOctaves) - 1f);
 
             float dx = px - site.Centre.x;
             float dz = pz - site.Centre.y;
@@ -169,11 +222,31 @@ namespace Game.Gameplay.World
                 float hillScale = 1f / (radius * HillFeature);
                 float hill = WorldHash.Fractal(site.Seed ^ HillSalt, x * hillScale, z * hillScale, HillOctaves);
                 float land = rise * Mathf.Lerp(1f, 2f * hill, _settings.Hills);
-                return site.Peak * Mathf.Pow(Mathf.Clamp01(land), _settings.Redistribution);
+                float height = site.Peak * Mathf.Pow(Mathf.Clamp01(land), _settings.Redistribution);
+                return site.Settlement.Settled ? StripBlend(site.Settlement.Strip, x, z, rise * radius, height) : height;
             }
 
             float t = Mathf.Clamp01(-rise * radius / _settings.ShelfWidth);
             return _settings.Seabed * t * t * (3f - 2f * t);
+        }
+
+        /// <summary>
+        /// <paramref name="height"/> blended to the strip's height: fully inside the strip, fading
+        /// in over the first metres inland of the waterline (<paramref name="inland"/>, the land's
+        /// distance from it) so the beach still rises from the water, and fading out over a margin
+        /// outside the strip's edges.
+        /// </summary>
+        private float StripBlend(in OrientedRect strip, float x, float z, float inland, float height)
+        {
+            float beach = Smooth(inland / _settings.StripBeach);
+            float edge = 1f - Smooth(strip.DistanceOutside(new Vector2(x, z)) / _settings.StripMargin);
+            return Mathf.Lerp(height, _settings.StripHeight, beach * edge);
+        }
+
+        private static float Smooth(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t * t * (3f - 2f * t);
         }
 
         /// <summary>A lobe's rise: its size at its centre, 0 at its wandering edge, negative beyond (radii).</summary>
@@ -189,17 +262,24 @@ namespace Game.Gameplay.World
         {
             if (cell.X == 0 && cell.Z == 0)
             {
-                site = Site(cell, Vector2.zero, _settings.StartRadius, _settings.StartPeak, 1f, 0f, default, default, 0f, StartIslandSeed);
+                site = Site(cell, Vector2.zero, _settings.StartRadius, _settings.StartPeak, 1f, 0f, default, default, 0f, _settings.CoastWobble, StartIslandSeed);
+                return true;
+            }
+
+            RegionCoord region = RegionAt(cell);
+            if (TryGetSettled(region, out IslandSite settled) && settled.Cell.Equals(cell))
+            {
+                site = settled;
                 return true;
             }
             site = default;
-            if (Draw(cell, PresenceStream) >= _settings.IslandChance)
+            float chance = KindOf(region) == RegionKind.OpenSea ? _settings.OpenSeaChance : _settings.ArchipelagoChance;
+            if (Draw(cell, PresenceStream) >= chance)
             {
                 return false;
             }
 
-            float cellSize = _settings.CellSize;
-            Vector2 centre = CellCentre(cell) + new Vector2(Draw(cell, OffsetXStream) - 0.5f, Draw(cell, OffsetZStream) - 0.5f) * cellSize;
+            Vector2 centre = CellCentre(cell) + new Vector2(Draw(cell, OffsetXStream) - 0.5f, Draw(cell, OffsetZStream) - 0.5f) * _settings.CellSize;
             Vector2 radii = _settings.Radius;
             float radius = Mathf.Lerp(radii.x, radii.y, Draw(cell, RadiusStream));
             Vector2 peaks = _settings.Peak;
@@ -211,22 +291,205 @@ namespace Game.Gameplay.World
             IslandLobe lobeC = lobes >= 2 ? Lobe(cell, LobeCXStream, LobeCZStream, LobeCSizeStream) : default;
             int seed = (int)WorldHash.Hash(StreamSeed(SeedStream), cell.X, cell.Z);
 
-            site = Site(cell, centre, radius, peak, stretch, angle, lobeB, lobeC, _settings.Warp, seed);
+            site = Shaped(cell, centre, radius, peak, stretch, angle, lobeB, lobeC, _settings.Warp, _settings.CoastWobble, seed);
+            return ClearsStart(site.Bounds) && !InKeepClear(cell, site.Bounds);
+        }
 
-            // No further than the next cell: the bounds grow with the radius plus the shelf, so shrink the radius to fit.
-            float reach = Reach(site);
-            float shelf = ShelfPad(site);
-            if (reach > cellSize)
+        /// <summary>The kind of a region and its settled island, worked out once.</summary>
+        private (RegionKind kind, bool has, IslandSite site) Region(RegionCoord region)
+        {
+            if (!_regions.TryGetValue(region, out (RegionKind kind, bool has, IslandSite site) entry))
             {
-                radius *= (cellSize - shelf) / (reach - shelf);
-                site = Site(cell, centre, radius, peak, stretch, angle, lobeB, lobeC, _settings.Warp, seed);
+                RegionKind drawn = DrawnKind(region);
+                entry.has = MakeSettled(region, drawn, out entry.site);
+                entry.kind = entry.has ? RegionKind.Settled : drawn == RegionKind.Settled ? RegionKind.Archipelago : drawn;
+                _regions.Add(region, entry);
+            }
+            return entry;
+        }
+
+        private RegionKind DrawnKind(RegionCoord region)
+        {
+            float draw = Draw(region.X, region.Z, RegionKindStream);
+            if (draw < _settings.OpenSeaShare)
+            {
+                return RegionKind.OpenSea;
+            }
+            return draw < _settings.OpenSeaShare + _settings.SettledShare ? RegionKind.Settled : RegionKind.Archipelago;
+        }
+
+        /// <summary>
+        /// The settled island of a region: the fixed one in its region, none in the origin's
+        /// (the start island fills it), else in the drawn cell, or the next one round the region
+        /// if that island would reach into the start clearing or into the keep-clear area of
+        /// another settled island, or have that island's bounds in its own. If every cell fails
+        /// the region has none and is an archipelago.
+        /// </summary>
+        private bool MakeSettled(RegionCoord region, RegionKind drawn, out IslandSite site)
+        {
+            IslandSite fixedIsland = FixedSettled;
+            if (region.Equals(RegionAt(fixedIsland.Cell)))
+            {
+                site = fixedIsland;
+                return true;
+            }
+            site = default;
+            if (drawn != RegionKind.Settled || region.Equals(RegionAt(new CellCoord(0, 0))))
+            {
+                return false;
             }
 
-            // Open water around the start island.
-            Rect bounds = site.Bounds;
+            int side = _settings.RegionCells;
+            int cells = side * side;
+            int first = Mathf.Min(Mathf.FloorToInt(Draw(region.X, region.Z, SettledCellStream) * cells), cells - 1);
+            for (int i = 0; i < cells; i++)
+            {
+                int index = (first + i) % cells;
+                var cell = new CellCoord(region.X * side + index % side, region.Z * side + index / side);
+                Vector2 centre = CellCentre(cell) + new Vector2(Draw(cell, SettledOffsetXStream) - 0.5f, Draw(cell, SettledOffsetZStream) - 0.5f) * _settings.CellSize;
+                Vector2 radii = _settings.SettledRadius;
+                float radius = Mathf.Lerp(radii.x, radii.y, Draw(cell, SettledRadiusStream));
+                Vector2 peaks = _settings.SettledPeak;
+                float peak = Mathf.Lerp(peaks.x, peaks.y, Draw(cell, SettledPeakStream));
+                int seed = (int)WorldHash.Hash(StreamSeed(SeedStream), cell.X, cell.Z);
+                IslandSite round = SettledShape(cell, centre, radius, peak, seed);
+                if (!ClearsStart(round.Bounds))
+                {
+                    continue;
+                }
+                IslandSite settled = Settle(round);
+                if (!ClashesWithSettled(region, settled))
+                {
+                    site = settled;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The fixed settled island: round, upwind of the origin on the wind's bearing, at the
+        /// least distance where its bounds clear the start clearing. Its draws come from the
+        /// origin's cell, since its own cell depends on where it ends up.
+        /// </summary>
+        private IslandSite MakeFixed()
+        {
+            var origin = new CellCoord(0, 0);
+            Vector2 peaks = _settings.SettledPeak;
+            float peak = Mathf.Lerp(peaks.x, peaks.y, Draw(origin, SettledPeakStream));
+            int seed = (int)WorldHash.Hash(StreamSeed(SeedStream), origin.X, origin.Z);
+            float windRad = WindFromDeg * Mathf.Deg2Rad;
+            var upwind = new Vector2(Mathf.Sin(windRad), Mathf.Cos(windRad));
+
+            float distance = 0f;
+            IslandSite round;
+            do
+            {
+                distance += FixedStep;
+                Vector2 centre = upwind * distance;
+                round = SettledShape(CellAt(centre.x, centre.y), centre, _settings.FixedSettledRadius, peak, seed);
+            }
+            while (!ClearsStart(round.Bounds));
+            return Settle(round);
+        }
+
+        /// <summary>A round settled island with its own low warp and coast wobble.</summary>
+        private IslandSite SettledShape(CellCoord cell, Vector2 centre, float radius, float peak, int seed)
+        {
+            return Shaped(cell, centre, radius, peak, 1f, 0f, default, default, _settings.SettledWarp, _settings.SettledCoastWobble, seed);
+        }
+
+        /// <summary>
+        /// <paramref name="site"/> with its settlement: the root is where the ground crosses the
+        /// waterline marching out from the centre along the lee bearing (the wind's way), the
+        /// strip lies inland of it and the pier runs out from just inland of it.
+        /// </summary>
+        private IslandSite Settle(in IslandSite site)
+        {
+            float bearing = Mathf.Repeat(WindFromDeg + HalfTurnDeg, FullTurnDeg);
+            var seaward = new Vector2(Mathf.Sin(bearing * Mathf.Deg2Rad), Mathf.Cos(bearing * Mathf.Deg2Rad));
+
+            Vector2 root = site.Centre;
+            int steps = Mathf.CeilToInt(Reach(site) / RootStep);
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector2 at = site.Centre + seaward * (i * RootStep);
+                if (IslandHeight(site, at.x, at.y) <= 0f)
+                {
+                    break;
+                }
+                root = at;
+            }
+
+            Vector2 strip = _settings.StripSize;
+            float pierWidth = _settings.PierWidth;
+            float sideHalf = Mathf.Max(strip.x * 0.5f, pierWidth * 0.5f + _settings.PierSide);
+            OrientedRect keepClear = OrientedRect.Span(root, seaward, -strip.y, _settings.PierLength + _settings.PierApproach, sideHalf * 2f);
+            var settlement = new IslandSettlement(
+                root,
+                bearing,
+                seaward,
+                OrientedRect.Span(root, seaward, -strip.y, 0f, strip.x),
+                OrientedRect.Span(root, seaward, -_settings.PierInland, _settings.PierLength, pierWidth),
+                keepClear);
+            return site.WithSettlement(settlement);
+        }
+
+        private bool ClearsStart(Rect bounds)
+        {
             float nearestX = Mathf.Clamp(0f, bounds.xMin, bounds.xMax);
             float nearestZ = Mathf.Clamp(0f, bounds.yMin, bounds.yMax);
             return nearestX * nearestX + nearestZ * nearestZ >= _settings.StartClearing * _settings.StartClearing;
+        }
+
+        /// <summary>Whether <paramref name="bounds"/> overlap the keep-clear area of a settled island near <paramref name="cell"/>.</summary>
+        private bool InKeepClear(CellCoord cell, Rect bounds)
+        {
+            RegionCoord low = RegionAt(new CellCoord(cell.X - KeepClearCells, cell.Z - KeepClearCells));
+            RegionCoord high = RegionAt(new CellCoord(cell.X + KeepClearCells, cell.Z + KeepClearCells));
+            for (int x = low.X; x <= high.X; x++)
+            {
+                for (int z = low.Z; z <= high.Z; z++)
+                {
+                    if (TryGetSettled(new RegionCoord(x, z), out IslandSite settled) && settled.Settlement.KeepClear.Overlaps(bounds))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="site"/> and the settled island of a region that outranks
+        /// <paramref name="region"/> (the fixed one, then the lower coordinates) are in each
+        /// other's way. Only outranking regions are asked, so the question never loops.
+        /// </summary>
+        private bool ClashesWithSettled(RegionCoord region, in IslandSite site)
+        {
+            RegionCoord fixedRegion = RegionAt(FixedSettled.Cell);
+            RegionCoord low = RegionAt(new CellCoord(site.Cell.X - KeepClearCells, site.Cell.Z - KeepClearCells));
+            RegionCoord high = RegionAt(new CellCoord(site.Cell.X + KeepClearCells, site.Cell.Z + KeepClearCells));
+            for (int x = low.X; x <= high.X; x++)
+            {
+                for (int z = low.Z; z <= high.Z; z++)
+                {
+                    var other = new RegionCoord(x, z);
+                    bool outranks = other.Equals(fixedRegion) || x < region.X || (x == region.X && z < region.Z);
+                    if (outranks && TryGetSettled(other, out IslandSite settled)
+                        && (settled.Settlement.KeepClear.Overlaps(site.Bounds) || site.Settlement.KeepClear.Overlaps(settled.Bounds)))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static int FloorDiv(int value, int divisor)
+        {
+            int quotient = value / divisor;
+            return value % divisor < 0 ? quotient - 1 : quotient;
         }
 
         private IslandLobe Lobe(CellCoord cell, int xStream, int zStream, int sizeStream)
@@ -248,15 +511,31 @@ namespace Game.Gameplay.World
         /// <summary>The part of the bounds that does not grow with the radius: the seabed slope along the island's length.</summary>
         private float ShelfPad(in IslandSite site)
         {
-            return _settings.ShelfWidth * site.Stretch * (1f + _settings.CoastWobble);
+            return _settings.ShelfWidth * site.Stretch * (1f + site.CoastWobble);
+        }
+
+        /// <summary>A site, its radius shrunk if its bounds would reach past the next cell.</summary>
+        private IslandSite Shaped(
+            CellCoord cell, Vector2 centre, float radius, float peak, float stretch, float angle,
+            IslandLobe lobeB, IslandLobe lobeC, float warp, float coastWobble, int seed)
+        {
+            IslandSite site = Site(cell, centre, radius, peak, stretch, angle, lobeB, lobeC, warp, coastWobble, seed);
+            float reach = Reach(site);
+            float shelf = ShelfPad(site);
+            if (reach > _settings.CellSize)
+            {
+                radius *= (_settings.CellSize - shelf) / (reach - shelf);
+                site = Site(cell, centre, radius, peak, stretch, angle, lobeB, lobeC, warp, coastWobble, seed);
+            }
+            return site;
         }
 
         /// <summary>A site with its bounds: every lobe's ellipse at its widest coastline, turned, plus the warp and the shelf.</summary>
         private IslandSite Site(
             CellCoord cell, Vector2 centre, float radius, float peak, float stretch, float angle,
-            IslandLobe lobeB, IslandLobe lobeC, float warp, int seed)
+            IslandLobe lobeB, IslandLobe lobeC, float warp, float coastWobble, int seed)
         {
-            float widest = 1f + _settings.CoastWobble;
+            float widest = 1f + coastWobble;
             float cos = Mathf.Cos(angle);
             float sin = Mathf.Sin(angle);
             Vector2 min = centre;
@@ -273,7 +552,7 @@ namespace Game.Gameplay.World
 
             float pad = warp * radius + _settings.ShelfWidth * stretch * widest;
             var bounds = Rect.MinMaxRect(min.x - pad, min.y - pad, max.x + pad, max.y + pad);
-            return new IslandSite(cell, centre, radius, peak, stretch, angle, lobeB, lobeC, warp, bounds, seed);
+            return new IslandSite(cell, centre, radius, peak, stretch, angle, lobeB, lobeC, warp, coastWobble, bounds, seed);
 
             void Grow(IslandLobe lobe)
             {
@@ -291,7 +570,12 @@ namespace Game.Gameplay.World
 
         private float Draw(CellCoord cell, int stream)
         {
-            return WorldHash.Unit(WorldHash.Hash(StreamSeed(stream), cell.X, cell.Z));
+            return Draw(cell.X, cell.Z, stream);
+        }
+
+        private float Draw(int x, int z, int stream)
+        {
+            return WorldHash.Unit(WorldHash.Hash(StreamSeed(stream), x, z));
         }
 
         private int StreamSeed(int stream)
