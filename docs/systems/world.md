@@ -64,6 +64,7 @@ On the Game scene's `World` object, following the player's ship.
 - `Begin(seed)` starts a world, dropping what was built and explored. `Awake` begins the scene's own `_seed`; `GameManager` begins the game's before the first frame.
 - `IslandMeshBuilder`: a 56 x 56 grid over the island's bounds in its local space, quads wholly deeper than half the seabed left out, sand below 0.8 m and grass above by each quad's mean height, UVs in world metres; it reuses its buffers.
 - Cost: a loaded square holds 10 to 16 islands, 14 k to 23 k triangles (seeds 1 to 5), at most about 1.8 k an island; two draws an island.
+- Survey: `Game.Editor.WorldSurvey` (`docs/headless-unity.md` §3) draws the ground as a PNG with the settled strips and piers, the region borders and the start clearing, and measures over seeds the distance from water to land by region kind, the sailing distance between settled islands, the regions' shares and the islands and triangles of every loaded square, as JSON and in the log.
 - A linear fog in the sky's ground colour, from 400 to 900 m, hides islands being built at the edge of the square.
 
 ## The water's depth (`WorldDepthMap`)
