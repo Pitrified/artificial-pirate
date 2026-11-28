@@ -312,4 +312,4 @@ On today's small islands the steps are 2 to 4 m and hardly show; on a 150 m isla
   - b. Sand and grass blended per vertex in one material (a vertex colour or the height read in a small island shader): a smooth edge at today's grid on every island, and one draw an island instead of two, which halves the islands' 50 draws in the densest square; a new shader, and every island's look changes slightly.
   - c. Leave it for now, and let the phone run in phase 4 say whether it shows at play distance.
   - Recommended: b, because it removes the cause (a material chosen per quad) and frees the draws phase 1 found tight; it is a step of this phase, before its close.
-  - NEW_ANS:
+  - ANS: b; a change of look is fine where it is better.

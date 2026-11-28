@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 3 - Placement and the map
@@ -61,3 +61,14 @@ Captures (`SceneCapture`, with an eye and a target):
 - Tests and gates green.
 - The captures shown to the user.
 - Draws and triangles with a village in view measured in the editor.
+
+## What the implementation found
+
+- Settlements are pooled with their island tiles: one layout from the island's seed (a hash on stream 1), mirrored by another (stream 2), the pier never mirrored so it stays on its rectangle.
+- `PierAt` asks the 3 x 3 cells' settled sites; `Aground` tests the leading end only, so a hull lying alongside is not stopped, as beside a shore.
+- The minimap keeps the explored settled islands of the 3 x 3 cells around the ship, rescanned when the cell or the explored cells change; the full map adds them after the ships. An existing full-map test now subtracts the villages from the others it counts.
+- `SceneCapture` renders the scene in edit mode, where the streamer builds nothing, so the captures used the sequence capture; a new game draws a random world seed, so `CAPTURE_RANDOM_SEED` was added to make it repeatable.
+- The captures (seed 1547616051, from `CAPTURE_RANDOM_SEED=7`): the village and the pier read beside a brig, from 210 m at helm height, and from the start, where two villages are in view; the tavern's height reads right.
+- The settled island's sand-to-grass edge steps in 9 m stairs: Q14 b, phase 4.
+- Draws and triangles with a village in view are not measured in the editor (no edit-mode view of streamed islands): from the model, a settlement is 2 draws and about 3.7 k triangles; the phone run measures it.
+- Mirroring reads right in the captures.

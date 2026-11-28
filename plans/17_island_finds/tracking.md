@@ -14,6 +14,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 - The pier stops ships as the shore does: a rectangle on the settled island's record, checked by `HullContact` beside `HeightAt` (Q11).
 - 3 or 4 village layouts from one builder, picked by the island's seed; houses placed one by one went to the spec's Next list (Q12).
 - No battery, nothing to shorten crossings (Q4, Q7).
+- Sand and grass blended by height in one island material, one draw an island (Q14 b), found by phase 3's captures.
 - Old saves load a different world; no migration before the first release (`docs/systems/save-system.md`).
 
 ## Phases
@@ -22,8 +23,9 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | -- | ------------------------------ | ------------------------------------------------ | ------- |
 | 1  | Regions and the settled island | [`01_regions.md`](01_regions.md)                 | done |
 | 2  | Village and pier models        | [`02_village_models.md`](02_village_models.md)   | done |
-| 3  | Placement and the map          | [`03_placement.md`](03_placement.md)             | in progress |
-| 4  | Verify                         | [`04_verify.md`](04_verify.md)                   | planned |
+| 3  | Placement and the map          | [`03_placement.md`](03_placement.md)             | done |
+| 4  | Sand and grass blended         | [`04_island_blend.md`](04_island_blend.md)       | in progress |
+| 5  | Verify                         | [`05_verify.md`](05_verify.md)                   | planned |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -45,3 +47,5 @@ Append-only. Newest at the bottom.
 - 2026-11-28 : phase 2 committed (002f897): `village.py` with four layouts and the pier on the palette, a `probe_only` export filter in `build.py`. Renders reviewed (houses read, scale right against a figure and a brig box, layouts differ); gates green. Closing review: doors can sit below 3 m ground and mirroring is untested, both for phase 3. Phase 2 done.
 - 2026-11-28 : phase 3 review against `WorldStreamer`, `HullContact`, `Minimap`, `WorldMap` and `GameManager`'s map: settlements pooled with their islands from the `Village` model, `WorldGenerator.PierAt` beside `HeightAt` in `Aground` (only the leading end, as the shore), village markers from the settled sites in explored cells on both maps with an icon from `textures.py map_icons`.
 - 2026-11-28 : phase 3 placement and the pier committed (2149dbd), the maps' village icons (2fb355d), `CAPTURE_RANDOM_SEED` for repeatable captures (0258cda); gates green (EditMode 349, PlayMode 34). The subagents left background work running twice; stopped before the main agent's Unity runs. Captures of the fixed village (seed 1547616051): the village and pier read at the start, from 210 m and beside a brig at the pier; two villages in view from the start. `SceneCapture` cannot show streamed islands (edit mode), so the sequence capture was used. The settled island's sand-to-grass edge steps in 9 m stairs: stopped on Q14.
+- 2026-11-28 : Q14 b folded in: a new phase 4 blends sand and grass in one island shader, Verify renumbered to 5. Phase 3 closed: its findings written, the draws with a village in view left to the phone run. Phase 3 done.
+- 2026-11-28 : phase 4 review: `Flag.shader` has the shadow caster and receiving pattern to follow; only the Game scene uses `M_Sand` and `M_Grass`; no code or test loads them by path. Plan unchanged.
