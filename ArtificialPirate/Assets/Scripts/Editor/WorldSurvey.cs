@@ -48,7 +48,7 @@ namespace Game.Editor
 
         // The streamer's square: the cells within this many of the ship's cell are loaded (-surveyLoadRadius).
         private const int DefaultLoadRadius = 2;
-        private const int DrawsPerIsland = 2;
+        private const int DrawsPerIsland = 1;
 
         private const float LandSandTop = 2f; // m: the ramp from sand to grass
         private const float BorderTint = 0.75f;
@@ -597,7 +597,7 @@ namespace Game.Editor
                     if (world.TryGetIsland(cell, out IslandSite site))
                     {
                         builder.Build(world, site, mesh);
-                        triangles.Add(cell, (int)((mesh.GetIndexCount(IslandMeshBuilder.SandSubmesh) + mesh.GetIndexCount(IslandMeshBuilder.GrassSubmesh)) / 3));
+                        triangles.Add(cell, (int)(mesh.GetIndexCount(0) / 3));
                     }
                 }
             }

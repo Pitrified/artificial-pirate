@@ -295,7 +295,7 @@ namespace Game.Tests.EditMode
             {
                 ship.transform.position = new Vector3(0f, 0f, 100f);
                 WorldStreamer streamer = world.AddComponent<WorldStreamer>();
-                streamer.Configure(worldSettings, ship.transform, null, null, 1);
+                streamer.Configure(worldSettings, ship.transform, null, 1);
                 streamer.Begin(1);
                 streamer.Tick(); // the 3 x 3 cells around the ship explored
                 WorldMap map = world.AddComponent<WorldMap>();

@@ -35,7 +35,7 @@ namespace Game.Tests.EditMode
             _target = new GameObject("Target");
             _streamerObject = new GameObject("World");
             _streamer = _streamerObject.AddComponent<WorldStreamer>();
-            _streamer.Configure(_settings, _target.transform, null, null, LoadRadius);
+            _streamer.Configure(_settings, _target.transform, null, LoadRadius);
             _streamer.Begin(Seed);
         }
 
@@ -80,8 +80,8 @@ namespace Game.Tests.EditMode
 
             new IslandMeshBuilder().Build(world, site, mesh);
 
-            Assert.AreEqual(2, mesh.subMeshCount);
-            Assert.That(mesh.GetIndexCount(IslandMeshBuilder.GrassSubmesh), Is.GreaterThan(0), "it has land");
+            Assert.AreEqual(1, mesh.subMeshCount);
+            Assert.That(mesh.GetIndexCount(0), Is.GreaterThan(0), "it has land");
             Assert.That(mesh.triangles.Length / 3, Is.LessThanOrEqualTo(2 * IslandMeshBuilder.Quads * IslandMeshBuilder.Quads));
             Vector3[] vertices = mesh.vertices;
             for (int i = 0; i < vertices.Length; i += 97)
@@ -123,7 +123,7 @@ namespace Game.Tests.EditMode
         {
             var village = AssetDatabase.LoadAssetAtPath<GameObject>(VillageModel);
             Assert.IsNotNull(village, "the village model is in the project");
-            _streamer.Configure(_settings, _target.transform, null, null, LoadRadius, village);
+            _streamer.Configure(_settings, _target.transform, null, LoadRadius, village);
             _streamer.Begin(Seed);
             IslandSite site = _streamer.World.FixedSettled;
             _target.transform.position = new Vector3(site.Centre.x, 0f, site.Centre.y);

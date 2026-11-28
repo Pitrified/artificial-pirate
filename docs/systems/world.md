@@ -64,7 +64,7 @@ On the Game scene's `World` object, following the player's ship.
 
 - The cells within `_loadRadius` (2: a 5 x 5 square, 2 km) of the ship's cell are loaded; when the ship enters another cell, the cells left out are unloaded.
 - Islands are built one a frame, ring by ring outward, so the nearest come first.
-- An island is a pooled object: a mesh from `IslandMeshBuilder`, `M_Sand` and `M_Grass`, and a mesh collider (the floating props land on it).
+- An island is a pooled object: a mesh from `IslandMeshBuilder`, the `M_Island` material, and a mesh collider (the floating props land on it).
 - A settled island is built with its village: an instance of the `Village` model (the streamer's `_village`, `Village.fbx`, set on the scene's `World` object) from a second pool.
   The instance is placed at the settlement's root at y 0 and turned by its bearing (`Quaternion.Euler(0, BearingDeg, 0)`), which turns the model's +Z onto the sea.
   It shows one layout (`Village0`, `Village1`, ... found by name, as many as the model has) and the `Pier`: two draws.
@@ -73,8 +73,9 @@ On the Game scene's `World` object, following the player's ship.
   The village is hidden and returned to its pool when its island is released, and reused by the next settled island built; a model without a layout or a pier is logged and builds no village.
   A streamer with no model builds none.
 - `Begin(seed)` starts a world, dropping what was built and explored. `Awake` begins the scene's own `_seed`; `GameManager` begins the game's before the first frame.
-- `IslandMeshBuilder`: a 56 x 56 grid over the island's bounds in its local space, quads wholly deeper than half the seabed left out, sand below 0.8 m and grass above by each quad's mean height, UVs in world metres; it reuses its buffers.
-- Cost: a loaded square holds 14.5 islands on average and at most 25, at most 42 k triangles and 50 draws (`WorldSurvey` over seeds 1 to 5, 10 x 10 km each), at most about 1.8 k triangles an island; two draws an island.
+- `IslandMeshBuilder`: a 56 x 56 grid over the island's bounds in its local space, quads wholly deeper than half the seabed left out, one submesh, UVs in world metres; it reuses its buffers.
+  `Shaders/Island.shader` (`M_Island`) blends sand to grass per pixel by the object-space height (the island's local y is its height above the waterline): sand below 0.8 m, grass above, over a band of 0.5 m either side; it is lit by the main light with its shadows, ambient and fog.
+- Cost: a loaded square holds 14.5 islands on average and at most 25, at most 42 k triangles and 25 draws (`WorldSurvey` over seeds 1 to 5, 10 x 10 km each); one draw an island.
 - Survey: `Game.Editor.WorldSurvey` (`docs/headless-unity.md` §3) draws the ground as a PNG with the settled strips and piers, the region borders and the start clearing, and measures over seeds the distance from water to land by region kind, the sailing distance between settled islands, the regions' shares and the islands and triangles of every loaded square, as JSON and in the log.
 - A linear fog in the sky's ground colour, from 400 to 900 m, hides islands being built at the edge of the square.
 

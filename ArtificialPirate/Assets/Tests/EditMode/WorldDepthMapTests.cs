@@ -36,7 +36,7 @@ namespace Game.Tests.EditMode
             _target = new GameObject("Ship");
             _worldObject = new GameObject("World");
             _streamer = _worldObject.AddComponent<WorldStreamer>();
-            _streamer.Configure(_worldSettings, _target.transform, null, null, 1);
+            _streamer.Configure(_worldSettings, _target.transform, null, 1);
             _streamer.Begin(1);
             _map = _worldObject.AddComponent<WorldDepthMap>();
             _map.Configure(_water, _streamer, _target.transform);

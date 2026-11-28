@@ -18,9 +18,8 @@ namespace Game.Gameplay.World
         [Tooltip("What the world is built around: the player's ship.")]
         [SerializeField] private Transform _target;
 
-        [Tooltip("The materials of an island's sand and grass submeshes.")]
-        [SerializeField] private Material _sand;
-        [SerializeField] private Material _grass;
+        [Tooltip("The island material: sand and grass blended by height.")]
+        [SerializeField] private Material _island;
 
         [Tooltip("The village model: layouts Village0, Village1, ... and a Pier, all with their origin at the pier's root and +Z toward the sea.")]
         [SerializeField] private GameObject _village;
@@ -47,7 +46,6 @@ namespace Game.Gameplay.World
         private readonly List<CellCoord> _leaving = new List<CellCoord>();
         private readonly IslandMeshBuilder _builder = new IslandMeshBuilder();
         private readonly ExploredCells _explored = new ExploredCells();
-        private Material[] _materials;
         private WorldGenerator _world;
         private CellCoord _centre;
         private bool _centred;
@@ -79,16 +77,14 @@ namespace Game.Gameplay.World
         /// <summary>Streams the world around <paramref name="target"/>: the player's ship.</summary>
         public void Follow(Transform target) => _target = target;
 
-        /// <summary>Wires the settings, the target, the materials and the village model (streamers built in code: tests).</summary>
-        internal void Configure(SO_WorldSettings settings, Transform target, Material sand, Material grass, int loadRadius, GameObject village = null)
+        /// <summary>Wires the settings, the target, the material and the village model (streamers built in code: tests).</summary>
+        internal void Configure(SO_WorldSettings settings, Transform target, Material island, int loadRadius, GameObject village = null)
         {
             _village = village;
             _settings = settings;
             _target = target;
-            _sand = sand;
-            _grass = grass;
+            _island = island;
             _loadRadius = loadRadius;
-            _materials = null;
         }
 
         private void Awake()
@@ -253,12 +249,11 @@ namespace Game.Gameplay.World
 
         private IslandTile CreateTile()
         {
-            _materials ??= new[] { _sand, _grass };
             var go = new GameObject("Island");
             go.transform.SetParent(transform, false);
             var mesh = new Mesh { name = "Island" };
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterials = _materials;
+            go.AddComponent<MeshRenderer>().sharedMaterial = _island;
             MeshCollider collider = go.AddComponent<MeshCollider>();
             return new IslandTile(go, mesh, collider);
         }
