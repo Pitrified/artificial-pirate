@@ -22,7 +22,7 @@ Context: [`00_start.md`](00_start.md).
 
 ## What the implementation found
 
-- The spec moved archipelagos, open sea and villages seen and marked into the game (46f06d4); "more things to find on islands (beyond villages)" and "islands made for ships the giant's size" stay in Next, the second for lack of a read either way.
+- The spec moved archipelagos, open sea and villages seen and marked into the game (46f06d4); "more things to find on islands (beyond villages)" stays in Next; "islands made for ships the giant's size" left Next on the user's read the next day.
 - `world.md` and `building_assets.md` were kept current by phases 1 to 4.
 - Phone run on dev 46f06d4 (Pixel 7 Pro), the player in the giant, one village in view: 60 fps, GPU p50 11.8 ms and p95 13.8 ms, CPU p50 16.8 ms, 11 slow frames in 181 s, 0 problems; one 442 ms frame early in the session, cause not shown by the report.
 - Two villages in view at once was not tried on the phone; the islands' draws halved in phase 4 leave room for it.
