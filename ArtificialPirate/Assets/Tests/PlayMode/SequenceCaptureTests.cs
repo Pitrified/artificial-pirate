@@ -28,7 +28,8 @@ namespace Game.Tests.PlayMode
     /// CAPTURE_BREAK_MAST (a mast's number: brought down at the start on every ship that has it),
     /// CAPTURE_CAMERA (Chase, BirdsEye, Helm or HelmRiding: the game's camera shows that view, the
     /// settings untouched), CAPTURE_SHIP (Sloop, Brig, Frigate or Giant: the ship sailed, set in the settings for the
-    /// run, which the suite puts back after).
+    /// run, which the suite puts back after), CAPTURE_RANDOM_SEED (an int: Unity's random state set
+    /// before the game starts, so a new game's world seed, and its islands, are the same every run).
     /// Run alone with <c>-testFilter Game.Tests.PlayMode.SequenceCaptureTests</c>.
     /// </summary>
     public sealed class SequenceCaptureTests
@@ -59,6 +60,11 @@ namespace Game.Tests.PlayMode
         [UnityTest]
         public IEnumerator GameScene_PlaysThrough_AndCapturesWhenAsked()
         {
+            string randomSeed = Environment.GetEnvironmentVariable("CAPTURE_RANDOM_SEED");
+            if (randomSeed != null)
+            {
+                UnityEngine.Random.InitState(int.Parse(randomSeed, System.Globalization.CultureInfo.InvariantCulture));
+            }
             yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
             yield return WaitForState(GameState.Menu);
 
