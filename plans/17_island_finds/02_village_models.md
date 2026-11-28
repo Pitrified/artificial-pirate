@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 2 - Village and pier models
@@ -47,3 +47,14 @@ Settled at the phase's review, 2026-11-28.
 - Probe renders of each layout and the pier shown to the user.
 - Triangles and slots reported.
 - Gates green.
+
+## What the implementation found
+
+- Four layouts of 13 or 14 buildings (10 or 11 houses, a storehouse, a tavern, wells and barrels): 2494 to 2866 triangles each; the pier 868; one slot, `Palette`.
+- Eleven swatches appended to the palette (plaster in two tones, timber in two, thatch, shingle, stone, door, window, pier wood, pile); the ships' eleven are pixel-identical.
+- `build.py` gained a `probe_only` property: objects with it stay out of the FBX and the counts, so the scale marks never reach Unity.
+- `check_layout` raises on a building off the strip, on the pier's line or under 3 m from another.
+- The probe's Palette material loads the palette texture, so the FBX carries a texture reference the ships' do not; Unity ignores it, `ModelSetup` maps the slot to `M_Palette`.
+- On 3 m ground a door can sit up to 1 m below the ground: the foundations are 3 m, the floors at 2 m. Phase 3 places by `HeightAt`.
+- The tavern's ridge is 11.4 m above its floor; left for the Unity capture to judge.
+- Mirroring a layout (negative scale) is untested.
