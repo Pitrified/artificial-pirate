@@ -15,7 +15,7 @@ namespace Game.Gameplay.World
 
         [Header("Regions")]
         [Tooltip("Side of a region, in cells. A region is open sea, an archipelago or a settled archipelago, drawn from the seed.")]
-        [SerializeField] private int _regionCells = 2;
+        [SerializeField] private int _regionCells = 3;
 
         [Tooltip("The share of regions that are open sea, 0 to 1.")]
         [Range(0f, 1f)]
@@ -23,15 +23,19 @@ namespace Game.Gameplay.World
 
         [Tooltip("The share of regions that are settled archipelagos, 0 to 1; the rest are archipelagos.")]
         [Range(0f, 1f)]
-        [SerializeField] private float _settledShare = 0.4f;
+        [SerializeField] private float _settledShare = 0.5f;
 
         [Tooltip("The share of an open sea region's cells with an island, 0 to 1.")]
         [Range(0f, 1f)]
-        [SerializeField] private float _openSeaChance = 0.05f;
+        [SerializeField] private float _openSeaChance = 0f;
 
         [Tooltip("The share of an archipelago's cells with an island, 0 to 1; a settled region's other cells use it too.")]
         [Range(0f, 1f)]
-        [SerializeField] private float _archipelagoChance = 0.9f;
+        [SerializeField] private float _archipelagoChance = 1f;
+
+        [Tooltip("The most settled islands a settled region holds; one that fits fewer holds those.")]
+        [Min(1)]
+        [SerializeField] private int _settledPerRegion = 2;
 
         [Header("Islands")]
         [Tooltip("Island radius at the waterline (m), smallest and largest, before stretch and lobes; shrunk if it would reach past the next cell.")]
@@ -139,6 +143,9 @@ namespace Game.Gameplay.World
 
         /// <summary>The share of an archipelago's cells with an island.</summary>
         public float ArchipelagoChance => _archipelagoChance;
+
+        /// <summary>The most settled islands a settled region holds.</summary>
+        public int SettledPerRegion => _settledPerRegion;
 
         /// <summary>Smallest (x) and largest (y) island radius, in metres.</summary>
         public Vector2 Radius => _radius;

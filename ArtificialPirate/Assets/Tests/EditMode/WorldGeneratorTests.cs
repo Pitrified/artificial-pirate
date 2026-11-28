@@ -38,6 +38,7 @@ namespace Game.Tests.EditMode
         private const float BrigCircleX = 70f;
         private const float BrigCircleZ = -70f;
         private const float BrigCircleRadius = 45f;
+        private const float MostRegionsShare = 0.9f; // of settled regions, those holding SettledPerRegion islands
         private const float ShareTolerance = 0.03f;
         private const float KeepClearShareLoss = 0.15f; // the most an archipelago's share falls to the settled islands' keep-clear areas
 
@@ -251,11 +252,12 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void EachSettledRegion_HoldsExactlyOneSettledIsland([Values(1, 777, -42, 2024, 5, 99)] int seed)
+        public void EachSettledRegion_HoldsOneToSettledPerRegionIslands_AndMostHoldTheMost([Values(1, 777, -42, 2024, 5, 99)] int seed)
         {
             var world = new WorldGenerator(seed, _settings);
             int side = _settings.RegionCells;
             int settledRegions = 0;
+            int fullRegions = 0;
 
             for (int rx = -RegionSpan; rx <= RegionSpan; rx++)
             {
@@ -272,18 +274,58 @@ namespace Game.Tests.EditMode
                             if (world.TryGetIsland(cell, out IslandSite site) && site.Settlement.Settled)
                             {
                                 settled++;
-                                Assert.IsTrue(world.TryGetSettled(region, out IslandSite recorded), $"{region}");
-                                Assert.AreEqual(recorded.Cell, cell, $"{region}");
+                                Assert.IsTrue(RecordedIn(world, region, cell), $"{region}");
                             }
                         }
                     }
-                    bool isSettled = world.KindOf(region) == RegionKind.Settled;
-                    Assert.AreEqual(isSettled ? 1 : 0, settled, $"{region}");
-                    settledRegions += isSettled ? 1 : 0;
+                    Assert.AreEqual(settled, world.SettledCount(region), $"{region}");
+                    if (world.KindOf(region) == RegionKind.Settled)
+                    {
+                        Assert.That(settled, Is.InRange(1, _settings.SettledPerRegion), $"{region}");
+                        settledRegions++;
+                        fullRegions += settled == _settings.SettledPerRegion ? 1 : 0;
+                    }
+                    else
+                    {
+                        Assert.AreEqual(0, settled, $"{region}");
+                    }
                 }
             }
 
             Assert.That(settledRegions, Is.GreaterThan(0));
+            float full = (float)fullRegions / settledRegions;
+            Debug.Log($"seed {seed}: {fullRegions} of {settledRegions} settled regions hold {_settings.SettledPerRegion} ({full:P1})");
+            Assert.That(full, Is.GreaterThan(MostRegionsShare), "settled regions holding the most");
+        }
+
+        [Test]
+        public void SettledIslandsOfOneRegion_AreClearOfEachOthersKeepClearAreas([Values(1, 777, -42, 2024, 5, 99)] int seed)
+        {
+            var world = new WorldGenerator(seed, _settings);
+            int pairs = 0;
+
+            for (int rx = -RegionSpan; rx <= RegionSpan; rx++)
+            {
+                for (int rz = -RegionSpan; rz <= RegionSpan; rz++)
+                {
+                    var region = new RegionCoord(rx, rz);
+                    for (int i = 0; i < world.SettledCount(region); i++)
+                    {
+                        for (int j = i + 1; j < world.SettledCount(region); j++)
+                        {
+                            IslandSite a = world.Settled(region, i);
+                            IslandSite b = world.Settled(region, j);
+                            string id = $"seed {seed}, region {region}";
+                            Assert.AreNotEqual(a.Cell, b.Cell, id);
+                            Assert.IsFalse(a.Settlement.KeepClear.Overlaps(b.Bounds), id);
+                            Assert.IsFalse(b.Settlement.KeepClear.Overlaps(a.Bounds), id);
+                            pairs++;
+                        }
+                    }
+                }
+            }
+
+            Assert.That(pairs, Is.GreaterThan(0));
         }
 
         [Test]
@@ -380,8 +422,7 @@ namespace Game.Tests.EditMode
             Assert.That(Vector2.Dot(island.Settlement.Seaward, -upwind), Is.GreaterThan(1f - Tolerance), "the pier faces the start");
             Assert.That(island.Settlement.Strip.Centre.magnitude, Is.LessThan(island.Centre.magnitude), "the strip is on the start's side");
 
-            Assert.IsTrue(world.TryGetSettled(world.RegionAt(island.Cell), out IslandSite regional));
-            Assert.AreEqual(island.Cell, regional.Cell);
+            Assert.IsTrue(RecordedIn(world, world.RegionAt(island.Cell), island.Cell));
         }
 
         [Test]
@@ -456,15 +497,28 @@ namespace Game.Tests.EditMode
             return ((float)openIslands / openCells, (float)archipelagoIslands / archipelagoCells);
         }
 
+        private static bool RecordedIn(WorldGenerator world, RegionCoord region, CellCoord cell)
+        {
+            for (int i = 0; i < world.SettledCount(region); i++)
+            {
+                if (world.Settled(region, i).Cell.Equals(cell))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private System.Collections.Generic.IEnumerable<IslandSite> SettledIslands(WorldGenerator world)
         {
             for (int rx = -RegionSpan; rx <= RegionSpan; rx++)
             {
                 for (int rz = -RegionSpan; rz <= RegionSpan; rz++)
                 {
-                    if (world.TryGetSettled(new RegionCoord(rx, rz), out IslandSite site))
+                    var region = new RegionCoord(rx, rz);
+                    for (int i = 0; i < world.SettledCount(region); i++)
                     {
-                        yield return site;
+                        yield return world.Settled(region, i);
                     }
                 }
             }

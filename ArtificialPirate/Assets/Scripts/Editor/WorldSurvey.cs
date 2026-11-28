@@ -332,8 +332,10 @@ namespace Game.Editor
             {
                 for (int rz = -reach; rz <= reach; rz++)
                 {
-                    if (world.TryGetSettled(new RegionCoord(rx, rz), out IslandSite site))
+                    var region = new RegionCoord(rx, rz);
+                    for (int i = 0; i < world.SettledCount(region); i++)
                     {
+                        IslandSite site = world.Settled(region, i);
                         FillRect(site.Settlement.Strip, StripMark, colours, side, origin, pixel);
                         FillRect(site.Settlement.Pier, PierMark, colours, side, origin, pixel);
                     }
@@ -533,8 +535,10 @@ namespace Game.Editor
                 {
                     for (int rz = first.Z; rz <= last.Z; rz++)
                     {
-                        if (world.TryGetSettled(new RegionCoord(rx, rz), out IslandSite site))
+                        var region = new RegionCoord(rx, rz);
+                        for (int i = 0; i < world.SettledCount(region); i++)
                         {
+                            IslandSite site = world.Settled(region, i);
                             float t = Vector2.Dot(site.Centre - from, direction);
                             float onTrack = Mathf.Clamp(t, 0f, TrackLength);
                             if (Vector2.Distance(site.Centre, from + direction * onTrack) <= VillageReach)

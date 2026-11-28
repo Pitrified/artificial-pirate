@@ -15,7 +15,7 @@ Plain, layered and deterministic, so later content (settlements, loot, wrecks) c
 | Cells | `CellCoord`, `WorldGenerator.CellAt` | Squares of `CellSize` (400 m), cell (0, 0) centred on the origin |
 | Regions | `RegionCoord`, `WorldGenerator.RegionAt`, `KindOf` | Squares of `RegionCells` x `RegionCells` cells (800 m), region (0, 0) holding cell (0, 0); each is open sea, an archipelago or a settled archipelago, drawn from the seed and its coordinates |
 | Islands | `IslandSite`, `WorldGenerator.TryGetIsland` | At most one a cell, centred anywhere in it and reaching no further than the next cells (a jittered grid); its cell is its id, and it has its own seed |
-| Settlements | `IslandSettlement`, `WorldGenerator.TryGetSettled`, `FixedSettled` | On a settled island: the pier's root on the lee side, the bearing out to sea, and the rectangles of the strip, the pier and the area kept clear |
+| Settlements | `IslandSettlement`, `WorldGenerator.SettledCount`, `Settled`, `FixedSettled` | On a settled island: the pier's root on the lee side, the bearing out to sea, and the rectangles of the strip, the pier and the area kept clear |
 | Height | `WorldGenerator.HeightAt` | The ground at any point, in metres: the highest of the islands in the 3 x 3 cells around it; the waterline is 0 and the open sea's floor `Seabed` |
 
 ## Rules
@@ -30,9 +30,12 @@ Plain, layered and deterministic, so later content (settlements, loot, wrecks) c
   It sets the island chance of its cells: `OpenSeaChance` for open sea, `ArchipelagoChance` for the others; the size ranges are shared.
   A region drawn settled that ends up with no settled island is an archipelago, and `KindOf` says so.
 - **The settled island.**
-  - A settled region holds exactly one: in a cell drawn from the region, present whatever the chance, round (stretch 1, no lobes), radius `SettledRadius` (120 to 180 m), peak `SettledPeak`, with its own low `SettledWarp` and `SettledCoastWobble` (the coast wobble is a field of the site, the settings' value for every other island).
-    Its draws are streams of their own.
-    If the drawn cell's island would reach into the start clearing, or into the keep-clear area of another settled island or have that one's bounds in its own, the next cell round the region is tried; if none fits the region has no settled island.
+  - A settled region holds up to `SettledPerRegion` (2), each in a cell drawn from the region, present whatever the chance, round (stretch 1, no lobes), radius `SettledRadius` (120 to 180 m), peak `SettledPeak`, with its own low `SettledWarp` and `SettledCoastWobble` (the coast wobble is a field of the site, the settings' value for every other island).
+    Their draws are streams of their own; the cells of the islands after the first come from one stream apart from the first's, with the island's place mixed into the hash.
+    If the drawn cell's island would reach into the start clearing, or into the keep-clear area of another settled island or have that one's bounds in its own, the next cell round the region is tried; a cell already holding a settled island is skipped.
+    A region where only one fits keeps one; if none fits the region has no settled island.
+    Islands of one region are placed in turn and each must clear those placed before it, both ways.
+    `SettledCount(region)` and `Settled(region, i)` give them without allocating; `TryGetIsland` gives a cell's.
   - The lee bearing is the wind's way: `WindFromDeg` plus 180 degrees, clockwise from north, with world +Z north and +X east, as `ShipSails` and the minimap read it.
   - The pier's root is where the ground crosses the waterline marching out from the centre along that bearing, in steps of 1 m, using the island's own `IslandHeight`.
   - `IslandSite.Settlement` holds the root, the bearing and unit direction out to sea, and three rectangles along that direction (`OrientedRect`):
@@ -47,7 +50,7 @@ Plain, layered and deterministic, so later content (settlements, loot, wrecks) c
     A cell asks the settled islands of the regions within 2 cells (the farthest a keep-clear area can reach), found from region draws without recursion.
     Settled islands are never dropped: among two that clash, the one whose region ranks lower (the fixed one first, then lower region coordinates) keeps its place and the other moves to its next cell.
 - **The fixed settled island** (`WorldGenerator.FixedSettled`): in every world, round, radius `FixedSettledRadius` (150 m), centred upwind of the origin (on the bearing the wind comes from) at the least distance, in 1 m steps, where its bounds clear `StartClearing`; so its lee strip and pier face the start, the pier's end 350 to 440 m from the origin, by the wind.
-  Its cell holds it in place of its own draws, whose peak and seed come from the origin's cell since the cell depends on where it ends up; its region has no other settled island, whatever the draw; its keep-clear area drops neighbours as any settled island's does.
+  Its cell holds it in place of its own draws, whose peak and seed come from the origin's cell since the cell depends on where it ends up; it counts as one of its region's, and the rest are placed as above, whatever the draw; its keep-clear area drops neighbours as any settled island's does.
   The anchored giant and the circling brig stay clear of its strip and pier whatever the wind.
 - **The start island** sits in the origin's cell in every world, at the origin, round and unwarped, with a fixed seed: the scene's deck props stand on it, and the floating props, the sloop and the brig lie in its water. No other island reaches within `StartClearing` (340 m) of the origin: wide enough for the giant to lie at anchor in open water near the start, since a ship that size cannot get among the islands (`docs/systems/combat.md`).
 - **The wind** (`WindFromDeg`) comes from one bearing for the whole world, drawn from its seed like the islands, so a world keeps its wind across a save with no saved field. The ships' sails are trimmed to it (`docs/systems/ship-controller.md`); it does not change their speed.
@@ -63,7 +66,7 @@ On the Game scene's `World` object, following the player's ship.
 - An island is a pooled object: a mesh from `IslandMeshBuilder`, `M_Sand` and `M_Grass`, and a mesh collider (the floating props land on it).
 - `Begin(seed)` starts a world, dropping what was built and explored. `Awake` begins the scene's own `_seed`; `GameManager` begins the game's before the first frame.
 - `IslandMeshBuilder`: a 56 x 56 grid over the island's bounds in its local space, quads wholly deeper than half the seabed left out, sand below 0.8 m and grass above by each quad's mean height, UVs in world metres; it reuses its buffers.
-- Cost: a loaded square holds 10 to 16 islands, 14 k to 23 k triangles (seeds 1 to 5), at most about 1.8 k an island; two draws an island.
+- Cost: a loaded square holds 14.5 islands on average and at most 25, at most 42 k triangles and 50 draws (`WorldSurvey` over seeds 1 to 5, 10 x 10 km each), at most about 1.8 k triangles an island; two draws an island.
 - Survey: `Game.Editor.WorldSurvey` (`docs/headless-unity.md` §3) draws the ground as a PNG with the settled strips and piers, the region borders and the start clearing, and measures over seeds the distance from water to land by region kind, the sailing distance between settled islands, the regions' shares and the islands and triangles of every loaded square, as JSON and in the log.
 - A linear fog in the sky's ground colour, from 400 to 900 m, hides islands being built at the edge of the square.
 
@@ -102,9 +105,9 @@ On the `World` object, with the water, the streamer and the ship.
 | Field | Default | |
 | ----- | ------- | - |
 | `CellSize` | 400 m | |
-| `RegionCells` | 2 | Side of a region, in cells |
-| `OpenSeaShare`, `SettledShare` | 0.3, 0.4 | The shares of regions that are open sea and settled; the rest are archipelagos |
-| `OpenSeaChance`, `ArchipelagoChance` | 0.05, 0.9 | The share of a region's cells with an island, by kind; a settled region's other cells use the archipelago's |
+| `RegionCells` | 3 | Side of a region, in cells |
+| `OpenSeaShare`, `SettledShare` | 0.3, 0.5 | The shares of regions that are open sea and settled; the rest are archipelagos |
+| `OpenSeaChance`, `ArchipelagoChance` | 0, 1 | The share of a region's cells with an island, by kind; a settled region's other cells use the archipelago's |
 | `Radius` | 30 to 110 m | The main lobe at the waterline, before stretch and wobble; shrunk to reach no further than the next cell |
 | `Peak` | 4 to 40 m | |
 | `Stretch` | up to 2 | Length against width |
@@ -117,6 +120,7 @@ On the `World` object, with the water, the streamer and the ship.
 | `Redistribution` | 1.6 | |
 | `ShelfWidth` | 25 m | |
 | `Seabed` | -20 m | |
+| `SettledPerRegion` | 2 | The most settled islands in a settled region |
 | `SettledRadius`, `SettledPeak` | 120 to 180 m, 10 to 25 m | A settled island |
 | `SettledWarp`, `SettledCoastWobble` | 0.15, 0.08 | A share of the radius |
 | `StripSize` | 100 x 60 m | Along the shore, inland |
@@ -136,4 +140,4 @@ On the `World` object, with the water, the streamer and the ship.
 `SaveRestoreTests` (PlayMode): a new game picks a seed; the seed and the explored cells come back on Continue.
 `WorldStreamerTests` (EditMode): explored cells reveal a square and count only new cells; the streamer marks the cells around its target; a mesh follows the height function; the streamer builds the islands around its target one a frame, nearest first, drops those left behind, and starts again on another seed.
 `HullContactTests`: aground only where the leading end is over shallow ground; a ship sailed at the start island stops short of it.
-`WorldGeneratorTests` (EditMode): the same seed gives the same world in any order and another seed another; islands centred in their cells reach no further than the next, within the ranges; outside its bounds an island is the seabed; the start clearing is open water for several seeds; the share of cells with an island by region kind (without settled regions it is the chance, with them the keep-clear areas take some); a region's kind the same in any order, with its shares; each settled region holds exactly one settled island; on a settled island the strip within 1 to 3 m, on the lee side, the root at the waterline and the pier's outer half over water deeper than a brig's draft (3.4 m); no island in a settled island's keep-clear area; the fixed settled island in every world just outside the clearing, upwind with its pier facing the start, and clear of the anchored giant and the brig's circle; heights between the seabed and the highest peak; the start island at the origin with the props where they belong, for several seeds.
+`WorldGeneratorTests` (EditMode): the same seed gives the same world in any order and another seed another; islands centred in their cells reach no further than the next, within the ranges; outside its bounds an island is the seabed; the start clearing is open water for several seeds; the share of cells with an island by region kind (without settled regions it is the chance, with them the keep-clear areas take some); a region's kind the same in any order, with its shares; each settled region holds one to `SettledPerRegion` settled islands and most hold two (the share measured over the test's area is logged); two settled islands of one region are clear of each other's keep-clear areas; on a settled island the strip within 1 to 3 m, on the lee side, the root at the waterline and the pier's outer half over water deeper than a brig's draft (3.4 m); no island in a settled island's keep-clear area; the fixed settled island in every world just outside the clearing, upwind with its pier facing the start, and clear of the anchored giant and the brig's circle; heights between the seabed and the highest peak; the start island at the origin with the props where they belong, for several seeds.

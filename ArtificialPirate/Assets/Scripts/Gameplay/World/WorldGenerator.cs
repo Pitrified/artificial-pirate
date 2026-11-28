@@ -12,8 +12,8 @@ namespace Game.Gameplay.World
     /// The origin's cell always holds the start island, with open water kept around it.
     /// Cells are grouped into square regions, each open sea, an archipelago or a settled
     /// archipelago by a draw of its own: the region sets its cells' island chance, and a settled
-    /// one holds exactly one settled island, with the room a village needs kept clear of other
-    /// islands. A cell's island is kept once worked out. See docs/systems/world.md.
+    /// one holds up to <see cref="SO_WorldSettings.SettledPerRegion"/> settled islands, each with
+    /// the room a village needs kept clear of other islands. A cell's island is kept once worked out. See docs/systems/world.md.
     /// </summary>
     public sealed class WorldGenerator
     {
@@ -56,12 +56,15 @@ namespace Game.Gameplay.World
         private const int SettledPeakStream = 20;
         private const int SettledOffsetXStream = 21;
         private const int SettledOffsetZStream = 22;
+        private const int ExtraSettledCellStream = 23; // the cell of each settled island after the first, its place mixed into the hash
         private const float FullTurnDeg = 360f;
 
         private readonly SO_WorldSettings _settings;
         private readonly int _seed;
         private readonly Dictionary<CellCoord, (bool has, IslandSite site)> _sites = new Dictionary<CellCoord, (bool, IslandSite)>();
-        private readonly Dictionary<RegionCoord, (RegionKind kind, bool has, IslandSite site)> _regions = new Dictionary<RegionCoord, (RegionKind, bool, IslandSite)>();
+        private static readonly IslandSite[] NoSites = new IslandSite[0];
+
+        private readonly Dictionary<RegionCoord, (RegionKind kind, IslandSite[] sites)> _regions = new Dictionary<RegionCoord, (RegionKind, IslandSite[])>();
         private IslandSite _fixed;
         private bool _fixedMade;
 
@@ -123,12 +126,16 @@ namespace Game.Gameplay.World
             return Region(region).kind;
         }
 
-        /// <summary>The settled island of <paramref name="region"/>, if it is a settled one.</summary>
-        public bool TryGetSettled(RegionCoord region, out IslandSite site)
+        /// <summary>How many settled islands <paramref name="region"/> holds: none unless it is a settled one.</summary>
+        public int SettledCount(RegionCoord region)
         {
-            (RegionKind kind, bool has, IslandSite site) entry = Region(region);
-            site = entry.site;
-            return entry.has;
+            return Region(region).sites.Length;
+        }
+
+        /// <summary>The <paramref name="index"/>th settled island of <paramref name="region"/>, below <see cref="SettledCount"/>.</summary>
+        public IslandSite Settled(RegionCoord region, int index)
+        {
+            return Region(region).sites[index];
         }
 
         /// <summary>The island of <paramref name="cell"/>, if it has one.</summary>
@@ -267,10 +274,14 @@ namespace Game.Gameplay.World
             }
 
             RegionCoord region = RegionAt(cell);
-            if (TryGetSettled(region, out IslandSite settled) && settled.Cell.Equals(cell))
+            IslandSite[] settled = Region(region).sites;
+            for (int i = 0; i < settled.Length; i++)
             {
-                site = settled;
-                return true;
+                if (settled[i].Cell.Equals(cell))
+                {
+                    site = settled[i];
+                    return true;
+                }
             }
             site = default;
             float chance = KindOf(region) == RegionKind.OpenSea ? _settings.OpenSeaChance : _settings.ArchipelagoChance;
@@ -295,14 +306,14 @@ namespace Game.Gameplay.World
             return ClearsStart(site.Bounds) && !InKeepClear(cell, site.Bounds);
         }
 
-        /// <summary>The kind of a region and its settled island, worked out once.</summary>
-        private (RegionKind kind, bool has, IslandSite site) Region(RegionCoord region)
+        /// <summary>The kind of a region and its settled islands, worked out once.</summary>
+        private (RegionKind kind, IslandSite[] sites) Region(RegionCoord region)
         {
-            if (!_regions.TryGetValue(region, out (RegionKind kind, bool has, IslandSite site) entry))
+            if (!_regions.TryGetValue(region, out (RegionKind kind, IslandSite[] sites) entry))
             {
                 RegionKind drawn = DrawnKind(region);
-                entry.has = MakeSettled(region, drawn, out entry.site);
-                entry.kind = entry.has ? RegionKind.Settled : drawn == RegionKind.Settled ? RegionKind.Archipelago : drawn;
+                entry.sites = MakeSettled(region, drawn);
+                entry.kind = entry.sites.Length > 0 ? RegionKind.Settled : drawn == RegionKind.Settled ? RegionKind.Archipelago : drawn;
                 _regions.Add(region, entry);
             }
             return entry;
@@ -319,33 +330,51 @@ namespace Game.Gameplay.World
         }
 
         /// <summary>
-        /// The settled island of a region: the fixed one in its region, none in the origin's
-        /// (the start island fills it), else in the drawn cell, or the next one round the region
-        /// if that island would reach into the start clearing or into the keep-clear area of
-        /// another settled island, or have that island's bounds in its own. If every cell fails
-        /// the region has none and is an archipelago.
+        /// The settled islands of a region, up to <see cref="SO_WorldSettings.SettledPerRegion"/>:
+        /// the fixed one in its region (it counts as one), none in the origin's otherwise (the
+        /// start island fills it), else each in its drawn cell, or the next one round the region
+        /// if that island would reach into the start clearing, clash with another settled island
+        /// or fall in a cell already holding one. A region that fits only some keeps those; if
+        /// none fit it has none and is an archipelago.
         /// </summary>
-        private bool MakeSettled(RegionCoord region, RegionKind drawn, out IslandSite site)
+        private IslandSite[] MakeSettled(RegionCoord region, RegionKind drawn)
         {
             IslandSite fixedIsland = FixedSettled;
+            var placed = new List<IslandSite>(_settings.SettledPerRegion);
             if (region.Equals(RegionAt(fixedIsland.Cell)))
             {
-                site = fixedIsland;
-                return true;
+                placed.Add(fixedIsland);
             }
-            site = default;
-            if (drawn != RegionKind.Settled || region.Equals(RegionAt(new CellCoord(0, 0))))
+            else if (drawn != RegionKind.Settled || region.Equals(RegionAt(new CellCoord(0, 0))))
             {
-                return false;
+                return NoSites;
             }
 
+            while (placed.Count < _settings.SettledPerRegion && TryPlaceSettled(region, placed, out IslandSite site))
+            {
+                placed.Add(site);
+            }
+            return placed.ToArray();
+        }
+
+        /// <summary>The next settled island of <paramref name="region"/>, which already holds <paramref name="placed"/>.</summary>
+        private bool TryPlaceSettled(RegionCoord region, List<IslandSite> placed, out IslandSite site)
+        {
+            site = default;
             int side = _settings.RegionCells;
             int cells = side * side;
-            int first = Mathf.Min(Mathf.FloorToInt(Draw(region.X, region.Z, SettledCellStream) * cells), cells - 1);
+            float draw = placed.Count == 0
+                ? Draw(region.X, region.Z, SettledCellStream)
+                : WorldHash.Unit(WorldHash.Hash((int)WorldHash.Hash(StreamSeed(ExtraSettledCellStream), region.X, region.Z), placed.Count, 0));
+            int first = Mathf.Min(Mathf.FloorToInt(draw * cells), cells - 1);
             for (int i = 0; i < cells; i++)
             {
                 int index = (first + i) % cells;
                 var cell = new CellCoord(region.X * side + index % side, region.Z * side + index / side);
+                if (HoldsSettled(placed, cell))
+                {
+                    continue;
+                }
                 Vector2 centre = CellCentre(cell) + new Vector2(Draw(cell, SettledOffsetXStream) - 0.5f, Draw(cell, SettledOffsetZStream) - 0.5f) * _settings.CellSize;
                 Vector2 radii = _settings.SettledRadius;
                 float radius = Mathf.Lerp(radii.x, radii.y, Draw(cell, SettledRadiusStream));
@@ -358,9 +387,21 @@ namespace Game.Gameplay.World
                     continue;
                 }
                 IslandSite settled = Settle(round);
-                if (!ClashesWithSettled(region, settled))
+                if (!ClashesWithSettled(region, settled, placed))
                 {
                     site = settled;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HoldsSettled(List<IslandSite> placed, CellCoord cell)
+        {
+            for (int i = 0; i < placed.Count; i++)
+            {
+                if (placed[i].Cell.Equals(cell))
+                {
                     return true;
                 }
             }
@@ -451,9 +492,14 @@ namespace Game.Gameplay.World
             {
                 for (int z = low.Z; z <= high.Z; z++)
                 {
-                    if (TryGetSettled(new RegionCoord(x, z), out IslandSite settled) && settled.Settlement.KeepClear.Overlaps(bounds))
+                    var other = new RegionCoord(x, z);
+                    int count = SettledCount(other);
+                    for (int i = 0; i < count; i++)
                     {
-                        return true;
+                        if (Settled(other, i).Settlement.KeepClear.Overlaps(bounds))
+                        {
+                            return true;
+                        }
                     }
                 }
             }
@@ -461,13 +507,27 @@ namespace Game.Gameplay.World
         }
 
         /// <summary>
-        /// Whether <paramref name="site"/> and the settled island of a region that outranks
-        /// <paramref name="region"/> (the fixed one, then the lower coordinates) are in each
-        /// other's way. Only outranking regions are asked, so the question never loops.
+        /// Whether <paramref name="site"/> and a settled island are in each other's way: one of
+        /// <paramref name="placed"/>, the islands its own region holds so far, or one of a region
+        /// that outranks <paramref name="region"/> (the fixed one's, then the lower coordinates).
+        /// Only outranking regions are asked, so the question never loops; the fixed region's
+        /// islands answer to none but their own.
         /// </summary>
-        private bool ClashesWithSettled(RegionCoord region, in IslandSite site)
+        private bool ClashesWithSettled(RegionCoord region, in IslandSite site, List<IslandSite> placed)
         {
+            for (int i = 0; i < placed.Count; i++)
+            {
+                if (InEachOthersWay(site, placed[i]))
+                {
+                    return true;
+                }
+            }
+
             RegionCoord fixedRegion = RegionAt(FixedSettled.Cell);
+            if (region.Equals(fixedRegion))
+            {
+                return false;
+            }
             RegionCoord low = RegionAt(new CellCoord(site.Cell.X - KeepClearCells, site.Cell.Z - KeepClearCells));
             RegionCoord high = RegionAt(new CellCoord(site.Cell.X + KeepClearCells, site.Cell.Z + KeepClearCells));
             for (int x = low.X; x <= high.X; x++)
@@ -476,14 +536,26 @@ namespace Game.Gameplay.World
                 {
                     var other = new RegionCoord(x, z);
                     bool outranks = other.Equals(fixedRegion) || x < region.X || (x == region.X && z < region.Z);
-                    if (outranks && TryGetSettled(other, out IslandSite settled)
-                        && (settled.Settlement.KeepClear.Overlaps(site.Bounds) || site.Settlement.KeepClear.Overlaps(settled.Bounds)))
+                    if (!outranks)
                     {
-                        return true;
+                        continue;
+                    }
+                    int count = SettledCount(other);
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (InEachOthersWay(site, Settled(other, i)))
+                        {
+                            return true;
+                        }
                     }
                 }
             }
             return false;
+        }
+
+        private static bool InEachOthersWay(in IslandSite a, in IslandSite b)
+        {
+            return b.Settlement.KeepClear.Overlaps(a.Bounds) || a.Settlement.KeepClear.Overlaps(b.Bounds);
         }
 
         private static int FloorDiv(int value, int divisor)
