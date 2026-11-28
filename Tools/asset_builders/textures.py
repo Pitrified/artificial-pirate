@@ -278,12 +278,18 @@ def particles() -> Path:
 MAP_ICON_SIZE = 64
 MAP_ICON_SUPERSAMPLE = 4
 MAP_ICON_STATIONS = 40
+VILLAGE_ICON_MARGIN = 0.12  # the roof's inset from the square's edge, as a share of its side
+VILLAGE_ICON_RIDGE = 0.1  # the ridge's width, as a share of the roof's side
+VILLAGE_ICON_SHADE = (205, 205, 205)  # the roof's far slope and its ridge are shaded, as the tint multiplies them
+VILLAGE_ICON_RIDGE_SHADE = (150, 150, 150)
 
 
 def map_icons() -> list[Path]:
     """Each ship type's map icon: its hull from above, the widest of its waterline and its rail (past a
     tumblehome amidships, round a counter aft) from the stern's transom to
-    the stem, bow up, white on clear, the length filling the square; the maps size it by the length."""
+    the stem, bow up, white on clear, the length filling the square; the maps size it by the length.
+    Also the village's: a house from above, a square roof with a ridge across its middle, one slope white
+    and the other shaded."""
     import importlib  # noqa: PLC0415 - the ship builders load Blender's modules, only needed here
 
     import bpy  # noqa: F401, PLC0415 - loading Blender makes mathutils importable for the ship builders
@@ -306,7 +312,22 @@ def map_icons() -> list[Path]:
         image = Image.new("RGBA", (big, big), (255, 255, 255, 0))
         ImageDraw.Draw(image).polygon(outline, fill=(255, 255, 255, 255))
         made.append(_save(image.resize((MAP_ICON_SIZE, MAP_ICON_SIZE), Image.LANCZOS), f"T_MapIcon_{name.title()}"))
+    made.append(_village_icon())
     return made
+
+
+def _village_icon() -> Path:
+    big = MAP_ICON_SIZE * MAP_ICON_SUPERSAMPLE
+    low = big * VILLAGE_ICON_MARGIN
+    high = big - low
+    ridge = (high - low) * VILLAGE_ICON_RIDGE / 2
+    middle = big / 2
+    image = Image.new("RGBA", (big, big), (255, 255, 255, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle([low, low, middle, high], fill=(255, 255, 255, 255))
+    draw.rectangle([middle, low, high, high], fill=(*VILLAGE_ICON_SHADE, 255))
+    draw.rectangle([middle - ridge, low, middle + ridge, high], fill=(*VILLAGE_ICON_RIDGE_SHADE, 255))
+    return _save(image.resize((MAP_ICON_SIZE, MAP_ICON_SIZE), Image.LANCZOS), "T_MapIcon_Village")
 
 
 APP_ICON_SIZE = 1024

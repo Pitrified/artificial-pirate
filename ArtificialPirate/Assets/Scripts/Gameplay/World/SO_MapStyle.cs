@@ -55,6 +55,19 @@ namespace Game.Gameplay.World
         [Tooltip("The smallest an icon is drawn, in pixels.")]
         [SerializeField] private float _iconLeastPixels = 8f;
 
+        [Header("Villages")]
+        [Tooltip("A settled island's village: a house from above, white on clear.")]
+        [SerializeField] private Texture2D _villageIcon;
+
+        [Tooltip("A village's icon.")]
+        [SerializeField] private Color _villageTint = new Color(1f, 0.72f, 0.2f, 1f);
+
+        [Tooltip("A village icon's side on the minimap, in pixels.")]
+        [SerializeField] private float _villageMinimapPixels = 10f;
+
+        [Tooltip("A village icon's side on the full map, in pixels.")]
+        [SerializeField] private float _villageFullMapPixels = 16f;
+
         /// <summary>Pixels along a cell's side.</summary>
         public int TileSize => _tileSize;
 
@@ -66,6 +79,18 @@ namespace Game.Gameplay.World
 
         /// <summary>A cell not yet explored.</summary>
         public Color32 Unexplored => _unexplored;
+
+        /// <summary>A village's icon.</summary>
+        public Texture2D VillageIcon => _villageIcon;
+
+        /// <summary>A village icon's tint.</summary>
+        public Color VillageTint => _villageTint;
+
+        /// <summary>A village icon's side on the minimap, in pixels.</summary>
+        public float VillageMinimapPixels => _villageMinimapPixels;
+
+        /// <summary>A village icon's side on the full map, in pixels.</summary>
+        public float VillageFullMapPixels => _villageFullMapPixels;
 
         /// <summary>A ship's icon's tint: the player's own, a ship of its side, or of another.</summary>
         public Color Tint(bool players, bool sameSide) => players ? _playerTint : sameSide ? _allyTint : _enemyTint;

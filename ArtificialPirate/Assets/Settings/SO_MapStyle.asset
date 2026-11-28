@@ -34,3 +34,7 @@ MonoBehaviour:
   _unexplored:
     serializedVersion: 2
     rgba: 4280557084
+  _villageIcon: {fileID: 2800000, guid: 8bac7086cbb4416aadd4013884a2e3df, type: 3}
+  _villageTint: {r: 1, g: 0.72, b: 0.2, a: 1}
+  _villageMinimapPixels: 10
+  _villageFullMapPixels: 16

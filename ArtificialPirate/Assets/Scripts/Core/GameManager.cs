@@ -315,13 +315,14 @@ namespace Game.Core
             Texture2D picture = map.ComposeExplored(map.World.CellAt(at.x, at.z), out Rect area);
             float cell = map.World.Settings.CellSize;
             InputManager?.SetEnabled(false);
-            UISystem?.ShowMap(picture, ShipsOn(map.Style, area, ship), map.ViewCells * cell / area.width, map.ClosestCells * cell / area.width);
+            UISystem?.ShowMap(picture, ShipsOn(map, area, ship), map.ViewCells * cell / area.width, map.ClosestCells * cell / area.width);
             TransitionTo(GameState.Paused);
         }
 
-        /// <summary>The ships over the map's <paramref name="area"/>, the player's first, each placed, turned and tinted.</summary>
-        private MapMarker[] ShipsOn(SO_MapStyle style, Rect area, Transform player)
+        /// <summary>The ships over the map's <paramref name="area"/>, the player's first, each placed, turned and tinted, then its explored villages.</summary>
+        private MapMarker[] ShipsOn(WorldMap map, Rect area, Transform player)
         {
+            SO_MapStyle style = map.Style;
             var ships = new System.Collections.Generic.List<MapMarker> { Marker(style, area, player, true, true) };
             if (player.TryGetComponent(out HullContact contact) && player.TryGetComponent(out Broadside guns))
             {
@@ -337,7 +338,26 @@ namespace Game.Core
                     }
                 }
             }
+            AddVillages(ships, map, style, area);
             return ships.ToArray();
+        }
+
+        /// <summary>Adds a marker for each settled island of an explored cell whose centre is on the map's <paramref name="area"/>.</summary>
+        private static void AddVillages(System.Collections.Generic.List<MapMarker> markers, WorldMap map, SO_MapStyle style, Rect area)
+        {
+            foreach (CellCoord cell in map.Explored.Cells)
+            {
+                if (map.World.TryGetIsland(cell, out IslandSite site) && site.Settlement.Settled && area.Contains(site.Centre))
+                {
+                    markers.Add(new MapMarker
+                    {
+                        Uv = new Vector2((site.Centre.x - area.x) / area.width, (site.Centre.y - area.y) / area.height),
+                        Icon = style.VillageIcon,
+                        Tint = style.VillageTint,
+                        Pixels = style.VillageFullMapPixels,
+                    });
+                }
+            }
         }
 
         private static MapMarker Marker(SO_MapStyle style, Rect area, Transform ship, bool players, bool sameSide)

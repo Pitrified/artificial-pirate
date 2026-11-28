@@ -39,9 +39,51 @@ namespace Game.Tests.PlayMode
             Color tint = minimap.OtherIcon(0).color;
             Assert.That(tint.r, Is.GreaterThan(tint.g), "an enemy's red");
 
+            int villages = 0;
+            WorldMap map = Object.FindAnyObjectByType<WorldMap>();
+            foreach (CellCoord cell in map.Explored.Cells)
+            {
+                if (map.World.TryGetIsland(cell, out IslandSite site) && site.Settlement.Settled)
+                {
+                    villages++;
+                }
+            }
             GameManager.Instance.OpenMap(Object.FindAnyObjectByType<WorldMap>(), GameManager.Instance.PlayerShip.transform);
             UISystem ui = Object.FindAnyObjectByType<UISystem>();
-            Assert.AreEqual(3, ui.Map.OthersShowing, "both brigs and the giant on the full map");
+            Assert.AreEqual(3, ui.Map.OthersShowing - villages, "both brigs and the giant on the full map");
+        }
+
+        [UnityTest]
+        public IEnumerator Minimap_ShowsTheFixedVillage_OnceItsCellIsExplored()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
+            yield return WaitForState(GameState.Menu);
+            var start = GameManager.Instance.StartNewGameAsync();
+            while (!start.IsCompleted)
+            {
+                yield return null;
+            }
+            yield return WaitForState(GameState.Playing);
+            yield return null;
+
+            Minimap minimap = Object.FindAnyObjectByType<Minimap>();
+            WorldMap map = Object.FindAnyObjectByType<WorldMap>();
+            IslandSite site = map.World.FixedSettled;
+            Transform ship = GameManager.Instance.PlayerShip.transform;
+            Vector3 home = ship.position;
+
+            // The village is put in the window by moving the ship beside it, and its cell is explored or not by hand.
+            ship.position = new Vector3(site.Centre.x, home.y, site.Centre.y);
+            map.Explored.Clear();
+            minimap.Tick();
+            Assert.AreEqual(0, minimap.VillagesShowing, "not before its cell is explored");
+
+            map.Explored.Add(site.Cell);
+            minimap.Tick();
+            Assert.AreEqual(1, minimap.VillagesShowing, "once its cell is explored");
+            Assert.AreSame(map.Style.VillageIcon, minimap.VillageIcon(0).texture);
+            Assert.IsNotNull(minimap.VillageIcon(0).texture);
+            ship.position = home;
         }
 
         private static IEnumerator WaitForState(GameState state)

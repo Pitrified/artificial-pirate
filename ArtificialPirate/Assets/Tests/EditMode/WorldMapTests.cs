@@ -133,5 +133,35 @@ namespace Game.Tests.EditMode
                 Object.DestroyImmediate(hud);
             }
         }
+
+        [Test]
+        public void Minimap_ShowsAVillageOnceItsCellIsExplored_NotBefore()
+        {
+            var hud = new GameObject("HUD");
+            try
+            {
+                RawImage image = new GameObject("Minimap").AddComponent<RawImage>();
+                image.transform.SetParent(hud.transform);
+                RawImage arrow = new GameObject("Ship").AddComponent<RawImage>();
+                arrow.transform.SetParent(image.transform);
+                Minimap minimap = image.gameObject.AddComponent<Minimap>();
+                minimap.Configure(_map, _target.transform, image, arrow);
+                Vector2 village = _streamer.World.FixedSettled.Settlement.Root;
+                _target.transform.position = new Vector3(village.x, 0f, village.y);
+
+                minimap.Tick();
+                Assert.AreEqual(0, minimap.VillagesShowing, "its cell is not explored");
+
+                _streamer.Tick(); // marks the cells around the ship explored
+                minimap.Tick();
+                Assert.AreEqual(1, minimap.VillagesShowing, "its cell is explored");
+                Assert.AreEqual(_style.VillageTint, minimap.VillageIcon(0).color, "the village tint");
+                Assert.AreEqual(0f, minimap.VillageIcon(0).rectTransform.localEulerAngles.z, "not turned");
+            }
+            finally
+            {
+                Object.DestroyImmediate(hud);
+            }
+        }
     }
 }
