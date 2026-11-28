@@ -22,7 +22,7 @@ Context: [`00_start.md`](00_start.md), depends on [`01_regions.md`](01_regions.m
 - Ships meet each other through `HullContact`'s overlap query on the ships' layer (kinematic bodies do not collide in PhysX) and the ground through `HeightAt`; the pier's check goes in the ground step (`RunAground`), so a ship meeting it takes the blow and stops as on a shore.
 - Tests (EditMode): a hull stepping into the pier's rectangle is stopped; one beside it is not.
 - Tests (PlayMode): the fixed village built near the start; the pier stops a ship sailed into it; the icon on the minimap once its cell is explored, not before.
-- Captures: the fixed village from the helm and the chase camera, a brig alongside the pier for scale.
+- Captures: the fixed village from the helm and the chase camera, a brig alongside the pier for scale; the first Unity look at the village models (palette, scale), so a fix to the builder may come here.
 
 ## Out of scope
 
