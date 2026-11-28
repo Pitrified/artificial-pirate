@@ -12,7 +12,7 @@ Context: [`00_start.md`](00_start.md), depends on [`01_regions.md`](01_regions.m
 ## Goals
 
 1. `WorldStreamer` builds a settled island's village on its strip and its pier out from the shore's root, with the island, pooled the same way.
-   The strip is flat (1 to 3 m) only in its centre block, 25 m and more inland and 20 m either side of the pier's line; the village's footprint is fitted to what the ground gives there, not to the whole 100 x 60 m.
+   The strip's land is at most 3 m everywhere, but the shore curves, so its seaward corners can be beach or water; 1 to 3 m is tested only on the centre block (25 m and more inland, 20 m either side of the pier's line). The village is set back from the waterline and each building's base is checked against `HeightAt`.
 2. Ships stop against the pier as against the shore: the pier is a rectangle on the settled island's record, checked by `HullContact` beside `HeightAt` (`00_start.md` Q11), with no physics layer and no change to the depth map; the village stands on the island, which the ships already cannot sail onto.
 3. The village on the fixed settled island near the start (made in phase 1).
 4. A village icon on the minimap and the full map once its cell is explored (`ExploredCells`), drawn from the island records, not from scene objects: the minimap finds ships on the ships' layer, so the villages are a second source of `MapMarker`s (heading 0).
