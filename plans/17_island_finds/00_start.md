@@ -276,3 +276,26 @@ In [`tracking.md`](tracking.md).
   - b. Blender builds the houses as parts; Unity places them on the strip from the seed: endless variety, but a draw per part unless they are combined at load, a cost while streaming.
   - Recommended: a, because it keeps a village a few draws and every layout judged in the probe; b can come later if the repeats show.
   - ANS: a; placing houses one by one from the seed went to the spec's Next list.
+
+### From phase 1's measurements, 2026-11-28
+
+`WorldSurvey` over seeds 1 to 5, 10 x 10 km each; distances are from water to the nearest land, so a gap is about twice one.
+
+| Setting | Archipelago median / p90 | Open sea median / max | Villages apart, median / mean | Draws from islands, max per loaded square |
+| ------- | ------------------------ | --------------------- | ----------------------------- | ----------------------------------------- |
+| As built: 2 x 2 regions, 0.3 open, 0.4 settled, chances 0.05 / 0.9 | 114 / 236 m | 265 / 879 m | 1119 / 1502 m | 46 |
+| 2 x 2, open sea empty, archipelagos full, 0.25 open | 104 / 214 m | 272 / 814 m | 1136 / 1500 m | 50 |
+| 3 x 3, open sea empty, archipelagos full, 0.3 open, 0.5 settled | 100 / 205 m | 328 / 1185 m | 2028 / 2641 m | 50 |
+
+- The archipelagos' typical gap (twice the median) is 200 to 230 m, inside the 150 to 300 m target in every setting; the 90th percentile is not, pulled up by the water at region edges.
+  Halving it again needs cells under 400 m and about twice the islands loaded, past the 80 draws: islands alone already reach 50 in the densest square.
+  A larger radius range does not help: a stretched island is already shrunk to fit its cell.
+- With 2 x 2 regions an archipelago is four islands and the sea still reads as an even scatter, with villages at the target pace.
+  With 3 x 3 regions the archipelagos and the open water read clearly on the map, but one village per region puts them twice as far apart.
+
+- Q13: Which shape for the world?
+  - a. Keep 2 x 2 regions: villages every 1.1 to 1.5 km (about 3 minutes), the sea an even scatter with a few open patches.
+  - b. 3 x 3 regions, half settled, open sea empty: clear archipelagos and open water of 1 to 2 km, villages every 2 to 2.6 km (5 to 6 minutes, Q6 a's pace).
+  - c. As b, with two settled islands in a settled region: clear archipelagos, villages back to about every 1.2 to 1.5 km (an estimate), two villages in sight at once more often; the second island reuses the clash rule between settled islands.
+  - Recommended: c, because it keeps both the clusters and the pace, and is the "archipelagos with several settlements" of the original note; b if the second village per region looks crowded on the phone.
+  - NEW_ANS:
