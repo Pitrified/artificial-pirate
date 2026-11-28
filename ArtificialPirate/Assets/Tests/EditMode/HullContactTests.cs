@@ -24,6 +24,7 @@ namespace Game.Tests.EditMode
         private const float Overlap = 0.5f;
         private const float Speed = 6f;
         private const float Tolerance = 1e-3f;
+        private const float PierMiss = 3f; // metres past the pier's end
 
         private readonly List<Object> _made = new List<Object>();
         private LayerMask _ships;
@@ -227,6 +228,30 @@ namespace Game.Tests.EditMode
             ship.transform.position = new Vector3(0f, 0f, 90f);
             Assert.IsFalse(ship.Aground(Vector3.back * Speed), "the bow over deep water");
             Assert.IsFalse(ship.Aground(Vector3.zero), "a ship at rest");
+        }
+
+        [Test]
+        public void Aground_OnAPier_WhenTheLeadingEndIsOnIt_AndNotWhenLyingAlongside()
+        {
+            WorldGenerator world = StartWorld();
+            OrientedRect pier = world.FixedSettled.Settlement.Pier;
+            var across = new Vector2(-pier.Out.y, pier.Out.x);
+            Vector2 tip = pier.Centre + pier.Out * (pier.HalfLength - 1f);
+            SO_ShipType type = Type(1f);
+            Vector3 seaward = new Vector3(pier.Out.x, 0f, pier.Out.y);
+            Assert.That(world.HeightAt(tip.x, tip.y), Is.LessThanOrEqualTo(-type.Draft), "the pier's end is over deep water");
+
+            // Sailing in from the sea, the bow reaches the pier's end.
+            HullContact ship = Ship("Ship", type, new Vector3(tip.x, 0f, tip.y) + seaward * type.HalfLength);
+            ship.UseGround(world);
+            Assert.IsTrue(ship.Aground(-seaward * Speed), "the bow on the pier");
+            ship.transform.position += seaward * PierMiss;
+            Assert.IsFalse(ship.Aground(-seaward * Speed), "the bow short of the pier");
+
+            // Lying alongside, a bow a beam to the side of the pier's line is clear of it.
+            Vector2 side = tip + across * (pier.HalfWidth + type.HalfBeam + 1f);
+            ship.transform.position = new Vector3(side.x, 0f, side.y) - seaward * type.HalfLength;
+            Assert.IsFalse(ship.Aground(seaward * Speed), "alongside");
         }
 
         [Test]

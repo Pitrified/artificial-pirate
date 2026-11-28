@@ -191,6 +191,28 @@ namespace Game.Gameplay.World
         }
 
         /// <summary>
+        /// Whether (<paramref name="x"/>, <paramref name="z"/>) is on the pier of a settled island,
+        /// asking the 3 x 3 cells around it as <see cref="HeightAt"/> does.
+        /// </summary>
+        public bool PierAt(float x, float z)
+        {
+            CellCoord cell = CellAt(x, z);
+            var point = new Vector2(x, z);
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (TryGetIsland(new CellCoord(cell.X + dx, cell.Z + dz), out IslandSite site)
+                        && site.Settlement.Settled && site.Settlement.Pier.Contains(point))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
         /// The ground's height from <paramref name="site"/> alone. The point is first pushed
         /// about by noise (the warp), then measured against each lobe: an ellipse along the
         /// island's length whose edge wanders with noise. Inside the highest lobe the land is a

@@ -31,6 +31,8 @@ namespace Game.Tests.EditMode
         private const float StripFromRoot = 25f; // metres inland of the root where the strip is fully blended
         private const float StripFromCentreline = 20f; // the shore bends away from the root further out, so the beach is wider there
         private const float WaterBeyondRoot = 2f;
+        private const float PierEdgeMargin = 0.9f; // a share of the pier's half extent: well inside the rectangle
+        private const float PierOutsideMetres = 1f;
         private const int SearchCells = 4; // cells round a settled island searched for islands in its way
         private const float GiantHalfLength = 41.5f;
         private const float AnchoredGiantX = -150f;
@@ -438,6 +440,41 @@ namespace Game.Tests.EditMode
                 Assert.That(rect.DistanceOutside(giant), Is.GreaterThan(GiantHalfLength));
                 Assert.That(rect.DistanceOutside(brig), Is.GreaterThan(BrigCircleRadius));
             }
+        }
+
+        [Test]
+        public void PierAt_IsTrueOnASettledIslandsPier_AndFalseBesideItAndAwayFromSettledIslands([Values(1, 777, -42, 2024)] int seed)
+        {
+            var world = new WorldGenerator(seed, _settings);
+            int checkedIslands = 0;
+
+            foreach (IslandSite site in SettledIslands(world))
+            {
+                OrientedRect pier = site.Settlement.Pier;
+                var across = new Vector2(-pier.Out.y, pier.Out.x);
+                string id = $"seed {seed}, cell {site.Cell}";
+
+                foreach (float along in new[] { -PierEdgeMargin, 0f, PierEdgeMargin })
+                {
+                    foreach (float side in new[] { -PierEdgeMargin, 0f, PierEdgeMargin })
+                    {
+                        Vector2 inside = pier.Centre + pier.Out * (along * pier.HalfLength) + across * (side * pier.HalfWidth);
+                        Assert.IsTrue(world.PierAt(inside.x, inside.y), $"{id}: on the pier at {along}, {side}");
+                    }
+                }
+
+                Vector2 beside = pier.Centre + across * (pier.HalfWidth + PierOutsideMetres);
+                Vector2 beyond = pier.Centre + pier.Out * (pier.HalfLength + PierOutsideMetres);
+                Vector2 inland = pier.Centre - pier.Out * (pier.HalfLength + PierOutsideMetres);
+                Assert.IsFalse(world.PierAt(beside.x, beside.y), $"{id}: beside the pier");
+                Assert.IsFalse(world.PierAt(beyond.x, beyond.y), $"{id}: past its end");
+                Assert.IsFalse(world.PierAt(inland.x, inland.y), $"{id}: inland of it");
+                Assert.IsFalse(world.PierAt(site.Centre.x, site.Centre.y), $"{id}: the island's middle");
+                checkedIslands++;
+            }
+
+            Assert.That(checkedIslands, Is.GreaterThan(0));
+            Assert.IsFalse(world.PierAt(0f, 0f), "the start island has no pier");
         }
 
         [Test]

@@ -2,12 +2,13 @@ namespace Game.Gameplay.World
 {
     using System.Collections.Generic;
     using UnityEngine;
+    using Game.Systems;
 
     /// <summary>
     /// Keeps the islands around a target (the player's ship) built: the cells within
     /// <see cref="_loadRadius"/> of the target's cell are loaded, and a cell left behind is
     /// unloaded. Islands are built one a frame, nearest first, into pooled objects with a mesh
-    /// collider. The cells within <see cref="_seeRadius"/> of the target's are marked explored.
+    /// collider; a settled island also gets its village and pier, pooled the same way. The cells within <see cref="_seeRadius"/> of the target's are marked explored.
     /// See docs/systems/world.md.
     /// </summary>
     public sealed class WorldStreamer : MonoBehaviour
@@ -21,6 +22,9 @@ namespace Game.Gameplay.World
         [SerializeField] private Material _sand;
         [SerializeField] private Material _grass;
 
+        [Tooltip("The village model: layouts Village0, Village1, ... and a Pier, all with their origin at the pier's root and +Z toward the sea.")]
+        [SerializeField] private GameObject _village;
+
         [Tooltip("Cells loaded each way from the target's cell: 2 is a 5 x 5 square.")]
         [SerializeField] private int _loadRadius = 2;
 
@@ -30,8 +34,15 @@ namespace Game.Gameplay.World
         [Tooltip("The world built when nothing hands it a seed (the scene played on its own).")]
         [SerializeField] private int _seed = 1;
 
+        private const string LayoutPrefix = "Village"; // the model's layouts: Village0, Village1, ...
+        private const string PierName = "Pier";
+        private const int LayoutStream = 1; // the island's seed hashed with these picks its layout and its mirroring
+        private const int MirrorStream = 2;
+        private const float MirrorShare = 0.5f;
+
         private readonly Dictionary<CellCoord, IslandTile> _loaded = new Dictionary<CellCoord, IslandTile>();
         private readonly Stack<IslandTile> _pool = new Stack<IslandTile>();
+        private readonly Stack<Settlement> _settlementPool = new Stack<Settlement>();
         private readonly List<CellCoord> _queue = new List<CellCoord>();
         private readonly List<CellCoord> _leaving = new List<CellCoord>();
         private readonly IslandMeshBuilder _builder = new IslandMeshBuilder();
@@ -53,15 +64,25 @@ namespace Game.Gameplay.World
         /// <summary>Whether the island in <paramref name="cell"/> is built, for tests.</summary>
         internal bool IsLoaded(CellCoord cell) => _loaded.ContainsKey(cell);
 
+        /// <summary>The village built with the island in <paramref name="cell"/>, or null, for tests.</summary>
+        internal Transform SettlementOf(CellCoord cell)
+        {
+            return _loaded.TryGetValue(cell, out IslandTile tile) && tile.Settlement != null ? tile.Settlement.Root.transform : null;
+        }
+
+        /// <summary>Villages built and villages kept for reuse, for tests.</summary>
+        internal int PooledSettlements => _settlementPool.Count;
+
         /// <summary>Islands waiting to be built, for tests.</summary>
         internal int QueuedCount => _queue.Count;
 
         /// <summary>Streams the world around <paramref name="target"/>: the player's ship.</summary>
         public void Follow(Transform target) => _target = target;
 
-        /// <summary>Wires the settings, the target and the materials (streamers built in code: tests).</summary>
-        internal void Configure(SO_WorldSettings settings, Transform target, Material sand, Material grass, int loadRadius)
+        /// <summary>Wires the settings, the target, the materials and the village model (streamers built in code: tests).</summary>
+        internal void Configure(SO_WorldSettings settings, Transform target, Material sand, Material grass, int loadRadius, GameObject village = null)
         {
+            _village = village;
             _settings = settings;
             _target = target;
             _sand = sand;
@@ -181,7 +202,53 @@ namespace Game.Gameplay.World
             tile.Object.transform.position = new Vector3(site.Centre.x, 0f, site.Centre.y);
             tile.Object.name = $"Island {cell}";
             tile.Object.SetActive(true);
+            tile.Settlement = site.Settlement.Settled && _village != null ? BuildSettlement(site) : null;
             _loaded.Add(cell, tile);
+        }
+
+        private Settlement BuildSettlement(in IslandSite site)
+        {
+            Settlement settlement = _settlementPool.Count > 0 ? _settlementPool.Pop() : CreateSettlement();
+            if (settlement == null)
+            {
+                return null;
+            }
+
+            int layout = (int)(WorldHash.Hash(site.Seed, LayoutStream, 0) % (uint)settlement.Layouts.Length);
+            bool mirrored = WorldHash.Unit(WorldHash.Hash(site.Seed, MirrorStream, 0)) < MirrorShare;
+            for (int i = 0; i < settlement.Layouts.Length; i++)
+            {
+                settlement.Layouts[i].gameObject.SetActive(i == layout);
+            }
+            settlement.Layouts[layout].localScale = new Vector3(mirrored ? -1f : 1f, 1f, 1f);
+
+            Transform root = settlement.Root.transform;
+            root.SetPositionAndRotation(
+                new Vector3(site.Settlement.Root.x, 0f, site.Settlement.Root.y),
+                Quaternion.Euler(0f, site.Settlement.BearingDeg, 0f));
+            root.gameObject.name = $"Village {site.Cell}";
+            root.gameObject.SetActive(true);
+            return settlement;
+        }
+
+        private Settlement CreateSettlement()
+        {
+            GameObject root = Instantiate(_village, transform);
+            var layouts = new List<Transform>();
+            Transform next;
+            while ((next = root.transform.Find(LayoutPrefix + layouts.Count)) != null)
+            {
+                layouts.Add(next);
+            }
+            Transform pier = root.transform.Find(PierName);
+            if (layouts.Count == 0 || pier == null)
+            {
+                Log.Error(LogCat.Gameplay, "WorldStreamer: the village model needs {0}0.. and {1}", LayoutPrefix, PierName);
+                Destroy(root);
+                return null;
+            }
+            pier.gameObject.SetActive(true);
+            return new Settlement(root, layouts.ToArray());
         }
 
         private IslandTile CreateTile()
@@ -199,6 +266,12 @@ namespace Game.Gameplay.World
         private void Release(IslandTile tile)
         {
             tile.Object.SetActive(false);
+            if (tile.Settlement != null)
+            {
+                tile.Settlement.Root.SetActive(false);
+                _settlementPool.Push(tile.Settlement);
+                tile.Settlement = null;
+            }
             _pool.Push(tile);
         }
 
@@ -214,11 +287,24 @@ namespace Game.Gameplay.World
             }
         }
 
+        private sealed class Settlement
+        {
+            public readonly GameObject Root;
+            public readonly Transform[] Layouts;
+
+            public Settlement(GameObject root, Transform[] layouts)
+            {
+                Root = root;
+                Layouts = layouts;
+            }
+        }
+
         private sealed class IslandTile
         {
             public readonly GameObject Object;
             public readonly Mesh Mesh;
             public readonly MeshCollider Collider;
+            public Settlement Settlement;
 
             public IslandTile(GameObject go, Mesh mesh, MeshCollider collider)
             {

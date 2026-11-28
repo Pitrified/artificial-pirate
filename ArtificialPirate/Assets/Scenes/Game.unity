@@ -16348,6 +16348,7 @@ MonoBehaviour:
   _target: {fileID: 2907944713319663925}
   _sand: {fileID: 2100000, guid: 82865685741e1290bbe810b63498d979, type: 2}
   _grass: {fileID: 2100000, guid: 98408deaa293e840cb52e84c7f1700ed, type: 2}
+  _village: {fileID: 919132149155446097, guid: 7e74d714dc78b7cfda3eee08b9ae78cd, type: 3}
   _loadRadius: 2
   _seeRadius: 1
   _seed: 1

@@ -143,7 +143,8 @@ ShipState GetState()                            // position + yaw
 
 ## Constraints
 
-- The ship stops where its leading end would be over ground shallower than its draft (`HullContact.RunAground`, the world's `HeightAt`): the hull takes the blow, the step is undone and the speed drops to 0. No slide along the shore.
+- The ship stops where its leading end would be over ground shallower than its draft (`HullContact.RunAground`, the world's `HeightAt`) or on a settled island's pier (`PierAt`): the hull takes the blow, the step is undone and the speed drops to 0. No slide along the shore.
+  Only the leading end is tested, so a hull lying alongside a pier is not stopped, as a hull beside a shore is not.
 - No buoyancy forces: the wave response is the hull's visual ride (`WaveRider`).
 - No allocations per frame.
 - No camera, audio, or UI calls.

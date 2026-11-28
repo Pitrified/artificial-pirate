@@ -1,6 +1,7 @@
 namespace Game.Tests.EditMode
 {
     using NUnit.Framework;
+    using UnityEditor;
     using UnityEngine;
     using Game.Gameplay.World;
 
@@ -8,12 +9,19 @@ namespace Game.Tests.EditMode
     /// <see cref="IslandMeshBuilder"/> and <see cref="WorldStreamer"/>: a mesh follows the height
     /// function, the streamer builds the islands around its target one a frame and drops the ones
     /// left behind when the target sails on, and it marks the cells around its target explored.
+    /// A settled island is built with its village and pier, which are pooled and released with it.
     /// </summary>
     public sealed class WorldStreamerTests
     {
         private const int Seed = 4321;
         private const int LoadRadius = 1;
         private const int Frames = 20;
+        private const string VillageModel = "Assets/Art/Models/Village.fbx";
+        private const string LayoutPrefix = "Village";
+        private const string PierName = "Pier";
+        private const float PierCentreTolerance = 3f; // metres: the pier's mesh against its rectangle
+        private const float FarCells = 5f;
+        private const float Tolerance = 1e-3f;
 
         private SO_WorldSettings _settings;
         private GameObject _target;
@@ -109,6 +117,109 @@ namespace Game.Tests.EditMode
             CellCoord centre = _streamer.World.CellAt(far, 0f);
             Assert.IsFalse(_streamer.IsLoaded(new CellCoord(0, 0)));
             Assert.AreEqual(IslandsAround(centre), _streamer.LoadedCount);
+        }
+
+        private IslandSite SettledIslandNearTheStart()
+        {
+            var village = AssetDatabase.LoadAssetAtPath<GameObject>(VillageModel);
+            Assert.IsNotNull(village, "the village model is in the project");
+            _streamer.Configure(_settings, _target.transform, null, null, LoadRadius, village);
+            _streamer.Begin(Seed);
+            IslandSite site = _streamer.World.FixedSettled;
+            _target.transform.position = new Vector3(site.Centre.x, 0f, site.Centre.y);
+            return site;
+        }
+
+        private static Transform ShownLayout(Transform village)
+        {
+            Transform shown = null;
+            for (int i = 0; i < village.childCount; i++)
+            {
+                Transform child = village.GetChild(i);
+                if (child.name.StartsWith(LayoutPrefix) && child.gameObject.activeSelf)
+                {
+                    Assert.IsNull(shown, "one layout shown");
+                    shown = child;
+                }
+            }
+            return shown;
+        }
+
+        private int VillagesMade()
+        {
+            int count = 0;
+            for (int i = 0; i < _streamerObject.transform.childCount; i++)
+            {
+                count += _streamerObject.transform.GetChild(i).name.StartsWith(LayoutPrefix) ? 1 : 0;
+            }
+            return count;
+        }
+
+        [Test]
+        public void Streamer_BuildsAVillageWithASettledIsland_AtItsRootTurnedToTheSea()
+        {
+            IslandSite site = SettledIslandNearTheStart();
+
+            RunFrames();
+
+            Transform village = _streamer.SettlementOf(site.Cell);
+            Assert.IsNotNull(village, "the settled island has a village");
+            Assert.IsTrue(village.gameObject.activeInHierarchy);
+            Assert.That(village.position.x, Is.EqualTo(site.Settlement.Root.x).Within(Tolerance));
+            Assert.That(village.position.y, Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(village.position.z, Is.EqualTo(site.Settlement.Root.y).Within(Tolerance));
+            Vector2 forward = new Vector2(village.forward.x, village.forward.z);
+            Assert.That(Vector2.Dot(forward, site.Settlement.Seaward), Is.GreaterThan(1f - Tolerance), "the model's +Z is toward the sea");
+
+            Transform layout = ShownLayout(village);
+            Assert.IsNotNull(layout, "a layout shown");
+            Assert.That(Mathf.Abs(layout.localScale.x), Is.EqualTo(1f).Within(Tolerance), "mirrored or not, not stretched");
+            Transform pier = village.Find(PierName);
+            Assert.IsTrue(pier.gameObject.activeSelf, "the pier shown");
+            Vector3 middle = pier.GetComponent<Renderer>().bounds.center;
+            Vector2 middleOnWater = new Vector2(middle.x, middle.z);
+            Assert.That(Vector2.Distance(middleOnWater, site.Settlement.Pier.Centre), Is.LessThan(PierCentreTolerance), "the pier's mesh is on its rectangle");
+        }
+
+        [Test]
+        public void Streamer_GivesAnIslandItsLayoutAndMirroringFromItsSeed_AndOnlyAtSettledIslands()
+        {
+            IslandSite site = SettledIslandNearTheStart();
+            RunFrames();
+            Transform village = _streamer.SettlementOf(site.Cell);
+            string layout = ShownLayout(village).name;
+            float mirror = ShownLayout(village).localScale.x;
+
+            _streamer.Begin(Seed);
+            RunFrames();
+
+            village = _streamer.SettlementOf(site.Cell);
+            Assert.AreEqual(layout, ShownLayout(village).name, "the same island, the same layout");
+            Assert.AreEqual(mirror, ShownLayout(village).localScale.x, "and the same mirroring");
+            Assert.IsNull(_streamer.SettlementOf(new CellCoord(0, 0)), "the start island has no village");
+        }
+
+        [Test]
+        public void Streamer_ReleasesTheVillageWithItsIsland_AndReusesIt()
+        {
+            IslandSite site = SettledIslandNearTheStart();
+            RunFrames();
+            Transform village = _streamer.SettlementOf(site.Cell);
+            int made = VillagesMade();
+            Assert.That(made, Is.GreaterThan(0));
+
+            _target.transform.position = new Vector3(_settings.CellSize * FarCells, 0f, 0f);
+            RunFrames();
+
+            Assert.IsNull(_streamer.SettlementOf(site.Cell), "the island is gone");
+            Assert.IsFalse(village.gameObject.activeSelf, "and its village is hidden");
+            Assert.That(_streamer.PooledSettlements, Is.GreaterThan(0));
+
+            _target.transform.position = new Vector3(site.Centre.x, 0f, site.Centre.y);
+            RunFrames();
+
+            Assert.IsNotNull(_streamer.SettlementOf(site.Cell), "built again");
+            Assert.AreEqual(made, VillagesMade(), "from the pool, nothing new made");
         }
 
         [Test]

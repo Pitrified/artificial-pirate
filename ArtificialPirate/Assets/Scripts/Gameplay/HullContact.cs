@@ -11,8 +11,9 @@ namespace Game.Gameplay
     /// closing speed with the other ship by mass, as two hulls that stay together. The other ship
     /// takes its share as a drift, which carries its root and fades under the water's drag.
     /// Given the world's ground (<see cref="UseGround"/>), <see cref="Aground"/> tells a ship
-    /// whose leading end would be over ground shallower than its draft. Each ram and grounding is
-    /// reported as a blow (<see cref="Struck"/>) to the hulls it struck.
+    /// whose leading end would be over ground shallower than its draft or on a settled island's
+    /// pier. Each ram and grounding is reported as a blow (<see cref="Struck"/>) to the hulls it
+    /// struck.
     /// See docs/systems/ship-controller.md.
     /// </summary>
     public sealed class HullContact : MonoBehaviour
@@ -100,7 +101,7 @@ namespace Game.Gameplay
 
         /// <summary>
         /// Whether the end of the hull leading along <paramref name="velocity"/> is over ground
-        /// shallower than the ship's draft: the bow going ahead, the stern going astern.
+        /// shallower than the ship's draft or on a pier: the bow going ahead, the stern going astern.
         /// </summary>
         public bool Aground(Vector3 velocity)
         {
@@ -111,7 +112,7 @@ namespace Game.Gameplay
             }
 
             Vector3 lead = LeadingEnd(velocity);
-            return _ground.HeightAt(lead.x, lead.z) > -_type.Draft;
+            return _ground.HeightAt(lead.x, lead.z) > -_type.Draft || _ground.PierAt(lead.x, lead.z);
         }
 
         /// <summary>
