@@ -25,7 +25,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 2  | Village and pier models        | [`02_village_models.md`](02_village_models.md)   | done |
 | 3  | Placement and the map          | [`03_placement.md`](03_placement.md)             | done |
 | 4  | Sand and grass blended         | [`04_island_blend.md`](04_island_blend.md)       | done |
-| 5  | Verify                         | [`05_verify.md`](05_verify.md)                   | in progress |
+| 5  | Verify                         | [`05_verify.md`](05_verify.md)                   | done |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -52,3 +52,4 @@ Append-only. Newest at the bottom.
 - 2026-11-28 : phase 4 committed: one island shader and material, one submesh; the edge smooth in the pier capture, colours within about 3 %, islands at most 25 draws a loaded square (from 50); gates green. Phase 4 done.
 - 2026-11-28 : phase 5: spec updated (46f06d4: archipelagos, open sea, villages seen and marked in the game; more finds and the giant's-size islands stay in Next); `world.md` and `building_assets.md` already current from the phases; dev APK built on 46f06d4 (Build SUCCEEDED). Waiting on the phone run and the user's read.
 - 2026-11-29 : phone run on dev 46f06d4 (Pixel 7 Pro), the player in the giant, 181 s: 60 fps (frame p50 and p95 16.8 ms), GPU p50 11.8 ms and p95 13.8 ms (phase 16's 12.3 and 13.3), CPU p50 16.8 ms and p95 18.3 ms, 11 slow frames (0.10 %), 0 problems; the worst frame 442 ms in the first two minutes (the last 60 s at most 100 ms), one 5.8 MB allocation. Whether two villages and a giant were in view, and the user's read of scale and density, still to come.
+- 2026-11-29 : the user's read: one village in view, the scale decent, a village quick to reach, the player in the giant. Phase 5 done; the folder done.

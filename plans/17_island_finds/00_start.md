@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 priority: 0
 description: |
   Things to find on islands, starting with a small village and a pier for two brigs,
