@@ -300,3 +300,16 @@ In [`tracking.md`](tracking.md).
   - c. As b, with two settled islands in a settled region: clear archipelagos, villages back to about every 1.2 to 1.5 km (an estimate), two villages in sight at once more often; the second island reuses the clash rule between settled islands.
   - Recommended: c, because it keeps both the clusters and the pace, and is the "archipelagos with several settlements" of the original note; b if the second village per region looks crowded on the phone.
   - ANS: c.
+
+### From phase 3's captures, 2026-11-28
+
+The first Unity look at a settled island close by: the boundary between sand and grass steps in stairs of about 9 m.
+The island mesh is a 56 x 56 grid over the island's bounds (about 500 m on a settled island, so 9 m quads), and each quad is sand or grass by its mean height, as two submeshes in two materials (`M_Sand`, `M_Grass`, plain URP Lit colours).
+On today's small islands the steps are 2 to 4 m and hardly show; on a 150 m island they read from a ship beside the pier.
+
+- Q14: How to smooth the sand-to-grass edge on the large islands?
+  - a. A finer grid for settled islands only, about 112 x 112 (4.5 m quads): steps half the size, about four times the triangles on those islands (about 7 k each), the draws unchanged.
+  - b. Sand and grass blended per vertex in one material (a vertex colour or the height read in a small island shader): a smooth edge at today's grid on every island, and one draw an island instead of two, which halves the islands' 50 draws in the densest square; a new shader, and every island's look changes slightly.
+  - c. Leave it for now, and let the phone run in phase 4 say whether it shows at play distance.
+  - Recommended: b, because it removes the cause (a material chosen per quad) and frees the draws phase 1 found tight; it is a step of this phase, before its close.
+  - NEW_ANS:
