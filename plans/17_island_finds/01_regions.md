@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 1 - Regions and the settled island
@@ -83,3 +83,16 @@ Tests and docs:
 - Map captures shown to the user.
 - A loaded square's islands, triangles and draws measured as in `world.md`'s cost line, with a full archipelago loaded: up to 25 islands at 2 draws each is 50 of the 80 draws before any ship or village.
 - Gates green (`Tools/gates.sh all`).
+
+## What the implementation found
+
+- The first settings (2 x 2 regions, chances 0.05 and 0.9) gave villages at the target pace but an even scatter; 3 x 3 regions read as archipelagos but doubled the village spacing; two settled islands a region (Q13 c) gives both.
+- Final survey, seeds 1 to 5, 10 x 10 km each, distance from water to land (median / p90 / max): archipelago 100 / 209 / 475 m, settled 110 / 224 / 498 m, open sea 332 / 583 / 1185 m.
+  The archipelagos' typical gap (twice the median) is about 200 m, inside the target; the p90 is pulled up by water at region edges.
+  Open stretches reach about 1.2 km where two open regions meet, past the 1 km target.
+- Villages along straight tracks: 882 m apart at the median, 1374 m mean, none of the 1000 tracks without one.
+- Cost: a loaded square holds at most 25 islands, 42 k triangles and 50 draws; islands alone take 50 of the 80 draws in the densest square, before ships and villages.
+- A larger range of ordinary radii changes nothing: a stretched island is already shrunk to fit its cell.
+- Two settled islands that clash needed a rule the plan missed: the region ranked lower (the fixed one first, then lower coordinates) keeps its place.
+- The strip is not flat over its whole rectangle: the shore is only near straight, so its far corners can be water or a wider beach; the centre block, 25 m and more inland and 20 m either side of the pier's line, is 1 to 3 m on every tested seed.
+- The island mesh's faceting on a 180 m island was not probed; phase 3's captures judge it.
