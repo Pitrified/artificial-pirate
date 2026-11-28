@@ -74,12 +74,27 @@ class _FixedTime(datetime.datetime):
         return cls(2000, 1, 1)
 
 
+def probe_only_objects() -> list[bpy.types.Object]:
+    """Objects a builder made for the probe only (scale marks): custom property `probe_only`."""
+    return [obj for obj in bpy.context.scene.objects if obj.get("probe_only")]
+
+
 def export_fbx(path: Path) -> None:
-    """Export every mesh in the scene as FBX for Unity: Y up, -Z forward, transforms baked."""
+    """Export every mesh in the scene as FBX for Unity: Y up, -Z forward, transforms baked.
+    Probe-only objects are left out."""
     from io_scene_fbx import export_fbx_bin  # noqa: PLC0415 - importable only once bpy is loaded
 
     export_fbx_bin.datetime = type("datetime_module", (), {"datetime": _FixedTime})
     path.parent.mkdir(parents=True, exist_ok=True)
+    left_out = probe_only_objects()
+    for obj in left_out:
+        bpy.context.scene.collection.objects.unlink(obj)
+    _export(path)
+    for obj in left_out:
+        bpy.context.scene.collection.objects.link(obj)
+
+
+def _export(path: Path) -> None:
     bpy.ops.export_scene.fbx(
         filepath=str(path),
         use_selection=False,
@@ -107,7 +122,7 @@ def stats() -> dict:
     hi = [-math.inf] * 3
     depsgraph = bpy.context.evaluated_depsgraph_get()
     for obj in bpy.context.scene.objects:
-        if obj.type != "MESH":
+        if obj.type != "MESH" or obj.get("probe_only"):
             continue
         mesh = obj.evaluated_get(depsgraph).to_mesh()
         mesh.calc_loop_triangles()

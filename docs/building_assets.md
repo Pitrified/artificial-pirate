@@ -66,6 +66,22 @@ Ships break two of the props' conventions:
 Slots are named by the parts and shared by every ship (`BuiltModelTests` lists them). UVs are in metres, so a textured material tiles by metres (a 4 m tile is a tiling of 0.25); a rope's are by its diameter, at a tiling of 1. Props take their colours from one palette texture (`builders/palette.py`, `textures.py palette`): a face puts its UVs on a swatch, and many colours cost one slot. A type with its own paint gets a material override on its prefab variant.
 Two more textures come from the same script: each ship type's map icon (`textures.py map_icons`: its hull from above, drawn from the builder's numbers, so a new type's comes with it) and the app's icon (`textures.py app_icon`: a flat brig at sea, the adaptive icon's background, `T_AppIconClear` its foreground).
 
+### A settlement: the village builder
+
+`builders/village.py` builds one FBX, `Village.fbx`, of five objects: `Village0` to `Village3`, four layouts of the same kind of village, and `Pier`.
+The game shows one layout, picked by the island's seed, and the pier; each is one draw, since there is one slot, `Palette`, and every colour is a swatch of the palette texture (plaster, timber, thatch, shingle, stone, door, window, pier wood).
+The frame is the settlement's, not a prop's: the origin is the pier's root at the waterline, -Y out to sea (Unity +Z, so the game turns the settlement by its bearing), +Y inland, Z up.
+Every object has that same origin, so a layout and the pier line up when they are placed together; a layout can be mirrored.
+A layout is a list in `PARAMS["layouts"]`: each building has a kind (`house`, `storehouse` or `tavern`, whose sizes are in `PARAMS["kinds"]`), a place, a yaw (0 puts the door toward the sea), a wall (`plaster`, `plaster_ochre` or `timber`) and a roof (`thatch` or `shingle`); a `well` or `barrels` stand beside them.
+The count and the footprints are numbers, so a hamlet or a town is a new list.
+`check_layout` runs on every build and raises `LayoutError` for a building off the strip (12 to 62 m inland, 45 m each side), on the pier's line (4.5 m each side of it, up to 50 m inland) or under 3 m from another.
+The strip's ground is 1 to 3 m high and not flat, so each building has a stone foundation from its floor (2 m) down 3 m, and a step at its door.
+The pier runs from 5 m inland of the root to 50 m out, 8 m wide, its deck 1.5 m above the waterline, on piles in two rows every 5 m down to -20 m, with curbs and bollards along both faces.
+`--hide Village1 --hide Village2 --hide Village3` probes one layout; the objects overlap, so a probe without a hide shows all four at once.
+
+`--set scale_marks=true` adds, for the probe only, 1.8 m figures at the pier and at each door of the layout `marks_layout`, a 34 x 9 m box for a brig alongside the pier, and the sea and a shore of 1 to 3 m.
+`build.py` leaves any object with the custom property `probe_only` out of the triangle count and the FBX, so the marks never reach Unity; `--hide ScaleMarks` leaves them out of a probe that has them.
+
 ## 4. The Unity side
 
 Run in batch mode, as `docs/headless-unity.md` describes (`$UNITY ... -executeMethod <method> <arguments>`):

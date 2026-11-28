@@ -20,6 +20,18 @@ COLOURS: dict[str, tuple[float, float, float]] = {
     "carriage": (0.45, 0.30, 0.17),
     "brass": (0.72, 0.56, 0.24),
     "lamp": (1.00, 0.85, 0.45),
+    # The village and the pier (builders/village.py).
+    "plaster": (0.80, 0.74, 0.60),
+    "plaster_ochre": (0.72, 0.55, 0.32),
+    "timber": (0.50, 0.37, 0.24),
+    "timber_dark": (0.28, 0.19, 0.12),
+    "thatch": (0.66, 0.55, 0.30),
+    "shingle": (0.38, 0.32, 0.28),
+    "stone": (0.52, 0.50, 0.46),
+    "door": (0.33, 0.16, 0.10),
+    "window": (0.14, 0.18, 0.22),
+    "pier_wood": (0.45, 0.38, 0.30),
+    "pier_pile": (0.25, 0.20, 0.15),
 }
 
 
