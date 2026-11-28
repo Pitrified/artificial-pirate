@@ -22,7 +22,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | -- | ------------------------------ | ------------------------------------------------ | ------- |
 | 1  | Regions and the settled island | [`01_regions.md`](01_regions.md)                 | done |
 | 2  | Village and pier models        | [`02_village_models.md`](02_village_models.md)   | done |
-| 3  | Placement and the map          | [`03_placement.md`](03_placement.md)             | planned |
+| 3  | Placement and the map          | [`03_placement.md`](03_placement.md)             | in progress |
 | 4  | Verify                         | [`04_verify.md`](04_verify.md)                   | planned |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -43,3 +43,4 @@ Append-only. Newest at the bottom.
 - 2026-11-28 : two settled islands a region and the 3 x 3 settings committed (61c68bf); the subagent's extra-island draw streams were renumbered past the last constant, fixed by mixing the island's place into one stream. Gates green (EditMode 340, PlayMode 32). Closing review: survey numbers in 01's findings; open stretches up to 1.2 km where two open regions meet; islands take up to 50 of 80 draws, for phase 4's phone run; the strip's corners are not flat, which phase 3 plans around. Phase 1 done.
 - 2026-11-28 : phase 2 review against the builders, the palette and `ModelSetup`: one builder with four layout objects and the pier in one FBX, all on the `Palette` slot (one draw each), the settlement's frame at the pier's root with -Y to sea, foundations for the 1 to 3 m ground; the Unity capture moves to phase 3, since nothing places the village before it.
 - 2026-11-28 : phase 2 committed (002f897): `village.py` with four layouts and the pier on the palette, a `probe_only` export filter in `build.py`. Renders reviewed (houses read, scale right against a figure and a brig box, layouts differ); gates green. Closing review: doors can sit below 3 m ground and mirroring is untested, both for phase 3. Phase 2 done.
+- 2026-11-28 : phase 3 review against `WorldStreamer`, `HullContact`, `Minimap`, `WorldMap` and `GameManager`'s map: settlements pooled with their islands from the `Village` model, `WorldGenerator.PierAt` beside `HeightAt` in `Aground` (only the leading end, as the shore), village markers from the settled sites in explored cells on both maps with an icon from `textures.py map_icons`.
