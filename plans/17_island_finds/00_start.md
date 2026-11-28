@@ -174,6 +174,7 @@ The numbers are starting targets, tuned on the map captures and the phone; only 
 - **No battery** (Q4); a battery, as scenery or firing, is its own decision later.
 - **Regions** (Q5): a coarser grid over the cells, each region drawn from the seed and its coordinates as open sea, an archipelago or a settled archipelago.
   The region sets its cells' island chance and sizes; a settled one has exactly one settled island, holding the village.
+  Changed by Q13 (phase 1's measurements): 3 x 3 regions, open sea empty, and two settled islands in a settled region.
 - **Distances, halved** (Q6): islands in an archipelago 150 to 300 m of open water apart; open stretches between archipelagos 0.5 to 1 km; a village every 1.5 to 3 minutes of sailing (about 600 to 1300 m at 7 m/s).
   Consequences:
   - an open stretch is shorter than the 900 m of sight, so the next archipelago is almost always on the horizon, and nothing needs to be put on the open water to fill a blind stretch;
@@ -298,4 +299,4 @@ In [`tracking.md`](tracking.md).
   - b. 3 x 3 regions, half settled, open sea empty: clear archipelagos and open water of 1 to 2 km, villages every 2 to 2.6 km (5 to 6 minutes, Q6 a's pace).
   - c. As b, with two settled islands in a settled region: clear archipelagos, villages back to about every 1.2 to 1.5 km (an estimate), two villages in sight at once more often; the second island reuses the clash rule between settled islands.
   - Recommended: c, because it keeps both the clusters and the pace, and is the "archipelagos with several settlements" of the original note; b if the second village per region looks crowded on the phone.
-  - NEW_ANS:
+  - ANS: c.

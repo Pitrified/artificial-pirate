@@ -7,7 +7,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 - Ships, buildings and the pier at true size; islands and gaps compressed (`00_start.md` Q1).
 - A small village of 8 to 12 houses, a storehouse and a tavern; a pier about 50 x 8 m, a brig on each face (Q2, Q3).
-- A region grid over the cells: open sea, archipelago, settled archipelago, one village per settled one (Q5).
+- A region grid over the cells: open sea, archipelago, settled archipelago, one village per settled one (Q5); after phase 1's measurements, 3 x 3 regions with open sea empty and two villages per settled region (Q13).
 - Gaps of 150 to 300 m inside an archipelago, 0.5 to 1 km between, a village every 1.5 to 3 minutes; starting targets, tuned on the phone (Q6).
 - A village is seen and marked, nothing more; using the dock went to the spec's Next list (Q8).
 - A fixed village near the start besides the generated ones (Q9).
@@ -39,3 +39,4 @@ Append-only. Newest at the bottom.
 - 2026-11-28 : phase 1 review against `WorldGenerator`, `IslandSite`, `SO_WorldSettings` and the tests: the plan now settles the region draw, the settled island's shape (its own warp and coast wobble, so the coast wobble moves onto `IslandSite`), the pier's root by marching along the lee bearing, the keep-clear area dropping neighbours, the fixed settled island upwind of the start, and a `WorldSurvey` editor tool for the render and the measures (distance to land per region kind, villages along straight tracks, cost per 5 x 5 square). Size ranges per region kind dropped unless the measurement needs them. Noted that the village spacing and the open stretches pull against each other.
 - 2026-11-28 : phase 1 generator committed (446754d): regions, settled islands, keep-clear, fixed settled island, tests; its implementer added a clash rule between settled islands that the plan missed. Gates green; PlayMode's `WaterRippleTests.Cannonball_LandsInTheWater_AndSinks` failed once (11.2 m off against 8 m, a test with no world) and passed on the rerun: flaky, not this change.
 - 2026-11-28 : `WorldSurvey` committed (090f092), with `-surveySet` overrides added for tuning. Probes: larger ordinary radii change nothing (stretched islands are shrunk to their cell); 2 x 2 regions keep the village pace but read as an even scatter; 3 x 3 regions read as archipelagos but double the village spacing. Stopped on `00_start.md` Q13.
+- 2026-11-28 : Q13 c folded in: 3 x 3 regions, open sea empty, archipelagos full, half the regions settled with two settled islands each.

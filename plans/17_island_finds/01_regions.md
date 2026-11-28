@@ -32,10 +32,14 @@ Regions:
 - Starting values, to tune on the measurement: `RegionCells` 2 (800 m), shares 0.3 open sea and 0.4 settled, chances 0.05 and 0.9.
   The targets pull against each other: a village every 600 to 1300 m wants small regions and many of them settled, open stretches of 0.5 to 1 km want whole regions empty.
   If no setting meets all three, stop and ask with the numbers.
+- After the measurement (`00_start.md` Q13 c): `RegionCells` 3, shares 0.3 open sea and 0.5 settled, chances 0 and 1, and `SettledPerRegion` 2 settled islands in a settled region.
+  Each is placed as the first is: the drawn cell, else the next round the region; the second also clears the first's keep-clear area and the first clears its; a region that fits only one keeps one.
+  The fixed settled island counts as one of its region's.
+  The settings asset's values change through a throwaway editor method, deleted before the commit.
 
 The settled island:
 
-- In a settled region, one cell drawn from a new stream holds the settled island, present whatever the chance: radius `SettledRadius` (120 to 180 m), peak `SettledPeak` (10 to 25 m), round (stretch 1, no lobes), with its own low warp and coast wobble (`SettledWarp` 0.15, `SettledCoastWobble` 0.08).
+- In a settled region, a cell drawn from a new stream holds a settled island (two since Q13), present whatever the chance: radius `SettledRadius` (120 to 180 m), peak `SettledPeak` (10 to 25 m), round (stretch 1, no lobes), with its own low warp and coast wobble (`SettledWarp` 0.15, `SettledCoastWobble` 0.08).
   The coast wobble becomes a field of `IslandSite` (today a setting read in `IslandHeight`, `Site` and `ShelfPad`), the settings' value for every other island.
   A round island's reach is then about 1.45 radii plus 33 m, so 180 m fits a 400 m cell; the 400 m cells stay.
 - The lee bearing is the wind's way: `WindFromDeg` plus 180 degrees, clockwise from north; check against `ShipSails` which world axis is north before using it.
