@@ -24,7 +24,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 1  | Regions and the settled island | [`01_regions.md`](01_regions.md)                 | done |
 | 2  | Village and pier models        | [`02_village_models.md`](02_village_models.md)   | done |
 | 3  | Placement and the map          | [`03_placement.md`](03_placement.md)             | done |
-| 4  | Sand and grass blended         | [`04_island_blend.md`](04_island_blend.md)       | in progress |
+| 4  | Sand and grass blended         | [`04_island_blend.md`](04_island_blend.md)       | done |
 | 5  | Verify                         | [`05_verify.md`](05_verify.md)                   | planned |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -49,3 +49,4 @@ Append-only. Newest at the bottom.
 - 2026-11-28 : phase 3 placement and the pier committed (2149dbd), the maps' village icons (2fb355d), `CAPTURE_RANDOM_SEED` for repeatable captures (0258cda); gates green (EditMode 349, PlayMode 34). The subagents left background work running twice; stopped before the main agent's Unity runs. Captures of the fixed village (seed 1547616051): the village and pier read at the start, from 210 m and beside a brig at the pier; two villages in view from the start. `SceneCapture` cannot show streamed islands (edit mode), so the sequence capture was used. The settled island's sand-to-grass edge steps in 9 m stairs: stopped on Q14.
 - 2026-11-28 : Q14 b folded in: a new phase 4 blends sand and grass in one island shader, Verify renumbered to 5. Phase 3 closed: its findings written, the draws with a village in view left to the phone run. Phase 3 done.
 - 2026-11-28 : phase 4 review: `Flag.shader` has the shadow caster and receiving pattern to follow; only the Game scene uses `M_Sand` and `M_Grass`; no code or test loads them by path. Plan unchanged.
+- 2026-11-28 : phase 4 committed: one island shader and material, one submesh; the edge smooth in the pier capture, colours within about 3 %, islands at most 25 draws a loaded square (from 50); gates green. Phase 4 done.

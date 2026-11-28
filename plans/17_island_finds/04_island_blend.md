@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 4 - Sand and grass blended on the islands
@@ -37,3 +37,12 @@ Context: [`00_start.md`](00_start.md), found in [`03_placement.md`](03_placement
 - The edge is smooth in the capture beside the pier, and the colours match phase 3's captures away from the edge; shown to the user.
 - Gates green.
 - The survey's maximum draws from islands per loaded square: half of phase 1's 50.
+
+## What the implementation found
+
+- `Island.shader`: forward (main light with shadows, ambient, fog), shadow caster and depth passes after `Flag.shader`; the blend over 0.5 m either side of 0.8 m looked right on the first capture.
+- The capture beside the pier shows a smooth edge where phase 3's stepped; the ship's and the village's shadows on the island remain.
+- The grass reads about 3 % darker than under URP Lit, its small specular gone; left as is.
+- The survey: a loaded square at most 25 draws (from 50) and 42 k triangles, unchanged.
+- `M_Sand` and `M_Grass` were referenced only by the scene, and are deleted.
+- `world.md`'s "at most about 1.8 k triangles an island" predated the settled islands and was removed.
