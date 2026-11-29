@@ -106,6 +106,18 @@ def axis_box(parts: MeshParts, centre: Vector, size: Vector, slot: str, uv: UV |
     box(parts, corners, slot, uv)
 
 
+def oriented_box(parts: MeshParts, centre: Vector, along: Vector, across: Vector, size: Vector, slot: str,
+                 uv: UV | None = None) -> None:
+    """A box turned about the vertical: `along` and `across` are unit horizontal vectors square to each
+    other, size is its length along, width across and height. With them as x and y it is `axis_box`; a
+    pair that mirrors the axes lists its corners the other way, so the faces keep their winding."""
+    h = size / 2
+    turn = 1.0 if along.x * across.y - along.y * across.x > 0 else -1.0
+    corners = [centre + along * (x * turn * h.x) + across * (y * h.y) + Vector((0.0, 0.0, z * h.z))
+               for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
+    box(parts, corners, slot, uv)
+
+
 def frame(axis: Vector) -> tuple[Vector, Vector]:
     """Two unit vectors square to the axis and to each other."""
     side = axis.cross(Vector((0, 0, 1)))

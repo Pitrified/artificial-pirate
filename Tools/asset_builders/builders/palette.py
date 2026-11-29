@@ -32,6 +32,9 @@ COLOURS: dict[str, tuple[float, float, float]] = {
     "window": (0.14, 0.18, 0.22),
     "pier_wood": (0.45, 0.38, 0.30),
     "pier_pile": (0.25, 0.20, 0.15),
+    # The fort (builders/fort.py), after the village's stone.
+    "stone_pale": (0.66, 0.63, 0.56),
+    "stone_dark": (0.36, 0.34, 0.31),
 }
 
 

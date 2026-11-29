@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 1 - The fort model
@@ -38,3 +38,13 @@ Context: [`00_start.md`](00_start.md).
 - Probe renders shown to the user.
 - Triangles and slots reported; the ships' triangle counts unchanged.
 - Gates green.
+
+## What the implementation found
+
+- `Fort.fbx`: 3171 triangles in one `Palette` slot, the stonework, tower, stair and carriages 1923 (object `Fort`), each barrel 208 (`FortGun0` to `FortGun5`, lowest Unity x first); about 31 x 28 m for the horseshoe, 36 m deep with the stair down the back.
+- The front is 12 faces over 180 degrees with an embrasure at every second corner, so the guns stand 30 degrees apart; mouths at 9.85 m, printed by `build.py fort --no-fbx` for the fort's settings.
+- `props.py` gained `carriage`, `barrel` and `trunnions` per gun, which the ships' `cannons` and `barrels` now call; the four ships' FBX rebuild byte-identical (a first version moved vertices by one ulp through float32 arithmetic, rewritten).
+- `ModelSetup` needed no change: it maps slots by name.
+- Two swatches appended, `stone_pale` and `stone_dark`; the village's `preview_material` and `flip` made public for the fort's builder.
+- A rebuilt `Fort.fbx` differs from the committed one only in the probe texture's path, as the village's does.
+- The barrels show only a little above the 0.6 m sills at sailing distance; left for the Unity captures to judge.

@@ -17,7 +17,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase              | Plan                                     | Status  |
 | -- | ------------------ | ---------------------------------------- | ------- |
-| 1  | The fort model     | [`01_fort_model.md`](01_fort_model.md)   | planned |
+| 1  | The fort model     | [`01_fort_model.md`](01_fort_model.md)   | done |
 | 2  | A fort that fights | [`02_fort_combat.md`](02_fort_combat.md) | planned |
 | 3  | In the world       | [`03_placement.md`](03_placement.md)     | planned |
 | 4  | Verify             | [`04_verify.md`](04_verify.md)           | planned |
@@ -31,3 +31,4 @@ Append-only. Newest at the bottom.
 - 2026-11-29 : bootstrapped the folder from the user's request; one research pass on coastal forts of 1650 to 1730 (a subagent; St Mawes and Fort Louvois checked against their pages); Q1 to Q7 raised.
 - 2026-11-29 : Q1 to Q7 answered as recommended and folded in; phases 1 to 4 written.
 - 2026-11-29 : review of the phases against the code: `Broadside.Look`, `Cannonballs.StrikeHull`, `ShipBars`, the minimap and the full map all find ships by `GetComponentInParent<Broadside>` on `HullContact.Ships`, so the target interface and the `Fort` layer are the two seams; `CombatEffects.Smoke(point, times)` is public; the keep-clear area is as wide as the strip (50 m each side), so a fort 70 m along stands outside it and the village (45 m each side). Pitfall noted for phase 3: on a round island the shore's tangent at 70 m lies out at sea, but a wobbly coast can put that point on land, so the march has to start from the sea side. No other change.
+- 2026-11-29 : phase 1 - the fort builder and `Fort.fbx` (a subagent): 3171 triangles, one slot, six barrels as objects; the ships' carriage and barrel factored per gun, the ships byte-identical (checked by a rebuild of the giant); gates green (EditMode 349, PlayMode 34).

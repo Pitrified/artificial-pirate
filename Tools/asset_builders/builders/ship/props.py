@@ -13,7 +13,7 @@ from mathutils import Vector
 from builders.palette import swatch_uv
 from builders.ship.fittings import Port, chase_port_centres, gun_port_centres
 from builders.ship.hull import bulwark_inner, deck_height, rail_height, transom_y
-from builders.ship.mesh import MeshParts, axis_box, pole, ring, rope
+from builders.ship.mesh import MeshParts, axis_box, oriented_box, pole, ring, rope
 from builders.ship.rig import Mast, yard_ends
 
 BARREL_LENGTH = 1.8
@@ -73,40 +73,56 @@ def muzzle_at(port: Port) -> Vector:
     return port.centre + port.out * BARREL_OUT
 
 
+def trunnions(muzzle: Vector, along: Vector) -> Vector:
+    """The point a barrel turns about, from its muzzle and the way it points."""
+    return muzzle - along * (BARREL_LENGTH * (1 - TRUNNIONS))
+
+
 def _trunnions(port: Port) -> Vector:
     """The point a gun's barrel turns about."""
-    return muzzle_at(port) - port.out * (BARREL_LENGTH * (1 - TRUNNIONS))
+    return trunnions(muzzle_at(port), port.out)
+
+
+def carriage(parts: MeshParts, pivot: Vector, along: Vector, across: Vector, floor: float) -> None:
+    """A truck carriage for a barrel turning about `pivot`, pointing level along `along`, on a floor at z:
+    two cheeks stepped down toward the breech up to the trunnions, a bed between them, two axletrees and
+    four trucks. `across` is the unit vector its width runs along, square to `along`."""
+    wood = swatch_uv("carriage")
+    ax, ay, bx, by = along.x, along.y, across.x, across.y
+    front_x, front_y = pivot.x + ax * CARRIAGE_AHEAD, pivot.y + ay * CARRIAGE_AHEAD
+    axle_z = floor + TRUCK
+    for back in (AXLE_IN, CARRIAGE_LENGTH - AXLE_IN):
+        x, y = front_x - ax * back, front_y - ay * back
+        oriented_box(parts, Vector((x, y, axle_z)), along, across,
+                     Vector((AXLE, CARRIAGE_WIDTH + 2 * TRUCK_WIDTH, AXLE)), "Palette", wood)
+        for side in (-1.0, 1.0):
+            wx = x + bx * (side * (CARRIAGE_WIDTH + TRUCK_WIDTH) / 2)
+            wy = y + by * (side * (CARRIAGE_WIDTH + TRUCK_WIDTH) / 2)
+            pole(parts, Vector((wx - bx * (TRUCK_WIDTH / 2), wy - by * (TRUCK_WIDTH / 2), axle_z)),
+                 Vector((wx + bx * (TRUCK_WIDTH / 2), wy + by * (TRUCK_WIDTH / 2), axle_z)),
+                 2 * TRUCK, 2 * TRUCK, TRUCK_SIDES, "Palette", uv=wood)
+    base = axle_z - AXLE / 2
+    rise = pivot.z - base
+    step = CARRIAGE_LENGTH / len(CHEEK_STEPS)
+    for side in (-1.0, 1.0):
+        offset = side * (CARRIAGE_WIDTH - CHEEK) / 2
+        for k, height in enumerate(CHEEK_STEPS):
+            x = front_x - ax * ((k + 0.5) * step) + bx * offset
+            y = front_y - ay * ((k + 0.5) * step) + by * offset
+            oriented_box(parts, Vector((x, y, base + rise * height / 2)), along, across,
+                         Vector((step, CHEEK, rise * height)), "Palette", wood)
+    bed = Vector((front_x - ax * (CARRIAGE_LENGTH / 2), front_y - ay * (CARRIAGE_LENGTH / 2), base + AXLE * 1.5))
+    oriented_box(parts, bed, along, across, Vector((CARRIAGE_LENGTH, CARRIAGE_WIDTH - 2 * CHEEK, AXLE)),
+                 "Palette", wood)
 
 
 def cannons(parts: MeshParts, p: dict) -> None:
-    """A truck carriage under each gun of an open row, in the hull: two cheeks stepped down toward the
-    breech up to the trunnions, a bed between them, two axletrees and four trucks on the deck. A covered
-    row's carriages are below, out of sight."""
-    wood = swatch_uv("carriage")
+    """A truck carriage under each gun of an open row, in the hull. A covered row's carriages are below,
+    out of sight."""
     for gun in gun_port_centres(p):
         if not gun.open or not gun.armed:
             continue
-        t, side, port = gun.t, gun.side, gun.centre
-        pivot = _trunnions(gun)
-        front = pivot.x + side * CARRIAGE_AHEAD
-        axle_z = deck_height(p, t) + TRUCK
-        for end in (front - side * AXLE_IN, front - side * (CARRIAGE_LENGTH - AXLE_IN)):
-            axis_box(parts, Vector((end, port.y, axle_z)), Vector((AXLE, CARRIAGE_WIDTH + 2 * TRUCK_WIDTH, AXLE)),
-                     "Palette", wood)
-            for across in (-1.0, 1.0):
-                y = port.y + across * (CARRIAGE_WIDTH + TRUCK_WIDTH) / 2
-                pole(parts, Vector((end, y - TRUCK_WIDTH / 2, axle_z)), Vector((end, y + TRUCK_WIDTH / 2, axle_z)),
-                     2 * TRUCK, 2 * TRUCK, TRUCK_SIDES, "Palette", uv=wood)
-        base = axle_z - AXLE / 2
-        rise = pivot.z - base
-        step = CARRIAGE_LENGTH / len(CHEEK_STEPS)
-        for across in (-1.0, 1.0):
-            y = port.y + across * (CARRIAGE_WIDTH - CHEEK) / 2
-            for k, height in enumerate(CHEEK_STEPS):
-                axis_box(parts, Vector((front - side * (k + 0.5) * step, y, base + rise * height / 2)),
-                         Vector((step, CHEEK, rise * height)), "Palette", wood)
-        bed = Vector((front - side * CARRIAGE_LENGTH / 2, port.y, base + AXLE * 1.5))
-        axis_box(parts, bed, Vector((CARRIAGE_LENGTH, CARRIAGE_WIDTH - 2 * CHEEK, AXLE)), "Palette", wood)
+        carriage(parts, _trunnions(gun), gun.out, Vector((0.0, 1.0, 0.0)), deck_height(p, gun.t))
 
 
 def _named(p: dict) -> list[tuple[str, Port]]:
@@ -127,28 +143,32 @@ def battery_muzzles(p: dict, battery: str) -> list[Vector]:
     return [muzzle_at(port) for name, port in _named(p) if name.rstrip("0123456789") == f"Gun{battery}"]
 
 
-def barrels(p: dict) -> list[tuple[str, MeshParts, Vector]]:
-    """Each gun's barrel: its name, its mesh and its trunnions, the point it turns about. It tapers to
-    the muzzle, with rings, a knob behind the breech and the trunnion pins that rest on the carriage's
-    cheeks. Behind a covered row's port only the muzzle shows: its barrel keeps the muzzle's ring alone."""
+def barrel(muzzle: Vector, along: Vector, open_row: bool = True) -> tuple[MeshParts, Vector]:
+    """A gun's barrel and its trunnions, the point it turns about. It tapers to the muzzle, with rings, a
+    knob behind the breech and the trunnion pins that rest on the carriage's cheeks. Behind a covered
+    row's port (`open_row` false) only the muzzle shows: its barrel keeps the muzzle's ring alone."""
     iron = swatch_uv("iron")
+    breech = muzzle - along * BARREL_LENGTH
+    parts = MeshParts()
+    pole(parts, breech, muzzle, BARREL_BREECH, BARREL_MUZZLE, BARREL_SIDES, "Palette", uv=iron)
+    for at in BARREL_RINGS if open_row else BARREL_RINGS[-1:]:
+        d = BARREL_BREECH + (BARREL_MUZZLE - BARREL_BREECH) * at + 2 * RING_PROUD
+        centre = breech + along * BARREL_LENGTH * at
+        pole(parts, centre - along * (RING_LENGTH / 2), centre + along * (RING_LENGTH / 2), d, d, BARREL_SIDES,
+             "Palette", uv=iron)
+    pivot = trunnions(muzzle, along)
+    if open_row:
+        pole(parts, breech - along * KNOB, breech, KNOB * 0.6, KNOB, BARREL_SIDES, "Palette", uv=iron)
+        pins = Vector((-along.y, along.x, 0.0)) * (CARRIAGE_WIDTH / 2 - CHEEK / 2)
+        pole(parts, pivot - pins, pivot + pins, TRUNNION_PIN, TRUNNION_PIN, TRUCK_SIDES, "Palette", uv=iron)
+    return parts, pivot
+
+
+def barrels(p: dict) -> list[tuple[str, MeshParts, Vector]]:
+    """Each gun's barrel: its name, its mesh and its trunnions."""
     made = []
     for name, port in _named(p):
-        muzzle = muzzle_at(port)
-        along = port.out
-        breech = muzzle - along * BARREL_LENGTH
-        parts = MeshParts()
-        pole(parts, breech, muzzle, BARREL_BREECH, BARREL_MUZZLE, BARREL_SIDES, "Palette", uv=iron)
-        for at in BARREL_RINGS if port.open else BARREL_RINGS[-1:]:
-            d = BARREL_BREECH + (BARREL_MUZZLE - BARREL_BREECH) * at + 2 * RING_PROUD
-            centre = breech + along * BARREL_LENGTH * at
-            pole(parts, centre - along * (RING_LENGTH / 2), centre + along * (RING_LENGTH / 2), d, d, BARREL_SIDES,
-                 "Palette", uv=iron)
-        pivot = _trunnions(port)
-        if port.open:
-            pole(parts, breech - along * KNOB, breech, KNOB * 0.6, KNOB, BARREL_SIDES, "Palette", uv=iron)
-            pins = Vector((-along.y, along.x, 0.0)) * (CARRIAGE_WIDTH / 2 - CHEEK / 2)
-            pole(parts, pivot - pins, pivot + pins, TRUNNION_PIN, TRUNNION_PIN, TRUCK_SIDES, "Palette", uv=iron)
+        parts, pivot = barrel(muzzle_at(port), port.out, port.open)
         made.append((name, parts, pivot))
     return made
 

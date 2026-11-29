@@ -82,6 +82,26 @@ The pier runs from 5 m inland of the root to 50 m out, 8 m wide, its deck 1.5 m 
 `--set scale_marks=true` adds, for the probe only, 1.8 m figures at the pier and at each door of the layout `marks_layout`, a 34 x 9 m box for a brig alongside the pier, and the sea and a shore of 1 to 3 m.
 `build.py` leaves any object with the custom property `probe_only` out of the triangle count and the FBX, so the marks never reach Unity; `--hide ScaleMarks` leaves them out of a probe that has them.
 
+### A battery: the fort builder
+
+`builders/fort.py` builds one FBX, `Fort.fbx`: a horseshoe stone battery of about 31 m across and 28 m deep, and its six guns.
+The objects are `Fort` (the stonework with the guns' carriages, one draw) and `FortGun0` to `FortGun5` (the barrels, each its own object with its origin at its trunnions so the game can turn it).
+There is one slot, `Palette`; the stone is three swatches (`stone`, `stone_pale` for the cordon, the parapet's top and the tower's coping, `stone_dark` for the plinth), the last two appended after the village's.
+The frame is the fort's, as the village's: the origin at the waterline under the middle of the seaward face, -Y out to sea (Unity +Z), +Y inland, Z up.
+Every object has that origin, so a barrel sits in its embrasure when they are placed together.
+The stonework runs from 4 m below the waterline (into the beach) to a gun platform 9 m above it; the walls are battered (`batter`, 0.12 m in per metre up), with a dark plinth to 1.5 m and a cordon standing out of the wall's head.
+The parapet is 1.2 m high, notched at each embrasure down to a 0.6 m sill and splayed inward (`embrasure`: 1 m wide at the outer face, 2.2 m at the inner one).
+A magazine tower stands on the platform at the back, flush with the rear wall, and a stair of 16 steps runs down the rear wall to the ground; the parapet is open at the stair.
+The front is a half-round of `radius` drawn as `2 x guns` flat faces; counted from the left flank, every second vertex is an embrasure, so the guns are 30 degrees apart.
+`PARAMS` are the numbers; `check_guns` raises `FortError` when a muzzle is not between the parapet's inner and outer faces or the barrels sit lower than the sill.
+
+The guns reuse the ships' shapes: `props.carriage` (cheeks, bed, axletrees and trucks, turned to any bearing) and `props.barrel` (the barrel with its rings, knob and trunnion pins) are the per-gun functions that `props.cannons` and `props.barrels` call for a ship's ports.
+Each gun points level along the line from the front's centre through its embrasure, its trunnions 0.85 m above the platform, its carriage's front 0.15 m inside the parapet's inner face.
+`build.py fort --no-fbx` prints `guns`, each muzzle's centre in Unity's axes (X to the right of someone in the fort facing the sea, Y up, Z to sea) in metres from the origin, in the order of the objects: `FortGun0` has the lowest X.
+
+`--set scale_marks=true` adds, for the probe only, three 1.8 m figures (on the platform, on the shore and at the waterline), a 34 x 9 m brig's box 32 m off the front, and the sea and a shore; `build.py` leaves them out of the count and the FBX, as with the village.
+`--view 0 80` looks from above, `--view 35 6 --lens 24` from out at sea at about helm height.
+
 ## 4. The Unity side
 
 Run in batch mode, as `docs/headless-unity.md` describes (`$UNITY ... -executeMethod <method> <arguments>`):

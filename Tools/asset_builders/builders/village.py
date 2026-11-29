@@ -460,7 +460,7 @@ def _object_name(index: int) -> str:
     return f"Village{index}"
 
 
-def _preview_material() -> None:
+def preview_material() -> None:
     """The probe's Palette material shows the palette texture, point filtered like Unity's."""
     from textures import TEXTURES_DIR  # noqa: PLC0415 - build.py puts this folder on the path
 
@@ -519,13 +519,13 @@ def check_all(params: dict) -> None:
         check_layout(params, index)
 
 
-def _flip(v: Vector) -> Vector:
+def flip(v: Vector) -> Vector:
     """make_object turns its parts half round for the ships (bow to -Y); turning them first undoes it here."""
     return Vector((-v.x, -v.y, v.z))
 
 
 def _make(name: str, parts: MeshParts, params: dict) -> bpy.types.Object:
-    return make_object(name, parts, params["preview_rgb"], warp=_flip)
+    return make_object(name, parts, params["preview_rgb"], warp=flip)
 
 
 def build(params: dict) -> None:
@@ -534,7 +534,7 @@ def build(params: dict) -> None:
         msg = f"{LAYOUT_COUNT} layouts are needed, got {len(params['layouts'])}"
         raise LayoutError(msg)
     check_all(params)
-    _preview_material()
+    preview_material()
     builders = {"house": _build_house, "storehouse": _build_house, "tavern": _build_house,
                 "barrels": _build_barrels, "well": _build_well}
     for index, layout in enumerate(params["layouts"]):
