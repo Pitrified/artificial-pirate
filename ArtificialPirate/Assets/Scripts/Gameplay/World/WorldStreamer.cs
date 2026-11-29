@@ -8,7 +8,7 @@ namespace Game.Gameplay.World
     /// Keeps the islands around a target (the player's ship) built: the cells within
     /// <see cref="_loadRadius"/> of the target's cell are loaded, and a cell left behind is
     /// unloaded. Islands are built one a frame, nearest first, into pooled objects with a mesh
-    /// collider; a settled island also gets its village and pier, pooled the same way. The cells within <see cref="_seeRadius"/> of the target's are marked explored.
+    /// collider; a settled island also gets its village and pier, and its fort if it has one, pooled the same way. The cells within <see cref="_seeRadius"/> of the target's are marked explored.
     /// See docs/systems/world.md.
     /// </summary>
     public sealed class WorldStreamer : MonoBehaviour
@@ -23,6 +23,15 @@ namespace Game.Gameplay.World
 
         [Tooltip("The village model: layouts Village0, Village1, ... and a Pier, all with their origin at the pier's root and +Z toward the sea.")]
         [SerializeField] private GameObject _village;
+
+        [Tooltip("The fort (PF_Fort), its origin at the waterline under the tip of its front and +Z toward the sea, built on a settled island that has one.")]
+        [SerializeField] private Fort _fort;
+
+        [Tooltip("The scene's balls, handed to each fort built: a prefab cannot hold them.")]
+        [SerializeField] private Cannonballs _balls;
+
+        [Tooltip("The scene's effects, handed to each fort built: a prefab cannot hold them.")]
+        [SerializeField] private CombatEffects _effects;
 
         [Tooltip("Cells loaded each way from the target's cell: 2 is a 5 x 5 square.")]
         [SerializeField] private int _loadRadius = 2;
@@ -42,6 +51,7 @@ namespace Game.Gameplay.World
         private readonly Dictionary<CellCoord, IslandTile> _loaded = new Dictionary<CellCoord, IslandTile>();
         private readonly Stack<IslandTile> _pool = new Stack<IslandTile>();
         private readonly Stack<Settlement> _settlementPool = new Stack<Settlement>();
+        private readonly Stack<Fort> _fortPool = new Stack<Fort>();
         private readonly List<CellCoord> _queue = new List<CellCoord>();
         private readonly List<CellCoord> _leaving = new List<CellCoord>();
         private readonly IslandMeshBuilder _builder = new IslandMeshBuilder();
@@ -71,16 +81,26 @@ namespace Game.Gameplay.World
         /// <summary>Villages built and villages kept for reuse, for tests.</summary>
         internal int PooledSettlements => _settlementPool.Count;
 
+        /// <summary>The fort built with the island in <paramref name="cell"/>, or null, for tests.</summary>
+        internal Fort FortOf(CellCoord cell)
+        {
+            return _loaded.TryGetValue(cell, out IslandTile tile) ? tile.Fort : null;
+        }
+
+        /// <summary>Forts kept for reuse, for tests.</summary>
+        internal int PooledForts => _fortPool.Count;
+
         /// <summary>Islands waiting to be built, for tests.</summary>
         internal int QueuedCount => _queue.Count;
 
         /// <summary>Streams the world around <paramref name="target"/>: the player's ship.</summary>
         public void Follow(Transform target) => _target = target;
 
-        /// <summary>Wires the settings, the target, the material and the village model (streamers built in code: tests).</summary>
-        internal void Configure(SO_WorldSettings settings, Transform target, Material island, int loadRadius, GameObject village = null)
+        /// <summary>Wires the settings, the target, the material, the village model and the fort (streamers built in code: tests).</summary>
+        internal void Configure(SO_WorldSettings settings, Transform target, Material island, int loadRadius, GameObject village = null, Fort fort = null)
         {
             _village = village;
+            _fort = fort;
             _settings = settings;
             _target = target;
             _island = island;
@@ -199,6 +219,7 @@ namespace Game.Gameplay.World
             tile.Object.name = $"Island {cell}";
             tile.Object.SetActive(true);
             tile.Settlement = site.Settlement.Settled && _village != null ? BuildSettlement(site) : null;
+            tile.Fort = site.Settlement.HasFort && _fort != null ? BuildFort(site) : null;
             _loaded.Add(cell, tile);
         }
 
@@ -225,6 +246,29 @@ namespace Game.Gameplay.World
             root.gameObject.name = $"Village {site.Cell}";
             root.gameObject.SetActive(true);
             return settlement;
+        }
+
+        /// <summary>A fort from the pool at the settlement's fort point at y 0, turned by its facing, whole.</summary>
+        private Fort BuildFort(in IslandSite site)
+        {
+            Fort fort;
+            if (_fortPool.Count > 0)
+            {
+                fort = _fortPool.Pop();
+            }
+            else
+            {
+                fort = Instantiate(_fort, transform);
+                fort.Use(_balls, _effects);
+            }
+            IslandSettlement settlement = site.Settlement;
+            fort.transform.SetPositionAndRotation(
+                new Vector3(settlement.FortPoint.x, 0f, settlement.FortPoint.y),
+                Quaternion.Euler(0f, settlement.FortFacingDeg, 0f));
+            fort.gameObject.name = $"Fort {site.Cell}";
+            fort.gameObject.SetActive(true);
+            fort.Restore();
+            return fort;
         }
 
         private Settlement CreateSettlement()
@@ -267,6 +311,12 @@ namespace Game.Gameplay.World
                 _settlementPool.Push(tile.Settlement);
                 tile.Settlement = null;
             }
+            if (tile.Fort != null)
+            {
+                tile.Fort.gameObject.SetActive(false);
+                _fortPool.Push(tile.Fort);
+                tile.Fort = null;
+            }
             _pool.Push(tile);
         }
 
@@ -300,6 +350,7 @@ namespace Game.Gameplay.World
             public readonly Mesh Mesh;
             public readonly MeshCollider Collider;
             public Settlement Settlement;
+            public Fort Fort;
 
             public IslandTile(GameObject go, Mesh mesh, MeshCollider collider)
             {

@@ -151,6 +151,17 @@ namespace Game.Gameplay
             Array.Clear(_reload, 0, _reload.Length);
         }
 
+        /// <summary>
+        /// Hands the fort the scene's <paramref name="balls"/>, which fly what it fires, and
+        /// <paramref name="effects"/>, whose smoke it sends up when silenced: a prefab cannot hold them,
+        /// so whatever places the fort in a scene gives them.
+        /// </summary>
+        public void Use(Cannonballs balls, CombatEffects effects)
+        {
+            _balls = balls;
+            _effects = effects;
+        }
+
         private void Awake()
         {
             _transform = transform;

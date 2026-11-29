@@ -16348,6 +16348,9 @@ MonoBehaviour:
   _target: {fileID: 2907944713319663925}
   _island: {fileID: 2100000, guid: 9b822bac7691a5b248b21aaba054f305, type: 2}
   _village: {fileID: 919132149155446097, guid: 7e74d714dc78b7cfda3eee08b9ae78cd, type: 3}
+  _fort: {fileID: 2333112554214507028, guid: 4645552bc071daa439d93351fc1db703, type: 3}
+  _balls: {fileID: 186524568}
+  _effects: {fileID: 193731120}
   _loadRadius: 2
   _seeRadius: 1
   _seed: 1

@@ -19,7 +19,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | -- | ------------------ | ---------------------------------------- | ------- |
 | 1  | The fort model     | [`01_fort_model.md`](01_fort_model.md)   | done |
 | 2  | A fort that fights | [`02_fort_combat.md`](02_fort_combat.md) | done |
-| 3  | In the world       | [`03_placement.md`](03_placement.md)     | planned |
+| 3  | In the world       | [`03_placement.md`](03_placement.md)     | in progress |
 | 4  | Verify             | [`04_verify.md`](04_verify.md)           | planned |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -34,3 +34,5 @@ Append-only. Newest at the bottom.
 - 2026-11-29 : phase 1 - the fort builder and `Fort.fbx` (a subagent): 3171 triangles, one slot, six barrels as objects; the ships' carriage and barrel factored per gun, the ships byte-identical (checked by a rebuild of the giant); gates green (EditMode 349, PlayMode 34).
 - 2026-11-29 : phase 2 review: one target mask on `SO_Gunnery` (ships and forts) for the guns to look on, the balls' scene mask gaining the `Fort` layer; `HullContact.Ships` unchanged.
 - 2026-11-29 : phase 2 - `IGunTarget` shared by ships and forts, `GunBarrels` shared, `Fort`, `SO_Fort`, `PF_Fort`, the `Fort` layer and the target mask (a subagent, opus); the review of the result sent back one fix, a per-gun arc so end guns do not fire through the walls; gates green on a rerun (EditMode 358, PlayMode 34).
+- 2026-11-29 : phase 3 review: the streamer's settlement pool and `IslandSettlement` are as the plan reads them; added `Fort.Use(balls, effects)` with the streamer holding the scene's references, and `ShipBars` on the target mask and `IGunTarget.BarPoint`. Split for delegation: placement and streaming first, then bars, icons and captures.
+- 2026-11-29 : phase 3, first part - forts placed on half the settled islands and the fixed one, pooled with their island, `Fort.Use` for the scene's balls and effects (a subagent, opus); review sent back the 1 m ground threshold (front 27 m inland) for the waterline; `FortAlong` 85 m from a sweep; gates green on a rerun (EditMode 362, PlayMode 35).

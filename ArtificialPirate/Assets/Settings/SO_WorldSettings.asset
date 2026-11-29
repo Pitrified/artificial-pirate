@@ -45,6 +45,11 @@ MonoBehaviour:
   _pierApproach: 80
   _pierSide: 40
   _fixedSettledRadius: 150
+  _fortShare: 0.5
+  _fortAlong: 85
+  _fortOffshore: 60
+  _fortGround: 0
+  _fortSize: {x: 31.2, y: 28}
   _startRadius: 24
   _startPeak: 8
   _startClearing: 340

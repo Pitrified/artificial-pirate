@@ -15,7 +15,7 @@ namespace Game.Editor
     /// Batch mode, under xvfb-run on Linux:
     /// <c>-executeMethod Game.Editor.WorldSurvey.RenderFromCommandLine -surveySeed 1 -surveyOut map.png
     /// [-surveySize 8000] [-surveyPixel 8]</c> writes a PNG of the ground, north (+Z) up and east (+X) right:
-    /// water shaded by depth, land by height, the settled islands' strips (orange) and piers (red),
+    /// water shaded by depth, land by height, the settled islands' strips (orange), piers (red) and forts (grey),
     /// each region's border tinted by kind (open sea cyan, archipelago yellow, settled magenta),
     /// and the start clearing outlined in white.
     /// <c>-executeMethod Game.Editor.WorldSurvey.MeasureFromCommandLine -surveySeeds 1,2,3,4,5 -surveyOut report.json
@@ -61,6 +61,7 @@ namespace Game.Editor
         private static readonly Color32 Rock = new Color32(140, 128, 115, 255);
         private static readonly Color32 StripMark = new Color32(255, 140, 0, 255);
         private static readonly Color32 PierMark = new Color32(230, 20, 20, 255);
+        private static readonly Color32 FortMark = new Color32(90, 90, 90, 255);
         private static readonly Color32 ClearingMark = new Color32(255, 255, 255, 255);
         private static readonly Color32 OpenSeaTint = new Color32(0, 255, 255, 255);
         private static readonly Color32 ArchipelagoTint = new Color32(255, 230, 0, 255);
@@ -338,6 +339,10 @@ namespace Game.Editor
                         IslandSite site = world.Settled(region, i);
                         FillRect(site.Settlement.Strip, StripMark, colours, side, origin, pixel);
                         FillRect(site.Settlement.Pier, PierMark, colours, side, origin, pixel);
+                        if (site.Settlement.HasFort)
+                        {
+                            FillRect(site.Settlement.FortFootprint, FortMark, colours, side, origin, pixel);
+                        }
                     }
                 }
             }

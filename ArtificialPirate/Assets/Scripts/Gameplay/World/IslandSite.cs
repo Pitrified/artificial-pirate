@@ -172,8 +172,27 @@ namespace Game.Gameplay.World
         /// <summary>The ground and water no other island may reach into: the strip, the pier and its approach.</summary>
         public readonly OrientedRect KeepClear;
 
-        /// <summary>A settlement at <paramref name="root"/>, its sea along <paramref name="bearingDeg"/>.</summary>
+        /// <summary>Whether a fort stands beyond one end of the strip.</summary>
+        public readonly bool HasFort;
+
+        /// <summary>The fort's origin (x, z): the waterline height of its model under the tip of its seaward front.</summary>
+        public readonly Vector2 FortPoint;
+
+        /// <summary>The way the fort faces, out from the island's centre, in degrees clockwise from north.</summary>
+        public readonly float FortFacingDeg;
+
+        /// <summary>The ground the fort stands on: from its front inland, its length along its facing.</summary>
+        public readonly OrientedRect FortFootprint;
+
+        /// <summary>A settlement at <paramref name="root"/>, its sea along <paramref name="bearingDeg"/>, with no fort.</summary>
         public IslandSettlement(Vector2 root, float bearingDeg, Vector2 seaward, OrientedRect strip, OrientedRect pier, OrientedRect keepClear)
+            : this(root, bearingDeg, seaward, strip, pier, keepClear, false, default, 0f, default)
+        {
+        }
+
+        private IslandSettlement(
+            Vector2 root, float bearingDeg, Vector2 seaward, OrientedRect strip, OrientedRect pier, OrientedRect keepClear,
+            bool hasFort, Vector2 fortPoint, float fortFacingDeg, OrientedRect fortFootprint)
         {
             Settled = true;
             Root = root;
@@ -182,6 +201,16 @@ namespace Game.Gameplay.World
             Strip = strip;
             Pier = pier;
             KeepClear = keepClear;
+            HasFort = hasFort;
+            FortPoint = fortPoint;
+            FortFacingDeg = fortFacingDeg;
+            FortFootprint = fortFootprint;
+        }
+
+        /// <summary>The same settlement with a fort at <paramref name="point"/> facing <paramref name="facingDeg"/>, standing on <paramref name="footprint"/>.</summary>
+        public IslandSettlement WithFort(Vector2 point, float facingDeg, OrientedRect footprint)
+        {
+            return new IslandSettlement(Root, BearingDeg, Seaward, Strip, Pier, KeepClear, true, point, facingDeg, footprint);
         }
     }
 

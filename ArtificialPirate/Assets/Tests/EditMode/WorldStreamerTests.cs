@@ -3,13 +3,15 @@ namespace Game.Tests.EditMode
     using NUnit.Framework;
     using UnityEditor;
     using UnityEngine;
+    using Game.Gameplay;
     using Game.Gameplay.World;
 
     /// <summary>
     /// <see cref="IslandMeshBuilder"/> and <see cref="WorldStreamer"/>: a mesh follows the height
     /// function, the streamer builds the islands around its target one a frame and drops the ones
     /// left behind when the target sails on, and it marks the cells around its target explored.
-    /// A settled island is built with its village and pier, which are pooled and released with it.
+    /// A settled island is built with its village and pier, which are pooled and released with it,
+    /// and with its fort if it has one, pooled the same way and whole each time it is built.
     /// </summary>
     public sealed class WorldStreamerTests
     {
@@ -19,6 +21,8 @@ namespace Game.Tests.EditMode
         private const string VillageModel = "Assets/Art/Models/Village.fbx";
         private const string LayoutPrefix = "Village";
         private const string PierName = "Pier";
+        private const string FortPrefab = "Assets/Prefabs/PF_Fort.prefab";
+        private const float Ruin = 10f; // a ball's damage that silences a fort at once
         private const float PierCentreTolerance = 3f; // metres: the pier's mesh against its rectangle
         private const float FarCells = 5f;
         private const float Tolerance = 1e-3f;
@@ -130,6 +134,49 @@ namespace Game.Tests.EditMode
             return site;
         }
 
+        private IslandSite SettledIslandWithAFortNearTheStart()
+        {
+            var village = AssetDatabase.LoadAssetAtPath<GameObject>(VillageModel);
+            var fort = AssetDatabase.LoadAssetAtPath<GameObject>(FortPrefab);
+            Assert.IsNotNull(fort, "the fort prefab is in the project");
+            _streamer.Configure(_settings, _target.transform, null, LoadRadius, village, fort.GetComponent<Fort>());
+            _streamer.Begin(Seed);
+            IslandSite site = _streamer.World.FixedSettled;
+            Assert.IsTrue(site.Settlement.HasFort, "the fixed island has a fort");
+            _target.transform.position = new Vector3(site.Centre.x, 0f, site.Centre.y);
+            return site;
+        }
+
+        /// <summary>A point at least <see cref="FarCells"/> away along X whose loaded cells hold no fort.</summary>
+        private Vector3 FortlessFarAway()
+        {
+            for (int x = (int)FarCells; ; x++)
+            {
+                bool fortless = true;
+                for (int dx = -LoadRadius; dx <= LoadRadius && fortless; dx++)
+                {
+                    for (int dz = -LoadRadius; dz <= LoadRadius && fortless; dz++)
+                    {
+                        fortless = !(_streamer.World.TryGetIsland(new CellCoord(x + dx, dz), out IslandSite site) && site.Settlement.HasFort);
+                    }
+                }
+                if (fortless)
+                {
+                    return new Vector3(x * _settings.CellSize, 0f, 0f);
+                }
+            }
+        }
+
+        private int FortsMade()
+        {
+            int count = 0;
+            for (int i = 0; i < _streamerObject.transform.childCount; i++)
+            {
+                count += _streamerObject.transform.GetChild(i).GetComponent<Fort>() != null ? 1 : 0;
+            }
+            return count;
+        }
+
         private static Transform ShownLayout(Transform village)
         {
             Transform shown = null;
@@ -220,6 +267,51 @@ namespace Game.Tests.EditMode
 
             Assert.IsNotNull(_streamer.SettlementOf(site.Cell), "built again");
             Assert.AreEqual(made, VillagesMade(), "from the pool, nothing new made");
+        }
+
+        [Test]
+        public void Streamer_BuildsAFortWithItsIsland_AtItsPointTurnedOut_Whole()
+        {
+            IslandSite site = SettledIslandWithAFortNearTheStart();
+            RunFrames();
+
+            Fort fort = _streamer.FortOf(site.Cell);
+            Assert.IsNotNull(fort, "the fixed island has its fort built");
+            Assert.IsTrue(fort.gameObject.activeInHierarchy);
+            Vector3 at = fort.transform.position;
+            Assert.That(at.x, Is.EqualTo(site.Settlement.FortPoint.x).Within(Tolerance));
+            Assert.That(at.y, Is.EqualTo(0f).Within(Tolerance));
+            Assert.That(at.z, Is.EqualTo(site.Settlement.FortPoint.y).Within(Tolerance));
+            Vector2 forward = new Vector2(fort.transform.forward.x, fort.transform.forward.z);
+            Assert.That(Vector2.Dot(forward, site.Settlement.FortFootprint.Out), Is.GreaterThan(1f - Tolerance), "the model's +Z is its facing");
+            Assert.AreEqual(1f, fort.Health, "whole");
+            Assert.IsFalse(fort.Silenced);
+            Assert.IsNull(_streamer.FortOf(new CellCoord(0, 0)), "the start island has no fort");
+        }
+
+        [Test]
+        public void Streamer_ReleasesTheFortWithItsIsland_AndReusesIt_Whole()
+        {
+            IslandSite site = SettledIslandWithAFortNearTheStart();
+            RunFrames();
+            Fort fort = _streamer.FortOf(site.Cell);
+            fort.TakeBall(fort.transform.position, Ruin);
+            Assert.IsTrue(fort.Silenced);
+
+            int made = FortsMade();
+            _target.transform.position = FortlessFarAway();
+            RunFrames();
+            Assert.IsNull(_streamer.FortOf(site.Cell), "the island is gone");
+            Assert.IsFalse(fort.gameObject.activeSelf, "and its fort is hidden");
+            Assert.AreEqual(made, _streamer.PooledForts, "every fort kept for reuse");
+
+            _target.transform.position = new Vector3(site.Centre.x, 0f, site.Centre.y);
+            RunFrames();
+            Fort again = _streamer.FortOf(site.Cell);
+            Assert.IsNotNull(again, "built again");
+            Assert.AreEqual(made, FortsMade(), "from the pool, nothing new made");
+            Assert.AreEqual(1f, again.Health, "whole again");
+            Assert.IsFalse(again.Silenced);
         }
 
         [Test]

@@ -13,7 +13,7 @@ namespace Game.Gameplay.World
     /// Cells are grouped into square regions, each open sea, an archipelago or a settled
     /// archipelago by a draw of its own: the region sets its cells' island chance, and a settled
     /// one holds up to <see cref="SO_WorldSettings.SettledPerRegion"/> settled islands, each with
-    /// the room a village needs kept clear of other islands. A cell's island is kept once worked out. See docs/systems/world.md.
+    /// the room a village needs kept clear of other islands, about half of them with a fort beside the village. A cell's island is kept once worked out. See docs/systems/world.md.
     /// </summary>
     public sealed class WorldGenerator
     {
@@ -58,6 +58,12 @@ namespace Game.Gameplay.World
         private const int SettledOffsetZStream = 22;
         private const int ExtraSettledCellStream = 23; // the cell of each settled island after the first, its place mixed into the hash
         private const float FullTurnDeg = 360f;
+
+        // Draws from a settled island's own seed, hashed with the stream; the streamer's layout and mirroring take 1 and 2.
+        private const int FortStream = 3;
+        private const int FortEndStream = 4;
+        private const float FortEndShare = 0.5f; // either end of the strip as likely
+        private const float FortStep = 1f; // the march inland to the fort's place, in metres
 
         private readonly SO_WorldSettings _settings;
         private readonly int _seed;
@@ -408,7 +414,7 @@ namespace Game.Gameplay.World
                 {
                     continue;
                 }
-                IslandSite settled = Settle(round);
+                IslandSite settled = Settle(round, false);
                 if (!ClashesWithSettled(region, settled, placed))
                 {
                     site = settled;
@@ -453,7 +459,7 @@ namespace Game.Gameplay.World
                 round = SettledShape(CellAt(centre.x, centre.y), centre, _settings.FixedSettledRadius, peak, seed);
             }
             while (!ClearsStart(round.Bounds));
-            return Settle(round);
+            return Settle(round, true);
         }
 
         /// <summary>A round settled island with its own low warp and coast wobble.</summary>
@@ -465,9 +471,11 @@ namespace Game.Gameplay.World
         /// <summary>
         /// <paramref name="site"/> with its settlement: the root is where the ground crosses the
         /// waterline marching out from the centre along the lee bearing (the wind's way), the
-        /// strip lies inland of it and the pier runs out from just inland of it.
+        /// strip lies inland of it and the pier runs out from just inland of it. A share of the
+        /// islands, drawn from the island's seed, and every one with <paramref name="alwaysFort"/>,
+        /// also get a fort.
         /// </summary>
-        private IslandSite Settle(in IslandSite site)
+        private IslandSite Settle(in IslandSite site, bool alwaysFort)
         {
             float bearing = Mathf.Repeat(WindFromDeg + HalfTurnDeg, FullTurnDeg);
             var seaward = new Vector2(Mathf.Sin(bearing * Mathf.Deg2Rad), Mathf.Cos(bearing * Mathf.Deg2Rad));
@@ -495,7 +503,39 @@ namespace Game.Gameplay.World
                 OrientedRect.Span(root, seaward, -strip.y, 0f, strip.x),
                 OrientedRect.Span(root, seaward, -_settings.PierInland, _settings.PierLength, pierWidth),
                 keepClear);
-            return site.WithSettlement(settlement);
+            IslandSite settled = site.WithSettlement(settlement);
+            bool fort = alwaysFort || WorldHash.Unit(WorldHash.Hash(site.Seed, FortStream, 0)) < _settings.FortShare;
+            return fort ? WithFort(settled) : settled;
+        }
+
+        /// <summary>
+        /// <paramref name="site"/> with a fort beyond one end of its strip, the end drawn from its
+        /// seed: from a point <see cref="SO_WorldSettings.FortAlong"/> along the shore from the root and
+        /// out at sea, marching inland against the lee bearing to where the island's own ground first
+        /// reaches <see cref="SO_WorldSettings.FortGround"/>, facing out from the island's centre.
+        /// Unchanged if the ground never reaches it.
+        /// </summary>
+        private IslandSite WithFort(in IslandSite site)
+        {
+            IslandSettlement settlement = site.Settlement;
+            float end = WorldHash.Unit(WorldHash.Hash(site.Seed, FortEndStream, 0)) < FortEndShare ? 1f : -1f;
+            Vector2 alongShore = new Vector2(settlement.Seaward.y, -settlement.Seaward.x) * end;
+            Vector2 start = settlement.Root + alongShore * _settings.FortAlong + settlement.Seaward * _settings.FortOffshore;
+            int steps = Mathf.CeilToInt((_settings.FortOffshore + Reach(site)) / FortStep);
+            for (int i = 0; i <= steps; i++)
+            {
+                Vector2 at = start - settlement.Seaward * (i * FortStep);
+                if (IslandHeight(site, at.x, at.y) < _settings.FortGround)
+                {
+                    continue;
+                }
+                Vector2 facing = (at - site.Centre).normalized;
+                float facingDeg = Mathf.Repeat(Mathf.Atan2(facing.x, facing.y) * Mathf.Rad2Deg, FullTurnDeg);
+                Vector2 size = _settings.FortSize;
+                OrientedRect footprint = OrientedRect.Span(at, facing, -size.y, 0f, size.x);
+                return site.WithSettlement(settlement.WithFort(at, facingDeg, footprint));
+            }
+            return site;
         }
 
         private bool ClearsStart(Rect bounds)
@@ -505,7 +545,7 @@ namespace Game.Gameplay.World
             return nearestX * nearestX + nearestZ * nearestZ >= _settings.StartClearing * _settings.StartClearing;
         }
 
-        /// <summary>Whether <paramref name="bounds"/> overlap the keep-clear area of a settled island near <paramref name="cell"/>.</summary>
+        /// <summary>Whether <paramref name="bounds"/> overlap the keep-clear area or the fort of a settled island near <paramref name="cell"/>.</summary>
         private bool InKeepClear(CellCoord cell, Rect bounds)
         {
             RegionCoord low = RegionAt(new CellCoord(cell.X - KeepClearCells, cell.Z - KeepClearCells));
@@ -518,7 +558,7 @@ namespace Game.Gameplay.World
                     int count = SettledCount(other);
                     for (int i = 0; i < count; i++)
                     {
-                        if (Settled(other, i).Settlement.KeepClear.Overlaps(bounds))
+                        if (InTheWayOf(Settled(other, i), bounds))
                         {
                             return true;
                         }
@@ -577,7 +617,14 @@ namespace Game.Gameplay.World
 
         private static bool InEachOthersWay(in IslandSite a, in IslandSite b)
         {
-            return b.Settlement.KeepClear.Overlaps(a.Bounds) || a.Settlement.KeepClear.Overlaps(b.Bounds);
+            return InTheWayOf(b, a.Bounds) || InTheWayOf(a, b.Bounds);
+        }
+
+        /// <summary>Whether <paramref name="bounds"/> reach into <paramref name="settled"/>'s keep-clear area or onto its fort.</summary>
+        private static bool InTheWayOf(in IslandSite settled, Rect bounds)
+        {
+            IslandSettlement settlement = settled.Settlement;
+            return settlement.KeepClear.Overlaps(bounds) || (settlement.HasFort && settlement.FortFootprint.Overlaps(bounds));
         }
 
         private static int FloorDiv(int value, int divisor)

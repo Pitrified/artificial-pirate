@@ -4,7 +4,7 @@ namespace Game.Gameplay.World
 
     /// <summary>
     /// How the world is generated: the cells and the regions of them, how often and how large
-    /// islands come, their shape, the settled island, and the start island every world has at the origin. See docs/systems/world.md.
+    /// islands come, their shape, the settled island and its fort, and the start island every world has at the origin. See docs/systems/world.md.
     /// </summary>
     [CreateAssetMenu(menuName = "artificial-pirate/World Settings", fileName = "SO_WorldSettings")]
     public sealed class SO_WorldSettings : ScriptableObject
@@ -118,6 +118,23 @@ namespace Game.Gameplay.World
         [Tooltip("Radius of the settled island near the start, in every world (m).")]
         [SerializeField] private float _fixedSettledRadius = 150f;
 
+        [Header("Fort")]
+        [Tooltip("The share of settled islands with a fort, 0 to 1; the one near the start always has one.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float _fortShare = 0.5f;
+
+        [Tooltip("How far along the shore from the pier's root the fort stands, beyond the strip's end (m).")]
+        [SerializeField] private float _fortAlong = 85f;
+
+        [Tooltip("How far out at sea, from the pier's root, the march inland to the fort's place starts (m).")]
+        [SerializeField] private float _fortOffshore = 60f;
+
+        [Tooltip("The ground's height where the fort's front stands (m): the march inland stops where the ground first reaches it; 0 is the waterline.")]
+        [SerializeField] private float _fortGround = 0f;
+
+        [Tooltip("The fort model's footprint (m): across its front, then from its front inland.")]
+        [SerializeField] private Vector2 _fortSize = new Vector2(31.2f, 28f);
+
         [Header("Start island")]
         [Tooltip("The island at the origin in every world: its radius and peak (m).")]
         [SerializeField] private float _startRadius = 24f;
@@ -224,6 +241,21 @@ namespace Game.Gameplay.World
 
         /// <summary>Radius of the settled island near the start, in metres.</summary>
         public float FixedSettledRadius => _fixedSettledRadius;
+
+        /// <summary>The share of settled islands with a fort.</summary>
+        public float FortShare => _fortShare;
+
+        /// <summary>How far along the shore from the pier's root the fort stands, in metres.</summary>
+        public float FortAlong => _fortAlong;
+
+        /// <summary>How far out at sea the march inland to the fort's place starts, in metres.</summary>
+        public float FortOffshore => _fortOffshore;
+
+        /// <summary>The ground's height where the fort's front stands, in metres.</summary>
+        public float FortGround => _fortGround;
+
+        /// <summary>The fort's footprint, in metres: across its front (x), from its front inland (y).</summary>
+        public Vector2 FortSize => _fortSize;
 
         /// <summary>The start island's radius, in metres.</summary>
         public float StartRadius => _startRadius;

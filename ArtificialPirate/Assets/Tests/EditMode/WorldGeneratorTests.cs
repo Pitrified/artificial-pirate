@@ -12,7 +12,9 @@ namespace Game.Tests.EditMode
     /// start island is at the origin in every world, in open water, with the scene's props on land
     /// and in water where they belong. A settled region holds one settled island with a low strip
     /// and deep water at its pier on the lee side and no other island in its way, and every world
-    /// has a settled island just outside the start clearing facing the start.
+    /// has a settled island just outside the start clearing facing the start. About half the
+    /// settled islands and always the fixed one have a fort beyond one end of the strip, off the
+    /// village and the pier, facing out with its front at the water's edge, and no other island on it.
     /// </summary>
     public sealed class WorldGeneratorTests
     {
@@ -43,6 +45,15 @@ namespace Game.Tests.EditMode
         private const float MostRegionsShare = 0.9f; // of settled regions, those holding SettledPerRegion islands
         private const float ShareTolerance = 0.03f;
         private const float KeepClearShareLoss = 0.15f; // the most an archipelago's share falls to the settled islands' keep-clear areas
+        private const float FortShareTolerance = 0.05f;
+        private const float VillageHalfWidth = 45f; // the village model's buildings, each side of the pier's line
+        private const float VillageInland = 62f; // and inland of the root
+        private const float FrontToWater = 2f; // the most from the fort's front out to the waterline along its facing
+        private const float WaterStep = 0.5f;
+        private const float FortMargin = 3f; // the least gap between the fort and the strip or the village
+        private const float FootprintStep = 2f; // the grid the ground under a fort is sampled on
+        private const float FarTolerance = 0.01f; // metres, for points kilometres from the origin
+        private static readonly int[] FortSeeds = { 1, 777, -42, 2024, 5, 99 };
 
         private SO_WorldSettings _settings;
 
@@ -395,6 +406,9 @@ namespace Game.Tests.EditMode
                             continue;
                         }
                         Assert.IsFalse(settled.Settlement.KeepClear.Overlaps(other.Bounds), $"seed {seed}: island {cell} in the way of {settled.Cell}");
+                        Assert.IsFalse(
+                            settled.Settlement.HasFort && settled.Settlement.FortFootprint.Overlaps(other.Bounds),
+                            $"seed {seed}: island {cell} on the fort of {settled.Cell}");
                     }
                 }
             }
@@ -440,6 +454,90 @@ namespace Game.Tests.EditMode
                 Assert.That(rect.DistanceOutside(giant), Is.GreaterThan(GiantHalfLength));
                 Assert.That(rect.DistanceOutside(brig), Is.GreaterThan(BrigCircleRadius));
             }
+        }
+
+        [Test]
+        public void Forts_StandByAboutHalfTheSettledIslands_AndAlwaysByTheFixedOne()
+        {
+            for (int s = 0; s < WindSeeds; s++)
+            {
+                Assert.IsTrue(new WorldGenerator(Seed + s, _settings).FixedSettled.Settlement.HasFort, $"seed {Seed + s}: the fixed island has a fort");
+            }
+
+            int settled = 0;
+            int forts = 0;
+            foreach (int seed in FortSeeds)
+            {
+                foreach (IslandSite site in SettledIslands(new WorldGenerator(seed, _settings)))
+                {
+                    settled++;
+                    forts += site.Settlement.HasFort ? 1 : 0;
+                }
+            }
+
+            float share = (float)forts / settled;
+            Debug.Log($"{forts} of {settled} settled islands have a fort ({share:P1})");
+            Assert.That(share, Is.EqualTo(_settings.FortShare).Within(FortShareTolerance));
+        }
+
+        [Test]
+        public void Fort_StandsOffTheVillageAndThePier_FacingOut_WithItsFrontAtTheWatersEdge()
+        {
+            int forts = 0;
+            float farthestWater = 0f;
+            float totalWater = 0f;
+            float nearestVillage = float.MaxValue;
+            float highestGround = float.MinValue;
+            foreach (int seed in FortSeeds)
+            {
+                var world = new WorldGenerator(seed, _settings);
+                foreach (IslandSite site in SettledIslands(world))
+                {
+                    IslandSettlement settlement = site.Settlement;
+                    if (!settlement.HasFort)
+                    {
+                        continue;
+                    }
+                    string id = $"seed {seed}, cell {site.Cell}";
+                    OrientedRect fort = settlement.FortFootprint;
+                    OrientedRect village = OrientedRect.Span(settlement.Root, settlement.Seaward, -VillageInland, 0f, 2f * VillageHalfWidth);
+                    Assert.IsFalse(Overlap(fort, settlement.Strip), $"{id}: off the strip");
+                    Assert.IsFalse(Overlap(fort, village), $"{id}: off the village");
+                    Assert.IsFalse(Overlap(fort, settlement.Pier), $"{id}: off the pier");
+                    Assert.IsFalse(Overlap(fort, settlement.KeepClear), $"{id}: outside the keep-clear area");
+                    float gap = Mathf.Min(Gap(fort, village), Gap(fort, settlement.Strip));
+                    Assert.That(gap, Is.GreaterThanOrEqualTo(FortMargin), $"{id}: clear of the strip and the village");
+                    nearestVillage = Mathf.Min(nearestVillage, gap);
+
+                    Vector2 point = settlement.FortPoint;
+                    Vector2 outward = (point - site.Centre).normalized;
+                    Assert.That(Vector2.Dot(outward, fort.Out), Is.GreaterThan(1f - Tolerance), $"{id}: facing out from the centre");
+                    float facingRad = settlement.FortFacingDeg * Mathf.Deg2Rad;
+                    Assert.AreEqual(Mathf.Sin(facingRad), fort.Out.x, Tolerance, $"{id}: the facing's bearing");
+                    Assert.AreEqual(Mathf.Cos(facingRad), fort.Out.y, Tolerance, $"{id}: the facing's bearing");
+                    Assert.That(Vector2.Distance(fort.Centre - fort.Out * fort.HalfLength, point), Is.EqualTo(_settings.FortSize.y).Within(FarTolerance), $"{id}: the footprint inland of the front");
+
+                    Assert.That(world.HeightAt(point.x, point.y), Is.GreaterThanOrEqualTo(0f), $"{id}: the front on land");
+                    float water = 0f;
+                    while (water <= FrontToWater)
+                    {
+                        Vector2 at = point + fort.Out * water;
+                        if (world.HeightAt(at.x, at.y) < 0f)
+                        {
+                            break;
+                        }
+                        water += WaterStep;
+                    }
+                    Assert.That(water, Is.LessThanOrEqualTo(FrontToWater), $"{id}: the front at the water's edge");
+                    farthestWater = Mathf.Max(farthestWater, water);
+                    totalWater += water;
+                    highestGround = Mathf.Max(highestGround, HighestUnder(world, fort));
+                    forts++;
+                }
+            }
+
+            Assert.That(forts, Is.GreaterThan(0));
+            Debug.Log($"{forts} forts: the waterline {totalWater / forts:0.0} m out from the front on average, {farthestWater:0.0} m at most; the nearest {nearestVillage:0.0} m from the strip or the village; the ground under a footprint {highestGround:0.0} m at most");
         }
 
         [Test]
@@ -532,6 +630,60 @@ namespace Game.Tests.EditMode
                 }
             }
             return ((float)openIslands / openCells, (float)archipelagoIslands / archipelagoCells);
+        }
+
+        /// <summary>The highest ground under <paramref name="rect"/>, sampled on a grid.</summary>
+        private static float HighestUnder(WorldGenerator world, in OrientedRect rect)
+        {
+            float highest = float.MinValue;
+            Vector2 across = Across(rect.Out);
+            for (float along = -rect.HalfLength; along <= rect.HalfLength; along += FootprintStep)
+            {
+                for (float side = -rect.HalfWidth; side <= rect.HalfWidth; side += FootprintStep)
+                {
+                    Vector2 at = rect.Centre + rect.Out * along + across * side;
+                    highest = Mathf.Max(highest, world.HeightAt(at.x, at.y));
+                }
+            }
+            return highest;
+        }
+
+        /// <summary>Whether two turned rectangles share any area: no axis of either separates them.</summary>
+        private static bool Overlap(in OrientedRect a, in OrientedRect b)
+        {
+            Vector2 aAcross = Across(a.Out);
+            Vector2 bAcross = Across(b.Out);
+            return !Separated(a, b, a.Out) && !Separated(a, b, aAcross) && !Separated(a, b, b.Out) && !Separated(a, b, bAcross);
+        }
+
+        private static bool Separated(in OrientedRect a, in OrientedRect b, Vector2 axis)
+        {
+            return Mathf.Abs(Vector2.Dot(b.Centre - a.Centre, axis)) > Extent(a, axis) + Extent(b, axis);
+        }
+
+        private static float Extent(in OrientedRect rect, Vector2 axis)
+        {
+            return rect.HalfLength * Mathf.Abs(Vector2.Dot(rect.Out, axis)) + rect.HalfWidth * Mathf.Abs(Vector2.Dot(Across(rect.Out), axis));
+        }
+
+        private static Vector2 Across(Vector2 direction) => new Vector2(-direction.y, direction.x);
+
+        /// <summary>The gap between two rectangles that do not overlap: the least distance from a corner of one to the other.</summary>
+        private static float Gap(in OrientedRect a, in OrientedRect b)
+        {
+            return Mathf.Min(CornerGap(a, b), CornerGap(b, a));
+        }
+
+        private static float CornerGap(in OrientedRect from, in OrientedRect to)
+        {
+            float gap = float.MaxValue;
+            Vector2 along = from.Out * from.HalfLength;
+            Vector2 across = Across(from.Out) * from.HalfWidth;
+            foreach (Vector2 corner in new[] { from.Centre + along + across, from.Centre + along - across, from.Centre - along + across, from.Centre - along - across })
+            {
+                gap = Mathf.Min(gap, to.DistanceOutside(corner));
+            }
+            return gap;
         }
 
         private static bool RecordedIn(WorldGenerator world, RegionCoord region, CellCoord cell)

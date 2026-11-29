@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in progress
 ---
 
 # Phase 3 - In the world
@@ -30,6 +30,8 @@ The streamer:
 
 - A third pool beside the islands and villages: `PF_Fort` instances, the scene's `Cannonballs` and `CombatEffects` handed to each (by `Configure` or a `Use` call, as the respawned ships get the world).
 - Placed at the fort's point at y 0, turned by its facing; `Restore` on placing; hidden and returned with its island.
+- Settled at the phase's review: the prefab cannot hold scene objects, so `Fort` gains a public `Use(balls, effects)` and the streamer holds serialized references to the scene's `Cannonballs` and `CombatEffects` (set by the editor method), handed to each fort it creates.
+- `ShipBars` looks on the gunnery's `Targets` mask for `IGunTarget`s, the bar at `BarPoint`, instead of the ships' layer and `Broadside`.
 
 The view:
 
@@ -55,3 +57,13 @@ Captures (the sequence capture, `CAPTURE_RANDOM_SEED=7`):
 
 - Tests and gates green.
 - The captures shown to the user.
+
+## What the implementation found
+
+- Placement and streaming (first part): `HasFort` on stream 3 of the island's seed, the end of the strip on stream 4 (the streamer's layout and mirror use 1 and 2); 50.6 % of 3762 settled islands over six seeds, the fixed one on every seed.
+- `FortAlong` is 85 m, not about 70: the fort faces out from the island's centre, so its inland corner on the pier's side turns back toward the pier line. Swept: at 80 m the footprint met the strip on 182 of 1904 islands, at 85 m on none, the nearest 3.2 m from the village's buildings; each metre further gains a metre and loses about 7 points of the pier's end in the arc.
+- The first version stopped the march at 1 m ground, which left the front 27 m inland on average and the ground behind up to 8.8 m: the shore rises slowly. Sent back at review: the front now stands where the ground crosses the waterline (`FortGround` 0), the water 0.7 m out on average, 1.5 m at most; the ground under the footprint 1.7 m on average, 3.9 m at most.
+- The pier's end is in the fort's arc and range on about 70 % of forts.
+- 4 of 1906 drawn forts are dropped where the shore curves back inside 85 m along.
+- Ordinary islands overlapping the footprint are dropped; the fort always lies outside the keep-clear area, so it did not need to grow.
+- `WorldSurvey` draws the forts.
