@@ -38,6 +38,7 @@ namespace Game.UI
         private LayerMask _targets;
         private Camera _camera;
         private RectTransform _area;
+        private Canvas _canvas;
 
         /// <summary>How many bars are showing.</summary>
         public int Showing { get; private set; }
@@ -76,6 +77,7 @@ namespace Game.UI
         private void Build()
         {
             _area = (RectTransform)transform;
+            _canvas = GetComponentInParent<Canvas>();
             _bars = new RectTransform[_poolSize];
             _fills = new Image[_poolSize];
             for (int i = 0; i < _poolSize; i++)
@@ -125,7 +127,9 @@ namespace Game.UI
         private bool Place(RectTransform bar, IGunTarget target)
         {
             Vector3 screen = _camera.WorldToScreenPoint(target.BarPoint + Vector3.up * _overRail);
-            if (screen.z <= 0f || !RectTransformUtility.ScreenPointToLocalPointInRectangle(_area, screen, null, out Vector2 local))
+            // A canvas drawn by a camera maps screen points through that camera; an overlay through none.
+            Camera ui = _canvas != null && _canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.rootCanvas.worldCamera : null;
+            if (screen.z <= 0f || !RectTransformUtility.ScreenPointToLocalPointInRectangle(_area, screen, ui, out Vector2 local))
             {
                 return false;
             }

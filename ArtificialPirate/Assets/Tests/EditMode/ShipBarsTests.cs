@@ -153,6 +153,33 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
+        public void Bars_OnACanvasDrawnByACamera_PlacedThroughThatCamera()
+        {
+            Canvas canvas = Make("Canvas").AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = _camera;
+            canvas.planeDistance = 1f;
+            var area = new GameObject("Bars", typeof(RectTransform));
+            area.transform.SetParent(canvas.transform, false);
+            var template = new GameObject("Template", typeof(RectTransform), typeof(Image));
+            template.transform.SetParent(area.transform, false);
+            new GameObject("Fill", typeof(RectTransform), typeof(Image)).transform.SetParent(template.transform, false);
+            ShipBars bars = area.AddComponent<ShipBars>();
+            bars.Configure((RectTransform)template.transform, 4, Reach);
+            Broadside player = Ship("Player", ShipSide.Player, Vector3.zero);
+            Fort fort = Fort(ShipSide.Pirates, new Vector3(0f, 0f, 80f));
+            bars.Show(player, _camera);
+
+            bars.Tick();
+
+            Assert.AreEqual(1, bars.Showing);
+            Vector3 screen = _camera.WorldToScreenPoint(fort.BarPoint + Vector3.up * OverBarPoint);
+            Assert.IsTrue(RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)area.transform, screen, _camera, out Vector2 local));
+            Assert.AreEqual(local.x, bars.BarOf(0).anchoredPosition.x, 1e-2f, "through the canvas's camera");
+            Assert.AreEqual(local.y, bars.BarOf(0).anchoredPosition.y, 1e-2f);
+        }
+
+        [Test]
         public void Shake_DiesAway_LeavingTheCameraWhereItFollows()
         {
             var tuning = ScriptableObject.CreateInstance<SO_CameraTuning>();
