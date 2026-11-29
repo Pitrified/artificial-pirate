@@ -3,14 +3,18 @@ namespace Game.Gameplay
     using UnityEngine;
 
     /// <summary>
-    /// How every ship's guns work: how far and how wide they reach, how fast a ball flies and
-    /// scatters, and the rhythm of a volley. Shared by every <see cref="Broadside"/>; what differs
+    /// How every ship's guns work: the layers they look on, how far and how wide they reach, how fast a
+    /// ball flies and scatters, and the rhythm of a volley. Shared by every <see cref="Broadside"/>
+    /// (and, for the layers, the look, the ball and its scatter, every <see cref="Fort"/>); what differs
     /// by ship (the guns' places, a ball's damage, the hull's strength) is in its
     /// <see cref="SO_ShipType"/>. See docs/systems/combat.md.
     /// </summary>
     [CreateAssetMenu(menuName = "artificial-pirate/Gunnery", fileName = "SO_Gunnery")]
     public sealed class SO_Gunnery : ScriptableObject
     {
+        [Tooltip("The layers a gun looks on for a target: the ships' and the forts'.")]
+        [SerializeField] private LayerMask _targets = ~0;
+
         [Tooltip("The farthest a target can be from the ship (m).")]
         [SerializeField] private float _range = 90f;
 
@@ -37,6 +41,9 @@ namespace Game.Gameplay
 
         [Tooltip("How often a side looks for a target (s).")]
         [SerializeField] private float _lookSeconds = 0.25f;
+
+        /// <summary>The layers a gun looks on for a target.</summary>
+        public LayerMask Targets => _targets;
 
         /// <summary>The farthest a target can be, in metres.</summary>
         public float Range => _range;

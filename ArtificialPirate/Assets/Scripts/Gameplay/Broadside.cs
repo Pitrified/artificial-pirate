@@ -5,11 +5,12 @@ namespace Game.Gameplay
 
     /// <summary>
     /// A ship's guns, fired on their own: each <see cref="Battery"/> (the broadsides, and the bow
-    /// chasers and stern guns of a type that carries them) looks for the nearest ship of another
-    /// <see cref="ShipSide"/> within the gunnery's range and its arc (the beam's, or the chase arc
-    /// ahead or astern), and when loaded fires a volley at it, one gun after another along each row of
-    /// guns, the rows together, then reloads.
-    /// Each ball is aimed at a point along the target's hull, led by the target's velocity, on the
+    /// chasers and stern guns of a type that carries them) looks for the nearest <see cref="IGunTarget"/>
+    /// (a ship or a fort) of another <see cref="ShipSide"/> on the gunnery's target layers within its
+    /// range and the battery's arc (the beam's, or the chase arc ahead or astern), and when loaded fires
+    /// a volley at it, one gun after another along each row of guns, the rows together, then reloads.
+    /// The ship is itself a target, its <see cref="ShipDamage"/> taking a ball's damage over its type's strength.
+    /// Each ball is aimed at a point along the target, led by the target's velocity, on the
     /// low arc at the muzzle speed, kept within the arc and scattered more the farther it flies;
     /// <see cref="Cannonballs"/> flies it. The guns are the type's (<see cref="SO_ShipType.Gun"/>). A
     /// ship whose barrels are set turns each toward its battery's target within the arc and raises it
@@ -17,7 +18,7 @@ namespace Game.Gameplay
     /// no target they ease back.
     /// A sinking ship does not fire. See docs/systems/combat.md.
     /// </summary>
-    public sealed class Broadside : MonoBehaviour
+    public sealed class Broadside : MonoBehaviour, IGunTarget
     {
         private const int MaxFound = 8;
         private const int LeadIterations = 2;
@@ -65,10 +66,7 @@ namespace Game.Gameplay
         private bool _hasLast;
         private Vector3 _velocity;
         private float _lookTimer;
-        private Vector3[] _mouths;
-        private Vector3[] _rests;
-        private Vector3[] _restPositions;
-        private float[] _runIn;
+        private GunBarrels _laid = new GunBarrels(null);
 
         /// <summary>The side this ship fights on.</summary>
         public ShipSide Side => _side;
@@ -85,8 +83,33 @@ namespace Game.Gameplay
         /// <summary>Whether the ship can fight: active and not sinking.</summary>
         public bool Afloat => isActiveAndEnabled && (_damage == null || !_damage.Sinking);
 
-        /// <summary>The ship a battery is firing at, or null.</summary>
-        public Broadside TargetOf(Battery battery) => _batteries[(int)battery].Target;
+        bool IGunTarget.CanFight => Afloat;
+
+        Transform IGunTarget.Root => transform;
+
+        /// <summary>The hull amidships at half its freeboard, in the world.</summary>
+        public Vector3 Centre => Hull.TransformPoint(new Vector3(0f, Type.Freeboard * 0.5f, 0f));
+
+        /// <summary>A point along the hull at half its freeboard, <paramref name="along"/> of its half length off amidships.</summary>
+        public Vector3 AimPoint(float along) => Hull.TransformPoint(new Vector3(0f, Type.Freeboard * 0.5f, along * Type.HalfLength));
+
+        /// <summary>The rail amidships (its type's freeboard), in the world.</summary>
+        public Vector3 BarPoint => Hull.TransformPoint(new Vector3(0f, Type.Freeboard, 0f));
+
+        /// <summary>The type's ball damage; none without a type.</summary>
+        public float BallDamage => Type != null ? Type.BallDamage : 0f;
+
+        /// <summary>The ship's <see cref="ShipDamage"/> takes <paramref name="damage"/> over its type's hull strength at <paramref name="point"/>.</summary>
+        public void TakeBall(Vector3 point, float damage)
+        {
+            if (_damage != null && Type != null)
+            {
+                _damage.Hit(point, damage / Mathf.Max(Type.HullStrength, Mathf.Epsilon));
+            }
+        }
+
+        /// <summary>What a battery is firing at, or null.</summary>
+        public IGunTarget TargetOf(Battery battery) => _batteries[(int)battery].Target;
 
         /// <summary>Raised once per volley as its first gun fires: the battery.</summary>
         public event Action<Battery> VolleyFired;
@@ -100,7 +123,7 @@ namespace Game.Gameplay
             public int Count;
             public int[] RowStarts = Array.Empty<int>();
             public int Steps;
-            public Broadside Target;
+            public IGunTarget Target;
             public float Best;
             public bool Firing;
             public int NextStep;
@@ -120,10 +143,7 @@ namespace Game.Gameplay
             KeepBarrelsAtRest();
         }
 
-        /// <summary>
-        /// Each battery's guns from the type, and the barrels' places at rest, each mouth in its
-        /// barrel's space and its axis from the trunnions to the mouth; while they are unturned.
-        /// </summary>
+        /// <summary>Each battery's guns from the type, and the barrels' places at rest; while they are unturned.</summary>
         private void KeepBarrelsAtRest()
         {
             SO_ShipType type = Type;
@@ -135,24 +155,17 @@ namespace Game.Gameplay
                 KeepRows(type, battery);
                 guns += battery.Count;
             }
-            int count = _barrels.Length;
-            _mouths = new Vector3[count];
-            _rests = new Vector3[count];
-            _restPositions = new Vector3[count];
-            _runIn = new float[count];
-            if (type == null || Hull == null || count != guns)
+            if (type == null || Hull == null || _barrels.Length != guns)
             {
+                _laid = new GunBarrels(null);
                 return;
             }
+            _laid = new GunBarrels(_barrels);
             foreach (Guns battery in _batteries)
             {
                 for (int k = 0; k < battery.Count; k++)
                 {
-                    int i = battery.First + k;
-                    Transform barrel = _barrels[i];
-                    _mouths[i] = barrel.InverseTransformPoint(Hull.TransformPoint(type.Gun(battery.Battery, k)));
-                    _rests[i] = (barrel.localRotation * _mouths[i]).normalized;
-                    _restPositions[i] = barrel.localPosition;
+                    _laid.Keep(battery.First + k, Hull.TransformPoint(type.Gun(battery.Battery, k)));
                 }
             }
         }
@@ -191,7 +204,7 @@ namespace Game.Gameplay
 
         private static bool NewRow(SO_ShipType type, Battery battery, int gun) => type.Gun(battery, gun).z < type.Gun(battery, gun - 1).z;
 
-        private bool HasBarrels => _barrels.Length > 0 && _barrels.Length == _mouths.Length;
+        private bool HasBarrels => _laid.Count > 0;
 
         /// <summary>Wires the ship in code (tests).</summary>
         internal void Configure(ShipSide side, SO_Gunnery gunnery, HullContact contact, ShipDamage damage, Cannonballs balls, int seed,
@@ -256,21 +269,11 @@ namespace Game.Gameplay
             float runOut = _recoil / Mathf.Max(_gunnery.ReloadSeconds * _runOutShare, Mathf.Epsilon);
             for (int i = battery.First; i < battery.First + battery.Count; i++)
             {
-                Transform barrel = _barrels[i];
-                Vector3 aim = _rests[i];
-                if (battery.Target != null)
-                {
-                    Vector3 mouth = barrel.TransformPoint(_mouths[i]);
-                    Vector3 centre = battery.Target.Hull.TransformPoint(new Vector3(0f, battery.Target.Type.Freeboard * 0.5f, 0f));
-                    if (Solve(mouth, centre, battery.Target._velocity, _gunnery.MuzzleSpeed, out Vector3 velocity))
-                    {
-                        aim = barrel.parent.InverseTransformDirection(WithinArc(velocity, battery));
-                    }
-                }
-                Quaternion wanted = Quaternion.FromToRotation(_rests[i], aim);
-                barrel.localRotation = Quaternion.RotateTowards(barrel.localRotation, wanted, _barrelTurnDeg * dt);
-                _runIn[i] = Mathf.MoveTowards(_runIn[i], 0f, runOut * dt);
-                barrel.localPosition = _restPositions[i] - barrel.localRotation * _rests[i] * _runIn[i];
+                Vector3 velocity = Vector3.zero;
+                bool aimed = battery.Target != null
+                    && Solve(_laid.Mouth(i), battery.Target.Centre, battery.Target.Velocity, _gunnery.MuzzleSpeed, out velocity);
+                Vector3 direction = aimed ? WithinArc(velocity, Bearing(battery), Arc(battery)) : Vector3.zero;
+                _laid.Turn(i, aimed, direction, _barrelTurnDeg, runOut, dt);
             }
         }
 
@@ -281,15 +284,15 @@ namespace Game.Gameplay
                 battery.Target = null;
                 battery.Best = float.MaxValue;
             }
-            int count = Physics.OverlapSphereNonAlloc(_transform.position, _gunnery.Range, _found, _contact.Ships, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(_transform.position, _gunnery.Range, _found, _gunnery.Targets, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                Broadside other = _found[i].GetComponentInParent<Broadside>();
-                if (other == null || other == this || other._side == _side || !other.Afloat)
+                IGunTarget other = _found[i].GetComponentInParent<IGunTarget>();
+                if (other == null || ReferenceEquals(other, this) || other.Side == _side || !other.CanFight)
                 {
                     continue;
                 }
-                float distance = Flat(other._transform.position - _transform.position).magnitude;
+                float distance = Flat(other.Root.position - _transform.position).magnitude;
                 foreach (Guns battery in _batteries)
                 {
                     if (battery.Count > 0 && distance < battery.Best && InArc(other, battery))
@@ -302,11 +305,11 @@ namespace Game.Gameplay
         }
 
         /// <summary>Whether <paramref name="other"/>'s centre is within range and within the arc of <paramref name="battery"/>.</summary>
-        internal bool InArc(Broadside other, Battery battery) => InArc(other, _batteries[(int)battery]);
+        internal bool InArc(IGunTarget other, Battery battery) => InArc(other, _batteries[(int)battery]);
 
-        private bool InArc(Broadside other, Guns battery)
+        private bool InArc(IGunTarget other, Guns battery)
         {
-            Vector3 to = Flat(other.transform.position - _transform.position);
+            Vector3 to = Flat(other.Root.position - _transform.position);
             if (to.magnitude > _gunnery.Range)
             {
                 return false;
@@ -333,7 +336,7 @@ namespace Game.Gameplay
             }
             while (battery.Firing && battery.Timer <= 0f)
             {
-                if (battery.Target == null || !battery.Target.Afloat || !InArc(battery.Target, battery))
+                if (battery.Target == null || !battery.Target.CanFight || !InArc(battery.Target, battery))
                 {
                     EndVolley(battery);
                     return;
@@ -372,33 +375,24 @@ namespace Game.Gameplay
         private void Fire(Guns battery, int gun)
         {
             Transform hull = Hull;
-            Broadside target = battery.Target;
+            IGunTarget target = battery.Target;
             int barrel = battery.First + gun;
-            Vector3 muzzle = HasBarrels ? _barrels[barrel].TransformPoint(_mouths[barrel]) : hull.TransformPoint(Type.Gun(battery.Battery, gun));
+            Vector3 muzzle = HasBarrels ? _laid.Mouth(barrel) : hull.TransformPoint(Type.Gun(battery.Battery, gun));
             if (HasBarrels)
             {
-                _runIn[barrel] = _recoil;
+                _laid.Recoil(barrel, _recoil);
             }
-            Vector3 aim = AimPoint(target);
-            if (!Solve(muzzle, aim, target._velocity, _gunnery.MuzzleSpeed, out Vector3 velocity))
+            Vector3 aim = target.AimPoint(Spread(_random, _gunnery.AimAlongLength));
+            if (!Solve(muzzle, aim, target.Velocity, _gunnery.MuzzleSpeed, out Vector3 velocity))
             {
                 return;
             }
-            velocity = WithinArc(velocity, battery);
+            velocity = WithinArc(velocity, Bearing(battery), Arc(battery));
             float stray = _gunnery.SpreadDeg * Mathf.Clamp01(Flat(aim - muzzle).magnitude / _gunnery.Range);
-            Quaternion scatter = Quaternion.AngleAxis(Random(stray), Vector3.up) * Quaternion.AngleAxis(Random(stray), hull.right);
             if (_balls != null)
             {
-                _balls.Launch(muzzle, scatter * velocity, this);
+                _balls.Launch(muzzle, Scatter(velocity, stray, hull.right, _random), this);
             }
-        }
-
-        /// <summary>A point along the target's hull at half its freeboard, picked at random along its length.</summary>
-        private Vector3 AimPoint(Broadside target)
-        {
-            SO_ShipType type = target.Type;
-            float along = Random(_gunnery.AimAlongLength) * type.HalfLength;
-            return target.Hull.TransformPoint(new Vector3(0f, type.Freeboard * 0.5f, along));
         }
 
         /// <summary>
@@ -442,13 +436,12 @@ namespace Game.Gameplay
             return true;
         }
 
-        private Vector3 WithinArc(Vector3 velocity, Guns battery)
+        /// <summary><paramref name="velocity"/>'s heading held within <paramref name="arcDeg"/> either side of the flat <paramref name="bearing"/>, its climb kept.</summary>
+        internal static Vector3 WithinArc(Vector3 velocity, Vector3 bearing, float arcDeg)
         {
             Vector3 flat = Flat(velocity);
-            Vector3 bearing = Bearing(battery);
-            float arc = Arc(battery);
             float yaw = Vector3.SignedAngle(bearing, flat, Vector3.up);
-            float clamped = Mathf.Clamp(yaw, -arc, arc);
+            float clamped = Mathf.Clamp(yaw, -arcDeg, arcDeg);
             Vector3 heading = Quaternion.AngleAxis(clamped, Vector3.up) * bearing * flat.magnitude;
             return heading + Vector3.up * velocity.y;
         }
@@ -463,8 +456,14 @@ namespace Game.Gameplay
         private float Arc(Guns battery) =>
             battery.Battery == Battery.Bow || battery.Battery == Battery.Stern ? _gunnery.ChaseArcDeg : _gunnery.ArcDeg;
 
-        private float Random(float most) => most * (float)(_random.NextDouble() * 2.0 - 1.0);
+        /// <summary><paramref name="velocity"/> turned at random up to <paramref name="strayDeg"/> each way about the vertical, then about <paramref name="across"/>.</summary>
+        internal static Vector3 Scatter(Vector3 velocity, float strayDeg, Vector3 across, System.Random random) =>
+            Quaternion.AngleAxis(Spread(random, strayDeg), Vector3.up) * Quaternion.AngleAxis(Spread(random, strayDeg), across) * velocity;
 
-        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+        /// <summary>A random number from -<paramref name="most"/> to <paramref name="most"/>.</summary>
+        internal static float Spread(System.Random random, float most) => most * (float)(random.NextDouble() * 2.0 - 1.0);
+
+        /// <summary><paramref name="v"/> on the water plane.</summary>
+        internal static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
     }
 }

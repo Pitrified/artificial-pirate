@@ -2,25 +2,43 @@
 
 ## Overview
 
-Ships fight with their broadsides, on their own: a ship's guns fire when a ship of another side is in range on its beam.
+Ships fight with their broadsides, on their own: a ship's guns fire when a ship or a fort of another side is in range on its beam.
 There is no fire button; the player fights by steering, putting the enemy on the beam and keeping it there.
 Everything is per ship and per type, so any ship can fight, on any side.
+A fort (`Fort`) is a shore battery that fires on its own in the same way and can be silenced.
 Other ships sail on their own through a helm, and a sunk one comes back.
 
 ---
 
 ## Sides and targets (`Broadside`, `ShipSide`)
 
-- Every `PF_Ship` carries a `Broadside`, with its side (`ShipSide`: `Player`, `Pirates`). A ship fires at ships of another side, never its own; an ally is a ship given the player's side.
-- A ship's guns are in batteries (`Battery`): the broadsides, `Starboard` and `Port`, and on a type that carries them the bow chasers, `Bow`, and the stern guns, `Stern`. Each bears one way off the bow (90, 270, 0, 180 degrees). Every `LookSeconds` (0.25 s) each battery with guns looks for the nearest hull of another side, by `Physics.OverlapSphereNonAlloc` on the ships' layer, whose centre is within `Range` (90 m) and within its arc: `ArcDeg` (20 degrees) either side of the beam for a broadside, `ChaseArcDeg` (30 degrees) either side of dead ahead or astern for the chasers and stern guns.
+- Every `PF_Ship` carries a `Broadside`, with its side (`ShipSide`: `Player`, `Pirates`). A ship fires at ships and forts of another side, never its own; an ally is a ship given the player's side.
+- A ship's guns are in batteries (`Battery`): the broadsides, `Starboard` and `Port`, and on a type that carries them the bow chasers, `Bow`, and the stern guns, `Stern`. Each bears one way off the bow (90, 270, 0, 180 degrees). Every `LookSeconds` (0.25 s) each battery with guns looks for the nearest target of another side that can still fight (a ship afloat, a fort not silenced), by `Physics.OverlapSphereNonAlloc` on the gunnery's `Targets` layers (the ships' and `Fort`), whose root is within `Range` (90 m) and within its arc: `ArcDeg` (20 degrees) either side of the beam for a broadside, `ChaseArcDeg` (30 degrees) either side of dead ahead or astern for the chasers and stern guns.
 - A loaded battery with a target fires a volley: its guns one after another, `VolleyGap` (0.12 s) apart, stern to bow, then reloads for `ReloadSeconds` (5 s).
   A type with two rows of guns (the giant) lists them row after row; each step fires the next gun of every row at once. A target lost mid volley ends it, and the battery reloads.
 - A sinking ship does not fire. `VolleyFired` (the battery) is raised as a volley starts; `TargetOf(battery)` is its target.
-- The numbers every ship shares are in `SO_Gunnery` (`Assets/Settings/SO_Gunnery.asset`).
+- The numbers every ship shares are in `SO_Gunnery` (`Assets/Settings/SO_Gunnery.asset`); the fort reads its `Targets`, `LookSeconds`, `MuzzleSpeed`, `SpreadDeg` and `AimAlongLength`.
+
+## The gun target (`IGunTarget`)
+
+- What a gun looks for, a ball strikes and a bar stands over is an `IGunTarget`, implemented by a ship's `Broadside` and by a `Fort`, so a fort is not a ship type with a hull, sails and sinking.
+- Its members: `Side`; `CanFight` (`Afloat` for a ship, not silenced for a fort); `Root` (where it is, for range and arc, and what a ball it fires passes through); `Velocity` (a fort's is zero); `Centre`, where the barrels aim; `AimPoint(along)`, a ball's aim, `along` of its half length (a ship) or half width (a fort) off the middle; `BarPoint`, what a bar stands over (a ship's rail amidships, a fort's `BarHeight`); `BallDamage`, what one of its own balls takes off a target of strength 1; `TakeBall(point, damage)`, a ball's damage divided by its own strength.
+- A ship takes a ball through its `ShipDamage`, over its type's `HullStrength`, as before. `ShipBars` still finds ships by their `Broadside` on the ships' layer.
+- Forts are on their own layer, `Fort` (7). `HullContact`, the minimap and the full map search the ships' layer only, so a ship never rams a fort and a fort is not drawn as a ship.
+
+## Forts (`Fort`, `SO_Fort`)
+
+- `PF_Fort` (`Assets/Prefabs`): the `Fort.fbx` model (`docs/building_assets.md`), a `BoxCollider` on its root on the `Fort` layer over the stonework above the water (31.2 x 10.2 x 28 m, from the front's tip at z 0 inland, up to the parapet's top), and the `Fort` component with its six barrels, `FortGun0` to `FortGun5`. The prefab leaves the scene's `Cannonballs` and `CombatEffects` unset, as a prefab cannot hold a scene's objects; they are given where a fort is placed.
+- Every fort fights on `Pirates`. Every `LookSeconds` it looks for the nearest target of another side that can still fight within `Range` (120 m, the ships' 90 m outranged) of its root and within `ArcDeg` (90 degrees) either side of its +Z, out to sea.
+- **Each gun its own arc.** A gun bears `GunArcDeg` (45 degrees) either side of the way its barrel points at rest (out through its embrasure; the fort's facing for a fort with no barrels set), seen from its mouth; the six guns are 30 degrees apart, so neighbours overlap. The fort's whole arc chooses the target; a gun's own arc says whether it can fire at it, so no gun fires or turns across the fort.
+- While it has a target, it fires every `GunGap` (1.7 s) its next loaded gun whose arc holds the target, left flank to right, skipping guns that do not bear without using their reload; each gun reloads for `ReloadSeconds` (10 s): a steady fire, one gun at a time, not a volley. A shot is a ship's: `Broadside.Solve` at the gunnery's speed onto the target's aim point, led, held within the gun's arc, scattered up to `SpreadDeg` at full range (the fort's), from the barrel's mouth. The barrels that bear turn toward the target, the others ease back to rest, and they recoil as a ship's (`GunBarrels`, shared with `Broadside`).
+- Health 1; each ball takes its firer's ball damage over `Strength` (2.4, a frigate's: about 40 of the sloop's balls). At none it is **silenced**: it stops firing, cannot be fought (the ships' guns stop on it), its barrels ease back and it sends smoke up through `CombatEffects.Smoke` from its guns' places in turn, every 0.3 s. `Restore()` makes it whole, firing again with every gun loaded.
+- Its own balls do `BallDamage` (0.06, a ship's) and pass through its own collider. Balls are aimed across its body at `AimHeight` (5 m); its bar stands over `BarHeight` (15.5 m, the tower's top).
+- Its numbers are in `SO_Fort` (`Assets/Settings/SO_Fort.asset`), with `Guns`, the six mouths in the fort's space from `build.py fort --no-fbx`, in the barrels' order.
 
 ## Aim
 
-- Each ball is aimed at a point along the target's hull at half its freeboard, picked at random within `AimAlongLength` (0.6) of its half length either side of the centre.
+- Each ball is aimed at the target's `AimPoint`, picked at random within `AimAlongLength` (0.6) either side of the middle: along a ship's hull at half its freeboard, across a fort's body at its aim height.
 - `Broadside.Solve` gives the velocity at `MuzzleSpeed` (60 m/s) that carries the ball onto that point on the low arc under gravity, led by the target's velocity over the flight time (each ship keeps its own velocity from its root's movement, which covers a sailing ship and a drifting one).
 - The heading is held within the arc, then scattered up to `SpreadDeg` (2.5 degrees) each way at full range, less nearer, across and up: near shots mostly hit, far ones splash around the target.
 - The ball's speed is a game's, not a cannon's (about 490 m/s): slow enough to watch, about 1.5 s to 90 m.
@@ -33,9 +51,9 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 
 ## Balls (`Cannonballs`)
 
-- One pool of 96 in the Game scene (two giants' broadsides, 31 balls each, with room for the rest), which every ship's `Broadside` fires through. A ball has no physics body: its position is its start, velocity and gravity over its age.
-- Each step a ray from where it was to where it is (`Physics.RaycastNonAlloc` on the ships' layer) finds the nearest hull that is not its own ship's; a muzzle can sit inside its own hull's box.
-- **A hull struck**: its `ShipDamage.Hit` at the point, for the firer's `BallDamage` over the target's `HullStrength`. The point is what the damage already uses: the mark on that side and at that height, the list toward that side, the end that goes down first, the nearest mast's chance to break (`docs/systems/ship-controller.md`).
+- One pool of 96 in the Game scene (two giants' broadsides, 31 balls each, with room for the rest), which every ship's `Broadside` and every `Fort` fires through. A ball has no physics body: its position is its start, velocity and gravity over its age. It carries its firer's root and `BallDamage` from the launch.
+- Each step a ray from where it was to where it is (`Physics.RaycastNonAlloc` on its own mask, the ships' layer and `Fort` in the Game scene) finds the nearest collider that is not its firer's own; a muzzle can sit inside its own hull's box or fort's body.
+- **A target struck**: its `IGunTarget.TakeBall` at the point, for the firer's `BallDamage`. A ship's is its `ShipDamage.Hit`, over its type's `HullStrength`. The point is what the damage already uses: the mark on that side and at that height, the list toward that side, the end that goes down first, the nearest mast's chance to break (`docs/systems/ship-controller.md`).
 - **The ground** (the world's `HeightAt` above the sea and above the ball) and **the water** (under `WaterSurface.HeightAt`; a ripple ring and foam) end a ball too. A ball still flying after `_maxSeconds` (6 s) is dropped; with every ball flying a shot is dropped and logged once.
 - Each is an event (`Launched`, `HitHull`, `HitWater`, `HitGround`) for the effects.
 
@@ -67,12 +85,13 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 ## Cost
 
 - Balls: up to 32 renderers, one material, only while flying. Particles: five systems, five draws while any of their particles live; the smoke is the overdraw.
-- Barrels: 12 objects on the sloop, 18 on the brig, 30 on the frigate and 66 on the giant (both its rows armed), one material each. Each gun is about 390 triangles with its truck carriage (the carriages are in the hull; a covered row has none, and its barrels keep only the muzzle's ring, the rest hidden behind the port).
+- Barrels: 12 objects on the sloop, 18 on the brig, 30 on the frigate and 66 on the giant (both its rows armed), 6 on a fort, one material each. Each gun is about 390 triangles with its truck carriage (the carriages are in the hull; a covered row has none, and its barrels keep only the muzzle's ring, the rest hidden behind the port).
 - No allocation per frame: fixed pools and buffers, non-allocating queries.
 
 ## Tests
 
 - `BroadsideTests` (EditMode): a side bears on a ship within range and within the arc both ways, never on its own side, on the nearest; a volley's guns a gap apart then the reload, two rows firing together; the solved arc through a still target and, led, onto a moving one; a ball's damage over the target's strength at the point struck, passing through its own hull; a ball that hits nothing dropped; barrels turning toward the target within the arc, raised, running in and out; chasers bearing ahead and stern guns astern and not on the beam, a type without them bearing on nothing ahead or astern, a chaser volley hitting the ship ahead.
+- `FortTests` (EditMode): a fort bears on a ship of another side within its range and its arc, not beyond the range or behind it, never on its own side, on the nearest; its guns one at a time a gap apart, each reloading, each from its mouth; a target far to one side fired at only by the guns on that side, the others at rest; its balls striking a ship for its damage over the ship's strength; a ship's broadside bearing on a fort, its balls taking their damage over the fort's strength; silenced at no health (no more shots, barrels at rest, smoke, not fought), restored whole and firing; a fort's ball passing through its own body.
 - `CombatEffectsTests` (EditMode): a launch flashes and smokes, a hull hit throws splinters and dust, a wreck smokes from above its heaviest hit only below the threshold.
 - `CircleHelmTests` (EditMode): onto the circle from inside and outside, round the way it is told, back after a push.
 - `ShipBarsTests` (EditMode): a bar for each other ship in reach, none for the player's, beyond reach or behind the camera, coloured by side, filled to health; the shake dying away.

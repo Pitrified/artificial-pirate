@@ -7,11 +7,11 @@ namespace Game.Gameplay
     using Game.Systems;
 
     /// <summary>
-    /// The scene's cannonballs, a fixed pool every <see cref="Broadside"/> fires from. A ball flies on
-    /// its arc under gravity, with no physics body; each step a ray from where it was to where it is
-    /// finds the first hull on the ships' layers that is not its own ship's, and the hull's
-    /// <see cref="ShipDamage"/> takes the firer type's ball damage over its own type's strength at the
-    /// point struck. A ball that reaches the ground (the world's height) or the water ends there,
+    /// The scene's cannonballs, a fixed pool every <see cref="Broadside"/> and <see cref="Fort"/> fires
+    /// from. A ball flies on its arc under gravity, with no physics body; each step a ray from where it
+    /// was to where it is finds the first collider on the target layers (ships' hulls, forts) that is
+    /// not its firer's own, and the <see cref="IGunTarget"/> it belongs to takes the firer's ball damage
+    /// at the point struck. A ball that reaches the ground (the world's height) or the water ends there,
     /// a splash on the water. Each end is raised as an event, for the effects.
     /// See docs/systems/combat.md.
     /// </summary>
@@ -23,7 +23,7 @@ namespace Game.Gameplay
         [SerializeField] private WaterRipples _ripples;
         [SerializeField] private WorldStreamer _world;
 
-        [Tooltip("The layers that hold ships' hulls.")]
+        [Tooltip("The layers balls strike: ships' hulls and forts.")]
         [SerializeField] private LayerMask _ships;
 
         [Tooltip("The ball's mesh and material; none in code-made pools (tests).")]
@@ -54,7 +54,8 @@ namespace Game.Gameplay
         private struct Ball
         {
             public Transform View;
-            public Broadside Firer;
+            public Transform Firer;
+            public float Damage;
             public Vector3 Start;
             public Vector3 Velocity;
             public Vector3 Last;
@@ -126,9 +127,10 @@ namespace Game.Gameplay
 
         /// <summary>
         /// Fires a ball from <paramref name="muzzle"/> at <paramref name="velocity"/> for
-        /// <paramref name="firer"/>, whose own hull it passes through; false when every ball is flying.
+        /// <paramref name="firer"/>, carrying its ball damage, through whose own colliders it passes;
+        /// false when every ball is flying.
         /// </summary>
-        public bool Launch(Vector3 muzzle, Vector3 velocity, Broadside firer)
+        public bool Launch(Vector3 muzzle, Vector3 velocity, IGunTarget firer)
         {
             for (int i = 0; i < _balls.Length; i++)
             {
@@ -137,7 +139,8 @@ namespace Game.Gameplay
                     continue;
                 }
                 ref Ball ball = ref _balls[i];
-                ball.Firer = firer;
+                ball.Firer = firer != null ? firer.Root : null;
+                ball.Damage = firer != null ? firer.BallDamage : 0f;
                 ball.Start = muzzle;
                 ball.Velocity = velocity;
                 ball.Last = muzzle;
@@ -205,7 +208,7 @@ namespace Game.Gameplay
             int nearest = -1;
             for (int i = 0; i < count; i++)
             {
-                bool own = ball.Firer != null && _rayHits[i].collider.transform.IsChildOf(ball.Firer.transform);
+                bool own = ball.Firer != null && _rayHits[i].collider.transform.IsChildOf(ball.Firer);
                 if (!own && (nearest < 0 || _rayHits[i].distance < _rayHits[nearest].distance))
                 {
                     nearest = i;
@@ -216,10 +219,10 @@ namespace Game.Gameplay
                 return false;
             }
             RaycastHit hit = _rayHits[nearest];
-            ShipDamage damage = hit.collider.GetComponentInParent<ShipDamage>();
-            if (damage != null && damage.Type != null && ball.Firer != null && ball.Firer.Type != null)
+            IGunTarget target = hit.collider.GetComponentInParent<IGunTarget>();
+            if (target != null && ball.Damage > 0f)
             {
-                damage.Hit(hit.point, ball.Firer.Type.BallDamage / Mathf.Max(damage.Type.HullStrength, Mathf.Epsilon));
+                target.TakeBall(hit.point, ball.Damage);
             }
             HitHull?.Invoke(hit.point, hit.normal);
             End(ref ball);

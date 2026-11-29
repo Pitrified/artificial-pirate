@@ -437,7 +437,7 @@ MonoBehaviour:
   _world: {fileID: 1220623505}
   _ships:
     serializedVersion: 2
-    m_Bits: 64
+    m_Bits: 192
   _mesh: {fileID: 10200, guid: 0000000000000000e000000000000000, type: 0}
   _material: {fileID: 2100000, guid: e2cc8e9db072259f997e7dc7a824dced, type: 2}
   _poolSize: 96

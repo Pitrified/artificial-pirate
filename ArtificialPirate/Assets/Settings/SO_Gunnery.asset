@@ -12,8 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 035d00e3d47f11982a9b2cf8468014b2, type: 3}
   m_Name: SO_Gunnery
   m_EditorClassIdentifier: Game.Gameplay::Game.Gameplay.SO_Gunnery
+  _targets:
+    serializedVersion: 2
+    m_Bits: 192
   _range: 90
   _arcDeg: 20
+  _chaseArcDeg: 30
   _muzzleSpeed: 60
   _spreadDeg: 2.5
   _aimAlongLength: 0.6

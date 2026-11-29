@@ -1,0 +1,180 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &6318129453229162503
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2087048573163588797}
+  - component: {fileID: 243728102742766968}
+  - component: {fileID: 2333112554214507028}
+  m_Layer: 7
+  m_Name: PF_Fort
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2087048573163588797
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6318129453229162503}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 3471489878060780541}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &243728102742766968
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6318129453229162503}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 31.2, y: 10.2, z: 28}
+  m_Center: {x: 0, y: 5.1, z: -14}
+--- !u!114 &2333112554214507028
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6318129453229162503}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6159d00f28d9266e49fe58119b1cd1cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Gameplay::Game.Gameplay.Fort
+  _side: 1
+  _settings: {fileID: 11400000, guid: 2d116c3022fc0d885b53cd84096446d2, type: 2}
+  _gunnery: {fileID: 11400000, guid: 4757038519e09bf91a9640fe83037db7, type: 2}
+  _body: {fileID: 243728102742766968}
+  _balls: {fileID: 0}
+  _effects: {fileID: 0}
+  _seed: 1
+  _barrels:
+  - {fileID: 3802424335930971348}
+  - {fileID: 5835314154461555332}
+  - {fileID: 2801948880885239875}
+  - {fileID: 891206540572235899}
+  - {fileID: 5435437142799195127}
+  - {fileID: 3491580529209396600}
+  _barrelTurnDeg: 30
+  _recoil: 0.5
+  _runOutShare: 0.6
+  _smokeInterval: 0.3
+  _smokePuffs: 3
+--- !u!1001 &4010328868669893654
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2087048573163588797}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+      propertyPath: m_Name
+      value: Fort
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+--- !u!4 &891206540572235899 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4901676181297810323, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+  m_PrefabInstance: {fileID: 4010328868669893654}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2801948880885239875 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -7978960776727102379, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+  m_PrefabInstance: {fileID: 4010328868669893654}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3471489878060780541 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+  m_PrefabInstance: {fileID: 4010328868669893654}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3491580529209396600 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8659550006469828242, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+  m_PrefabInstance: {fileID: 4010328868669893654}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3802424335930971348 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8979227600179726142, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+  m_PrefabInstance: {fileID: 4010328868669893654}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5435437142799195127 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8991719865082623969, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+  m_PrefabInstance: {fileID: 4010328868669893654}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5835314154461555332 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -1775333505330493806, guid: e92eb20c02f4c0a75bc997067a3592f2, type: 3}
+  m_PrefabInstance: {fileID: 4010328868669893654}
+  m_PrefabAsset: {fileID: 0}

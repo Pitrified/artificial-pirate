@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 2 - A fort that fights
@@ -24,6 +24,7 @@ The target, from today's code (`Broadside.Look`, `Cannonballs.StrikeHull`, `Ship
   `Broadside` implements it from its type and `ShipDamage` as it does today, so ship against ship is unchanged.
 - The firer's ball damage reaches the ball from the firer (a ship's type's `BallDamage`, the fort's settings'), and the own-hull pass-through uses the firer's root, as today.
 - `Broadside.Look` and the balls search the ships' layer and the `Fort` layer (a new layer, added through an editor method in batch mode); `HullContact`, the minimap's and the full map's ship icons keep the ships' layer only.
+- Settled at the phase's review: the layers a gun looks on are one mask, `Targets` on `SO_Gunnery` (the ships' and the `Fort` layer), read by `Broadside.Look` and the fort; the balls' own serialized mask in the Game scene gains the `Fort` layer through the same editor method. `HullContact.Ships` keeps its meaning.
 
 The fort:
 
@@ -50,3 +51,14 @@ Tests (EditMode):
 
 - Tests and gates green, the existing `BroadsideTests` and `FightTests` unchanged and passing.
 - `docs/systems/combat.md` describes the target, the fort and its numbers.
+
+## What the implementation found
+
+- `IGunTarget`: side, `CanFight`, `Root`, velocity, centre, `AimPoint(along)`, `BarPoint`, `BallDamage`, `TakeBall(point, damage)` (the target divides by its own strength); `Broadside` implements it as before, `Cannonballs.Launch` takes the firer as one and keeps its damage and root at launch.
+- The barrels' aim and recoil moved to `GunBarrels`, shared by `Broadside` and `Fort`; `Solve`, `WithinArc`, `Spread`, `Scatter` and `Flat` are internal statics `Fort` reuses.
+- `SO_Gunnery.Targets` defaults to every layer so the tests that build a gunnery in code keep working; the asset sets Ship and Fort. The balls' mask kept its field name `_ships` (a rename would reserialize the scene).
+- `PF_Fort`: the collider on the root on the `Fort` layer (layer 7), a box of 31.2 x 10.2 x 28 m from the builder's numbers, not the mesh bounds (the stair reaches 36 m back); it covers the water at the two front corners outside the half-round.
+- Found at the phase's review of the result: one arc for the whole fort let an end gun turn and fire through its own walls; each gun now has its own arc (`GunArcDeg` 45 either side of its rest direction), the fort's 90-degree arc still choosing the target, a gun that does not bear skipped without spending its reload.
+- The prefab cannot hold the scene's balls and effects: placing a fort has to hand them over.
+- A fort logs each hit at info level, as the hull's damage does not; kept for the tuning on the phone.
+- EditMode 358 (9 `FortTests`), PlayMode 34; `BroadsideTests` and `FightTests` unchanged.
