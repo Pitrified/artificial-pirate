@@ -21708,6 +21708,7 @@ MonoBehaviour:
   _shipBars: {fileID: 576535906}
   _cameraButton: {fileID: 897045622}
   _hud: {fileID: 1194384197}
+  _sun: {fileID: 364565067}
   _respawns:
   - {fileID: 1568120357}
   - {fileID: 1246421279}

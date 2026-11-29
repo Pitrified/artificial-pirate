@@ -36,6 +36,9 @@ namespace Game.Core
         [SerializeField] private Button _cameraButton;
         [SerializeField] private GameObject _hud;
 
+        [Tooltip("The scene's sun, whose shadows development builds log.")]
+        [SerializeField] private Light _sun;
+
         [Tooltip("The ships that come back when sunk, given the world's ground as the player's ship is.")]
         [SerializeField] private ShipRespawn[] _respawns = System.Array.Empty<ShipRespawn>();
 
@@ -135,6 +138,9 @@ namespace Game.Core
                     _cameraButton.onClick.AddListener(gm.Settings.NextCamera);
                 }
                 Log.Info(LogCat.Gameplay, "GameSceneWiring: CameraController wired to ship");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                gameObject.AddComponent<ShadowSampleLog>().Configure(_camera, _sun);
+#endif
                 WireFight();
             }
         }

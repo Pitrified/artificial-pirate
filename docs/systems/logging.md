@@ -56,6 +56,16 @@ What a person copies or shares off the phone with no adb (built in the guide, un
 
 ---
 
+## Shadow samples
+
+In the Editor and development builds, `ShadowSampleLog` (added by `GameSceneWiring` once the camera follows the ship, given the scene's sun from its `_sun` field) writes `Shadows:` lines into the log ring, so a diagnostics report shows what the main light's shadows depended on at the time of a screenshot.
+
+- Once: the quality level, the URP asset with its shadow distance, cascades, shadow map size and biases, the sun's own biases and near plane, the camera's near and far planes.
+- Every 3 s and on each change of view: the phone's time of day (`HH:mm:ss`, to match a screenshot), the view, the camera's position, pitch, yaw and field of view, the sun's angles, and the colliders within the shadow distance of the camera (count, a `+` when the buffer of 64 is full, and the largest by bounds, with its size and its centre's distance).
+- About 20 lines a minute: the ring of 500 holds the last 20 minutes or so of a session that logs little else. The line's text allocates once a sample; release builds have none of it.
+
+---
+
 ## Debug overlay
 
 Toggle: `F1` in Editor, three-finger tap on device.
