@@ -1,6 +1,6 @@
 ---
-status: in progress
-priority: 1
+status: done
+priority: 0
 description: |
   A fort that fires back: a small stone battery by some villages, firing at the player's ship in range,
   sized from the coastal forts of 1650 to 1730.
