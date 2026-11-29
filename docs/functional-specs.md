@@ -15,7 +15,8 @@ Each world has its own wind, and each ship's sails are trimmed to it as the ship
 Ships fight with their broadsides: a ship's guns fire on their own at a ship of another side in range on its beam, so the player fights by steering, and the barrels turn to the shot. The frigate and the giant also carry chasers firing ahead and guns firing astern.
 Hulls take damage from the balls where they strike, and when they ram a ship or run aground: a damaged ship is slower, sits lower and lists, its hull shows the hits, a badly damaged one smokes, and a hard hit can bring a mast down.
 A ruined hull sinks; the player's sinking ends the game. A pirate brig and the pirate giant lie at anchor near the start and another brig sails a circle; a sunk one comes back.
-The session is saved and continued from the menu. Three cameras follow the ship (behind it, high above it, from the helm), chosen in the settings or with a button while sailing; the maps show every ship as a small icon of its kind, and every village seen.
+About half the villages, and always the one near the start, have a small stone fort of six guns on the shore beyond the village's end; it fires at the player from farther than a ship's guns reach, can be silenced by the player's guns, and is whole again when its island is next built.
+The session is saved and continued from the menu. Three cameras follow the ship (behind it, high above it, from the helm), chosen in the settings or with a button while sailing; the maps show every ship as a small icon of its kind, and every village and fort seen.
 
 Priorities, in order: a steady frame rate on a mid-range phone, code an agent can read and change safely, a fast loop from change to device, then looks.
 
@@ -25,9 +26,9 @@ Priorities, in order: a steady frame rate on a mid-range phone, code an agent ca
 
 Something moves between these lists through a plan in `plans/`, which updates this page.
 
-**In the game:** sailing (kinematic), the chase camera and its shake, the generated world and its maps, archipelagos and open sea, villages with a pier seen from afar and marked on both maps once explored (a pier stops a ship as a shore does), stylized water with waves, shore foam and ripples, floating props, four ship types (the sloop, the brig, the frigate, the giant), the wind and sails trimmed to it, ship against ship and against the shore, guns that fire on their own (broadsides, bow chasers and stern guns on the bigger ships, aimed barrels on truck carriages, the balls' hits, flash, smoke, splinters, splashes), hull damage, smoke from a wreck, broken masts, sinking and game over, a ship sailing a circle on its own, sunk ships coming back, bars over other ships, three cameras (chase, bird's eye, helm steady or riding), a settings screen, ships and villages on both maps as icons, the choice of the player's ship (development builds), the app's icon, the save, the diagnostics report and the debug overlay.
+**In the game:** sailing (kinematic), the chase camera and its shake, the generated world and its maps, archipelagos and open sea, villages with a pier seen from afar and marked on both maps once explored (a pier stops a ship as a shore does), stylized water with waves, shore foam and ripples, floating props, four ship types (the sloop, the brig, the frigate, the giant), the wind and sails trimmed to it, ship against ship and against the shore, guns that fire on their own (broadsides, bow chasers and stern guns on the bigger ships, aimed barrels on truck carriages, the balls' hits, flash, smoke, splinters, splashes), hull damage, smoke from a wreck, broken masts, sinking and game over, a ship sailing a circle on its own, sunk ships coming back, forts by half the villages that fire back and are silenced, bars over other ships and forts, three cameras (chase, bird's eye, helm steady or riding), a settings screen, ships, villages and forts on both maps as icons, the choice of the player's ship (development builds), the app's icon, the save, the diagnostics report and the debug overlay.
 
-**Next** (wanted, not yet planned; work toward it is not blocked): ships that choose where to sail and chase, a wind that is sailed (the speed by the point of sail, none head to wind), more ship types, more things to find on islands (beyond villages), using a village's dock (a repair or a save alongside), villages laid out house by house so no two are alike, sound, chain shot at the masts, the helm view in a milder sea (both its motions are hard to watch in today's waves).
+**Next** (wanted, not yet planned; work toward it is not blocked): ships that choose where to sail and chase, a wind that is sailed (the speed by the point of sail, none head to wind), more ship types, more things to find on islands (beyond villages), using a village's dock (a repair or a save alongside), villages laid out house by house so no two are alike, sound, chain shot at the masts, forts in pairs across a channel, a fort that stays down (kept in the save), the helm view in a milder sea (both its motions are hard to watch in today's waves).
 
 **Not planned** (do not build without a plan that moves it): multiplayer, an economy or progression, cloud save, in-app purchases, ads, analytics, localization, accessibility settings, controller support, tablet or foldable layouts, realistic water physics.
 
@@ -131,9 +132,9 @@ Each has a page under [systems/](systems/):
 | Async additive load and unload | [scene-loader](systems/scene-loader.md) | |
 | Input abstraction | [input-manager](systems/input-manager.md) | |
 | Ships | [ship-controller](systems/ship-controller.md) | ship types, hull contact, damage, masts, hull marks, riding the waves |
-| Combat | [combat](systems/combat.md) | sides, guns and barrels, balls, effects, ships at sea, coming back, bars over ships |
+| Combat | [combat](systems/combat.md) | sides, guns and barrels, the gun target, forts, balls, effects, ships at sea, coming back, bars over ships and forts |
 | Chase camera | [camera-controller](systems/camera-controller.md) | |
-| The world | [world](systems/world.md) | regions, islands, villages and piers, streaming, the water's depth, the minimap and map |
+| The world | [world](systems/world.md) | regions, islands, villages, piers and forts, streaming, the water's depth, the minimap and map |
 | Water | [water](systems/water.md) | waves, floating props, ripples, shore |
 | JSON save | [save-system](systems/save-system.md) | the save's schema |
 | Music and sound | [audio-manager](systems/audio-manager.md) | |
