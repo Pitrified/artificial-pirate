@@ -282,6 +282,11 @@ VILLAGE_ICON_MARGIN = 0.12  # the roof's inset from the square's edge, as a shar
 VILLAGE_ICON_RIDGE = 0.1  # the ridge's width, as a share of the roof's side
 VILLAGE_ICON_SHADE = (205, 205, 205)  # the roof's far slope and its ridge are shaded, as the tint multiplies them
 VILLAGE_ICON_RIDGE_SHADE = (150, 150, 150)
+FORT_ICON_MARGIN = 0.1  # the walls' inset from the square's edge, as a share of its side
+FORT_ICON_WALL = 0.16  # the walls' thickness, as a share of the plan's width
+FORT_ICON_GUNS = 3  # the embrasures cut through the round front
+FORT_ICON_EMBRASURE = 0.08  # an embrasure's width, as a share of the plan's width
+FORT_ICON_SHADE = (150, 150, 150)  # the gun platform inside the walls, as the tint multiplies it
 
 
 def map_icons() -> list[Path]:
@@ -289,7 +294,8 @@ def map_icons() -> list[Path]:
     tumblehome amidships, round a counter aft) from the stern's transom to
     the stem, bow up, white on clear, the length filling the square; the maps size it by the length.
     Also the village's: a house from above, a square roof with a ridge across its middle, one slope white
-    and the other shaded."""
+    and the other shaded. And the fort's: its horseshoe plan from above, the round front up,
+    shaded inside the walls, the embrasures cut through the front."""
     import importlib  # noqa: PLC0415 - the ship builders load Blender's modules, only needed here
 
     import bpy  # noqa: F401, PLC0415 - loading Blender makes mathutils importable for the ship builders
@@ -313,6 +319,7 @@ def map_icons() -> list[Path]:
         ImageDraw.Draw(image).polygon(outline, fill=(255, 255, 255, 255))
         made.append(_save(image.resize((MAP_ICON_SIZE, MAP_ICON_SIZE), Image.LANCZOS), f"T_MapIcon_{name.title()}"))
     made.append(_village_icon())
+    made.append(_fort_icon())
     return made
 
 
@@ -328,6 +335,37 @@ def _village_icon() -> Path:
     draw.rectangle([middle, low, high, high], fill=(*VILLAGE_ICON_SHADE, 255))
     draw.rectangle([middle - ridge, low, middle + ridge, high], fill=(*VILLAGE_ICON_RIDGE_SHADE, 255))
     return _save(image.resize((MAP_ICON_SIZE, MAP_ICON_SIZE), Image.LANCZOS), "T_MapIcon_Village")
+
+
+def _fort_icon() -> Path:
+    big = MAP_ICON_SIZE * MAP_ICON_SUPERSAMPLE
+    low = big * FORT_ICON_MARGIN
+    high = big - low
+    width = high - low
+    radius = width / 2
+    middle = big / 2
+    front = low + radius  # where the round front meets the straight flanks
+    wall = width * FORT_ICON_WALL
+    image = Image.new("RGBA", (big, big), (255, 255, 255, 0))
+    draw = ImageDraw.Draw(image)
+    _horseshoe(draw, middle, front, radius, high, (255, 255, 255, 255))
+    _horseshoe(draw, middle, front, radius - wall, high - wall, (*FORT_ICON_SHADE, 255))
+    half_gap = width * FORT_ICON_EMBRASURE / 2
+    for i in range(FORT_ICON_GUNS):
+        angle = np.pi * (i + 0.5) / FORT_ICON_GUNS  # spread over the half-round, none on the flanks
+        out = np.array([-np.cos(angle), -np.sin(angle)])
+        side = np.array([-out[1], out[0]])
+        centre = np.array([middle, front])
+        inner, outer = centre + out * (radius - wall * 1.2), centre + out * (radius + wall)
+        corners = [inner + side * half_gap, outer + side * half_gap, outer - side * half_gap, inner - side * half_gap]
+        draw.polygon([tuple(c) for c in corners], fill=(255, 255, 255, 0))
+    return _save(image.resize((MAP_ICON_SIZE, MAP_ICON_SIZE), Image.LANCZOS), "T_MapIcon_Fort")
+
+
+def _horseshoe(draw: ImageDraw.ImageDraw, middle: float, front: float, radius: float, back: float, fill: tuple) -> None:
+    """A half-round of `radius` about (`middle`, `front`), facing up, and the flanks straight down to `back`, filled."""
+    draw.pieslice([middle - radius, front - radius, middle + radius, front + radius], 180, 360, fill=fill)
+    draw.rectangle([middle - radius, front, middle + radius, back], fill=fill)
 
 
 APP_ICON_SIZE = 1024

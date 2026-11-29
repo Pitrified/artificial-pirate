@@ -68,6 +68,19 @@ namespace Game.Gameplay.World
         [Tooltip("A village icon's side on the full map, in pixels.")]
         [SerializeField] private float _villageFullMapPixels = 16f;
 
+        [Header("Forts")]
+        [Tooltip("A settled island's fort: a tower from above, white on clear.")]
+        [SerializeField] private Texture2D _fortIcon;
+
+        [Tooltip("A fort's icon.")]
+        [SerializeField] private Color _fortTint = new Color(0.92f, 0.28f, 0.22f, 1f);
+
+        [Tooltip("A fort icon's side on the minimap, in pixels.")]
+        [SerializeField] private float _fortMinimapPixels = 8f;
+
+        [Tooltip("A fort icon's side on the full map, in pixels.")]
+        [SerializeField] private float _fortFullMapPixels = 12f;
+
         /// <summary>Pixels along a cell's side.</summary>
         public int TileSize => _tileSize;
 
@@ -91,6 +104,18 @@ namespace Game.Gameplay.World
 
         /// <summary>A village icon's side on the full map, in pixels.</summary>
         public float VillageFullMapPixels => _villageFullMapPixels;
+
+        /// <summary>A fort's icon.</summary>
+        public Texture2D FortIcon => _fortIcon;
+
+        /// <summary>A fort icon's tint.</summary>
+        public Color FortTint => _fortTint;
+
+        /// <summary>A fort icon's side on the minimap, in pixels.</summary>
+        public float FortMinimapPixels => _fortMinimapPixels;
+
+        /// <summary>A fort icon's side on the full map, in pixels.</summary>
+        public float FortFullMapPixels => _fortFullMapPixels;
 
         /// <summary>A ship's icon's tint: the player's own, a ship of its side, or of another.</summary>
         public Color Tint(bool players, bool sameSide) => players ? _playerTint : sameSide ? _allyTint : _enemyTint;

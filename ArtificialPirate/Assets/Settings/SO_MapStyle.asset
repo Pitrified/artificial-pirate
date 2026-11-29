@@ -31,10 +31,22 @@ MonoBehaviour:
     rgba: 4285563020
   _sandTop: 0.8
   _rockAbove: 20
+  _viewCells: 7
+  _closestCells: 2
   _unexplored:
     serializedVersion: 2
     rgba: 4280557084
+  _playerTint: {r: 1, g: 1, b: 1, a: 1}
+  _enemyTint: {r: 0.92, g: 0.28, b: 0.22, a: 1}
+  _allyTint: {r: 0.4, g: 0.85, b: 0.45, a: 1}
+  _minimapPixelsPerMetre: 0.5
+  _fullMapPixelsPerMetre: 1
+  _iconLeastPixels: 8
   _villageIcon: {fileID: 2800000, guid: 8bac7086cbb4416aadd4013884a2e3df, type: 3}
   _villageTint: {r: 1, g: 0.72, b: 0.2, a: 1}
   _villageMinimapPixels: 10
   _villageFullMapPixels: 16
+  _fortIcon: {fileID: 2800000, guid: d0dd5d59767f901bca2168d1dc3b145d, type: 3}
+  _fortTint: {r: 0.92, g: 0.28, b: 0.22, a: 1}
+  _fortMinimapPixels: 8
+  _fortFullMapPixels: 12

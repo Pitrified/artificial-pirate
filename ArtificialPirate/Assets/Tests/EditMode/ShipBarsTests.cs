@@ -9,18 +9,23 @@ namespace Game.Tests.EditMode
     using Game.UI;
 
     /// <summary>
-    /// <see cref="ShipBars"/> over ships built in code, seen by a camera: a bar for each other ship
-    /// within reach, none for the player's own, one beyond reach or behind the camera; red for
-    /// another side, green for the player's; the fill at the health. And the camera's shake:
+    /// <see cref="ShipBars"/> over ships and forts built in code, seen by a camera: a bar for each other
+    /// ship or fort within reach, none for the player's own, one beyond reach or behind the camera, nor
+    /// for a fort silenced; red for another side, green for the player's; the fill at the health. And the camera's shake:
     /// an offset that dies away to nothing, leaving the camera where it follows.
     /// </summary>
     public sealed class ShipBarsTests
     {
         private const float Reach = 150f;
+        private const float FortStrength = 2f;
+        private const float FortBarHeight = 15.5f;
+        private const float OverBarPoint = 6f; // ShipBars' default lift over a target's bar point
         private static readonly Vector3 Far = new Vector3(-4000f, 0f, -4000f);
 
         private readonly List<Object> _made = new List<Object>();
         private LayerMask _ships;
+        private SO_Gunnery _gunnery;
+        private SO_Fort _fortSettings;
         private Camera _camera;
         private ShipBars _bars;
 
@@ -28,6 +33,11 @@ namespace Game.Tests.EditMode
         public void SetUp()
         {
             _ships = 1 << LayerMask.NameToLayer("Ship");
+            _gunnery = ScriptableObject.CreateInstance<SO_Gunnery>();
+            _fortSettings = ScriptableObject.CreateInstance<SO_Fort>();
+            _fortSettings.Set(120f, 90f, 45f, 1f, 5f, FortStrength, 0.06f, null, 5f, FortBarHeight);
+            _made.Add(_gunnery);
+            _made.Add(_fortSettings);
             var cameraObject = Make("Camera");
             cameraObject.transform.SetPositionAndRotation(Far + new Vector3(0f, 20f, -60f), Quaternion.Euler(10f, 0f, 0f));
             _camera = cameraObject.AddComponent<Camera>();
@@ -76,7 +86,7 @@ namespace Game.Tests.EditMode
             ShipDamage damage = root.AddComponent<ShipDamage>();
             damage.Configure(contact);
             Broadside broadside = root.AddComponent<Broadside>();
-            broadside.Configure(side, null, contact, damage, null, 1);
+            broadside.Configure(side, _gunnery, contact, damage, null, 1);
             return broadside;
         }
 
@@ -101,6 +111,45 @@ namespace Game.Tests.EditMode
             int enemyBar = _bars.FillOf(0).color.r > _bars.FillOf(0).color.g ? 0 : 1;
             Assert.AreEqual(0.6f, _bars.FillOf(enemyBar).rectTransform.anchorMax.x, 1e-4f);
             Assert.IsFalse(_bars.BarOf(2).gameObject.activeSelf);
+        }
+
+        private Fort Fort(ShipSide side, Vector3 offset)
+        {
+            GameObject root = Make("Fort");
+            root.layer = LayerMask.NameToLayer("Fort");
+            root.transform.position = Far + offset;
+            BoxCollider body = root.AddComponent<BoxCollider>();
+            body.center = new Vector3(0f, 5f, -14f);
+            body.size = new Vector3(30f, 10f, 28f);
+            Fort fort = root.AddComponent<Fort>();
+            fort.Configure(side, _fortSettings, _gunnery, body, null, null, 1);
+            Physics.SyncTransforms();
+            return fort;
+        }
+
+        [Test]
+        public void Bars_OverAFort_RedForAnotherSide_FilledToHealth_NoneOnceSilencedOrBeyondReach()
+        {
+            Broadside player = Ship("Player", ShipSide.Player, Vector3.zero);
+            Fort fort = Fort(ShipSide.Pirates, new Vector3(0f, 0f, 80f));
+            Fort(ShipSide.Pirates, new Vector3(0f, 0f, Reach + 40f));
+            fort.TakeBall(fort.transform.position, 0.4f * FortStrength);
+            _bars.Show(player, _camera);
+
+            _bars.Tick();
+
+            Assert.AreEqual(1, _bars.Showing, "the fort in reach, not the one beyond it");
+            Color colour = _bars.FillOf(0).color;
+            Assert.That(colour.r, Is.GreaterThan(colour.g), "a red bar for a fort of another side");
+            Assert.AreEqual(0.6f, _bars.FillOf(0).rectTransform.anchorMax.x, 1e-4f);
+
+            Vector3 over = _camera.WorldToScreenPoint(fort.BarPoint + Vector3.up * OverBarPoint);
+            Assert.AreEqual(over.x, _bars.BarOf(0).anchoredPosition.x, 1e-2f, "at the fort's bar point");
+            Assert.AreEqual(over.y, _bars.BarOf(0).anchoredPosition.y, 1e-2f, "above the tower's top");
+
+            fort.TakeBall(fort.transform.position, 2f * FortStrength);
+            _bars.Tick();
+            Assert.AreEqual(0, _bars.Showing, "none over a silenced fort");
         }
 
         [Test]

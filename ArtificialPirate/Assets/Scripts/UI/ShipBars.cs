@@ -5,10 +5,11 @@ namespace Game.UI
     using Game.Gameplay;
 
     /// <summary>
-    /// Health bars over the other ships near the player's, on the HUD: each frame the ships within
-    /// reach of the player's (by their hulls on the ships' layers) get a bar from a fixed pool, placed
-    /// on the screen over the ship, its fill the ship's health, red for another side and green for
-    /// the player's. A ship behind the camera, sinking, or beyond reach has none.
+    /// Health bars over the gun targets near the player's ship, on the HUD: each frame the ships and
+    /// forts within reach of the player's (by their colliders on the layers its guns look on) get a bar
+    /// from a fixed pool, placed on the screen over the target's bar point, its fill the target's health,
+    /// red for another side and green for the player's. A target behind the camera, sunk or silenced, or
+    /// beyond reach has none.
     /// See docs/systems/ui-system.md.
     /// </summary>
     public sealed class ShipBars : MonoBehaviour
@@ -18,13 +19,13 @@ namespace Game.UI
         [Tooltip("A bar to copy: a background whose child Image is the fill. Kept inactive.")]
         [SerializeField] private RectTransform _template;
 
-        [Tooltip("How many ships can have a bar at once.")]
+        [Tooltip("How many targets can have a bar at once.")]
         [SerializeField] private int _poolSize = 4;
 
-        [Tooltip("How far from the player's ship a ship gets a bar (m).")]
+        [Tooltip("How far from the player's ship a target gets a bar (m).")]
         [SerializeField] private float _reach = 180f;
 
-        [Tooltip("How high over the ship's rail amidships (its type's freeboard) the bar sits (m).")]
+        [Tooltip("How high over the target's bar point (a ship's rail amidships, a fort's tower top) the bar sits (m).")]
         [SerializeField] private float _overRail = 6f;
 
         [SerializeField] private Color _enemy = new Color(0.85f, 0.2f, 0.15f, 1f);
@@ -34,7 +35,7 @@ namespace Game.UI
         private RectTransform[] _bars;
         private Image[] _fills;
         private Broadside _player;
-        private LayerMask _ships;
+        private LayerMask _targets;
         private Camera _camera;
         private RectTransform _area;
 
@@ -56,12 +57,12 @@ namespace Game.UI
             Build();
         }
 
-        /// <summary>Shows bars over the ships near <paramref name="player"/>, placed through <paramref name="view"/>.</summary>
+        /// <summary>Shows bars over the targets near <paramref name="player"/>, placed through <paramref name="view"/>.</summary>
         public void Show(Broadside player, Camera view)
         {
             _player = player;
             _camera = view;
-            _ships = player != null && player.TryGetComponent(out HullContact contact) ? contact.Ships : (LayerMask)0;
+            _targets = player != null ? player.Targets : (LayerMask)0;
         }
 
         private void Awake()
@@ -99,11 +100,11 @@ namespace Game.UI
             int shown = 0;
             if (_player != null && _camera != null && _player.isActiveAndEnabled)
             {
-                int count = Physics.OverlapSphereNonAlloc(_player.transform.position, _reach, _found, _ships, QueryTriggerInteraction.Ignore);
+                int count = Physics.OverlapSphereNonAlloc(_player.transform.position, _reach, _found, _targets, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < count && shown < _bars.Length; i++)
                 {
-                    Broadside other = _found[i].GetComponentInParent<Broadside>();
-                    if (other != null && other != _player && other.Afloat && Place(_bars[shown], other))
+                    IGunTarget other = _found[i].GetComponentInParent<IGunTarget>();
+                    if (other != null && !ReferenceEquals(other, _player) && other.CanFight && Place(_bars[shown], other))
                     {
                         Fill(_fills[shown], other);
                         shown++;
@@ -121,10 +122,9 @@ namespace Game.UI
             Showing = shown;
         }
 
-        private bool Place(RectTransform bar, Broadside ship)
+        private bool Place(RectTransform bar, IGunTarget target)
         {
-            Vector3 over = ship.Hull.TransformPoint(new Vector3(0f, ship.Type.Freeboard + _overRail, 0f));
-            Vector3 screen = _camera.WorldToScreenPoint(over);
+            Vector3 screen = _camera.WorldToScreenPoint(target.BarPoint + Vector3.up * _overRail);
             if (screen.z <= 0f || !RectTransformUtility.ScreenPointToLocalPointInRectangle(_area, screen, null, out Vector2 local))
             {
                 return false;
@@ -133,16 +133,15 @@ namespace Game.UI
             return true;
         }
 
-        private void Fill(Image fill, Broadside ship)
+        private void Fill(Image fill, IGunTarget target)
         {
-            ShipDamage damage = ship.GetComponent<ShipDamage>();
-            float health = damage != null ? damage.Health : 1f;
+            float health = target.Health;
             RectTransform rect = fill.rectTransform;
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = new Vector2(health, 1f);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
-            fill.color = ship.Side == _player.Side ? _ally : _enemy;
+            fill.color = target.Side == _player.Side ? _ally : _enemy;
         }
     }
 }

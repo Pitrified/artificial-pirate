@@ -319,7 +319,7 @@ namespace Game.Core
             TransitionTo(GameState.Paused);
         }
 
-        /// <summary>The ships over the map's <paramref name="area"/>, the player's first, each placed, turned and tinted, then its explored villages.</summary>
+        /// <summary>The ships over the map's <paramref name="area"/>, the player's first, each placed, turned and tinted, then its explored villages and their forts.</summary>
         private MapMarker[] ShipsOn(WorldMap map, Rect area, Transform player)
         {
             SO_MapStyle style = map.Style;
@@ -342,7 +342,10 @@ namespace Game.Core
             return ships.ToArray();
         }
 
-        /// <summary>Adds a marker for each settled island of an explored cell whose centre is on the map's <paramref name="area"/>.</summary>
+        /// <summary>
+        /// Adds a marker for each settled island of an explored cell whose centre is on the map's <paramref name="area"/>,
+        /// and one for the fort of each whose fort point is on it.
+        /// </summary>
         private static void AddVillages(System.Collections.Generic.List<MapMarker> markers, WorldMap map, SO_MapStyle style, Rect area)
         {
             foreach (CellCoord cell in map.Explored.Cells)
@@ -356,6 +359,17 @@ namespace Game.Core
                         Tint = style.VillageTint,
                         Pixels = style.VillageFullMapPixels,
                     });
+                    IslandSettlement settlement = site.Settlement;
+                    if (settlement.HasFort && area.Contains(settlement.FortPoint))
+                    {
+                        markers.Add(new MapMarker
+                        {
+                            Uv = new Vector2((settlement.FortPoint.x - area.x) / area.width, (settlement.FortPoint.y - area.y) / area.height),
+                            Icon = style.FortIcon,
+                            Tint = style.FortTint,
+                            Pixels = style.FortFullMapPixels,
+                        });
+                    }
                 }
             }
         }

@@ -135,7 +135,7 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
-        public void Minimap_ShowsAVillageOnceItsCellIsExplored_NotBefore()
+        public void Minimap_ShowsAVillageAndItsFortOnceItsCellIsExplored_NotBefore()
         {
             var hud = new GameObject("HUD");
             try
@@ -151,12 +151,16 @@ namespace Game.Tests.EditMode
 
                 minimap.Tick();
                 Assert.AreEqual(0, minimap.VillagesShowing, "its cell is not explored");
+                Assert.AreEqual(0, minimap.FortsShowing, "no fort while its cell is not explored");
 
                 _streamer.Tick(); // marks the cells around the ship explored
                 minimap.Tick();
                 Assert.AreEqual(1, minimap.VillagesShowing, "its cell is explored");
                 Assert.AreEqual(_style.VillageTint, minimap.VillageIcon(0).color, "the village tint");
                 Assert.AreEqual(0f, minimap.VillageIcon(0).rectTransform.localEulerAngles.z, "not turned");
+                Assert.AreEqual(1, minimap.FortsShowing, "the fixed village's fort");
+                Assert.AreEqual(_style.FortTint, minimap.FortIcon(0).color, "the fort tint");
+                Assert.AreEqual(0f, minimap.FortIcon(0).rectTransform.localEulerAngles.z, "not turned");
             }
             finally
             {

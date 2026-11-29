@@ -12,6 +12,7 @@ namespace Game.Tests.PlayMode
     /// <summary>
     /// The ships on the maps in the Game scene: the minimap shows the anchored brig near the start as
     /// an enemy's icon, and the full map both brigs and the giant beside the player's ship.
+    /// The fixed village and its fort show on the minimap once their cell is explored.
     /// </summary>
     public sealed class MapIconsTests
     {
@@ -45,16 +46,16 @@ namespace Game.Tests.PlayMode
             {
                 if (map.World.TryGetIsland(cell, out IslandSite site) && site.Settlement.Settled)
                 {
-                    villages++;
+                    villages += site.Settlement.HasFort ? 2 : 1;
                 }
             }
             GameManager.Instance.OpenMap(Object.FindAnyObjectByType<WorldMap>(), GameManager.Instance.PlayerShip.transform);
             UISystem ui = Object.FindAnyObjectByType<UISystem>();
-            Assert.AreEqual(3, ui.Map.OthersShowing - villages, "both brigs and the giant on the full map");
+            Assert.AreEqual(3, ui.Map.OthersShowing - villages, "both brigs and the giant on the full map, beside the villages and their forts");
         }
 
         [UnityTest]
-        public IEnumerator Minimap_ShowsTheFixedVillage_OnceItsCellIsExplored()
+        public IEnumerator Minimap_ShowsTheFixedVillageAndItsFort_OnceItsCellIsExplored()
         {
             yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
             yield return WaitForState(GameState.Menu);
@@ -77,12 +78,17 @@ namespace Game.Tests.PlayMode
             map.Explored.Clear();
             minimap.Tick();
             Assert.AreEqual(0, minimap.VillagesShowing, "not before its cell is explored");
+            Assert.AreEqual(0, minimap.FortsShowing, "no fort before its cell is explored");
 
             map.Explored.Add(site.Cell);
             minimap.Tick();
             Assert.AreEqual(1, minimap.VillagesShowing, "once its cell is explored");
             Assert.AreSame(map.Style.VillageIcon, minimap.VillageIcon(0).texture);
             Assert.IsNotNull(minimap.VillageIcon(0).texture);
+            Assert.IsTrue(site.Settlement.HasFort, "the fixed village has a fort");
+            Assert.AreEqual(1, minimap.FortsShowing, "its fort once its cell is explored");
+            Assert.AreSame(map.Style.FortIcon, minimap.FortIcon(0).texture);
+            Assert.IsNotNull(minimap.FortIcon(0).texture);
             ship.position = home;
         }
 

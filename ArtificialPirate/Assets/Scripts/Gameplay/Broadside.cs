@@ -85,6 +85,12 @@ namespace Game.Gameplay
 
         bool IGunTarget.CanFight => Afloat;
 
+        /// <summary>The hull's health, from 1 (whole) to 0; 1 with no damage component.</summary>
+        public float Health => _damage != null ? _damage.Health : 1f;
+
+        /// <summary>The layers its guns look on for a target; none without settings.</summary>
+        public LayerMask Targets => _gunnery != null ? _gunnery.Targets : (LayerMask)0;
+
         Transform IGunTarget.Root => transform;
 
         /// <summary>The hull amidships at half its freeboard, in the world.</summary>

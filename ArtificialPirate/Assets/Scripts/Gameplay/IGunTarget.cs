@@ -15,6 +15,9 @@ namespace Game.Gameplay
         /// <summary>Whether it can still fight and be fought: a ship afloat, a fort not silenced.</summary>
         bool CanFight { get; }
 
+        /// <summary>What is left of it, from 1 (whole) to 0.</summary>
+        float Health { get; }
+
         /// <summary>Its root: where it is, for range and arc, and what a ball it fires passes through.</summary>
         Transform Root { get; }
 

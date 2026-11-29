@@ -22,8 +22,8 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 ## The gun target (`IGunTarget`)
 
 - What a gun looks for, a ball strikes and a bar stands over is an `IGunTarget`, implemented by a ship's `Broadside` and by a `Fort`, so a fort is not a ship type with a hull, sails and sinking.
-- Its members: `Side`; `CanFight` (`Afloat` for a ship, not silenced for a fort); `Root` (where it is, for range and arc, and what a ball it fires passes through); `Velocity` (a fort's is zero); `Centre`, where the barrels aim; `AimPoint(along)`, a ball's aim, `along` of its half length (a ship) or half width (a fort) off the middle; `BarPoint`, what a bar stands over (a ship's rail amidships, a fort's `BarHeight`); `BallDamage`, what one of its own balls takes off a target of strength 1; `TakeBall(point, damage)`, a ball's damage divided by its own strength.
-- A ship takes a ball through its `ShipDamage`, over its type's `HullStrength`, as before. `ShipBars` still finds ships by their `Broadside` on the ships' layer.
+- Its members: `Side`; `CanFight` (`Afloat` for a ship, not silenced for a fort); `Root` (where it is, for range and arc, and what a ball it fires passes through); `Velocity` (a fort's is zero); `Centre`, where the barrels aim; `AimPoint(along)`, a ball's aim, `along` of its half length (a ship) or half width (a fort) off the middle; `BarPoint`, what a bar stands over (a ship's rail amidships, a fort's `BarHeight`); `BallDamage`, what one of its own balls takes off a target of strength 1; `TakeBall(point, damage)`, a ball's damage divided by its own strength; `Health`, from 1 (whole) to 0, for the bars.
+- A ship takes a ball through its `ShipDamage`, over its type's `HullStrength`, as before.
 - Forts are on their own layer, `Fort` (7). `HullContact`, the minimap and the full map search the ships' layer only, so a ship never rams a fort and a fort is not drawn as a ship.
 
 ## Forts (`Fort`, `SO_Fort`)
@@ -78,7 +78,7 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 
 ## In the player's view
 
-- **Bars over other ships** (`ShipBars`, on the HUD under `HullBar`, `docs/systems/ui-system.md`): each ship within 180 m of the player's gets a bar `_overRail` (6 m) over its type's rail amidships (its freeboard: 9 m over the water on the brig, 16 m on the giant), its fill the health, red for another side and green for the player's.
+- **Bars over other ships and forts** (`ShipBars`, on the HUD under `HullBar`, `docs/systems/ui-system.md`): each gun target that can fight within 180 m of the player's ship, found on the player's gunnery's `Targets` layers, gets a bar `_overRail` (6 m) over its `BarPoint` (a ship's rail amidships, its freeboard: 9 m over the water on the brig, 16 m on the giant; a fort's `BarHeight`, 15.5 m, over its tower), its fill the health, red for another side and green for the player's. A sunk ship or a silenced fort has none.
 - **Shake** (`CameraController.Shake`, `docs/systems/camera-controller.md`): small on the player's volleys (`VolleyShake`, 0.12 m), larger on the hits it takes (`HitShakePerHealth`, 10 m per share of health, at most `ShakeMost`, 0.8 m).
 - The chase camera looks ahead of the ship, and a broadside fight puts the enemy on the beam, at the edge of the screen or beyond; its bar shows only when it is on the screen.
 
@@ -94,7 +94,7 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 - `FortTests` (EditMode): a fort bears on a ship of another side within its range and its arc, not beyond the range or behind it, never on its own side, on the nearest; its guns one at a time a gap apart, each reloading, each from its mouth; a target far to one side fired at only by the guns on that side, the others at rest; its balls striking a ship for its damage over the ship's strength; a ship's broadside bearing on a fort, its balls taking their damage over the fort's strength; silenced at no health (no more shots, barrels at rest, smoke, not fought), restored whole and firing; a fort's ball passing through its own body.
 - `CombatEffectsTests` (EditMode): a launch flashes and smokes, a hull hit throws splinters and dust, a wreck smokes from above its heaviest hit only below the threshold.
 - `CircleHelmTests` (EditMode): onto the circle from inside and outside, round the way it is told, back after a push.
-- `ShipBarsTests` (EditMode): a bar for each other ship in reach, none for the player's, beyond reach or behind the camera, coloured by side, filled to health; the shake dying away.
+- `ShipBarsTests` (EditMode): a bar for each other ship in reach, none for the player's, beyond reach or behind the camera, coloured by side, filled to health; a red bar over a fort in reach at its bar point, filled to its health, none beyond reach or once silenced; the shake dying away.
 - `ShipsAtSeaTests` (PlayMode): a sunk ship back after the delay only when the player is clear; the Game scene's circling brig on its circle for a minute without running aground; the anchored giant in water deeper than its draft along its whole hull in three new worlds.
 - `FightTests` (PlayMode): the sloop abeam of the anchored brig; both fire and both are hit, a bar over the brig, the sunk brig back.
 - `BuiltModelTests`: a barrel's mouth at each of the type's guns, every battery; a barrel object per gun of each battery, a broadside's on its side.
