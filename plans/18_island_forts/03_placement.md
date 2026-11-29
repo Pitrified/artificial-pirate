@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 3 - In the world
@@ -67,3 +67,12 @@ Captures (the sequence capture, `CAPTURE_RANDOM_SEED=7`):
 - 4 of 1906 drawn forts are dropped where the shore curves back inside 85 m along.
 - Ordinary islands overlapping the footprint are dropped; the fort always lies outside the keep-clear area, so it did not need to grow.
 - `WorldSurvey` draws the forts.
+- Bars and icons (second part): the delegated run was stopped by an API safeguard partway, its edits left in the tree; finished in the main session at the user's request.
+  `IGunTarget` gained `Health` for the bars; `ShipBars` looks on the player's gunnery's `Targets`.
+- The first fort icon, a round tower ringed with blocks, read as a settings gear; redrawn as the fort's horseshoe plan with three embrasures, red as the enemy's ships, 8 px on the minimap and 12 px on the full map.
+  At the HUD's scale on the 640 x 480 capture it shows as a small dark red mark on the shore; its size is for the phone run to judge.
+- Rebuilding the map icons changes `T_MapIcon_Frigate.png` (the frigate's hull has changed since the icon was made); kept as committed, out of this phase.
+- Saving `SO_MapStyle` wrote out fields that had stayed at their code defaults; no change in play.
+- The fight capture with the HUD showed no bar over the fort: `ShipBars` mapped screen points as on an overlay canvas, and the capture draws the HUD through the camera. It now maps through the canvas's camera when the canvas has one (a test on a camera-drawn canvas, failing before the fix); in the game, an overlay, nothing changes.
+- Captures (seed 7, the fixed fort at (-470.6, -53.7), facing 35.7 degrees): from helm height 150 m out, from above, and the sloop 80 m off its front, abeam: the front stands on the waterline, the barrels hardly show over the parapet at sailing distance, the sloop takes the fort to 0.55 in 14 s and is hit in turn.
+
