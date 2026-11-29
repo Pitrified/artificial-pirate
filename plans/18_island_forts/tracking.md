@@ -20,7 +20,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 1  | The fort model     | [`01_fort_model.md`](01_fort_model.md)   | done |
 | 2  | A fort that fights | [`02_fort_combat.md`](02_fort_combat.md) | done |
 | 3  | In the world       | [`03_placement.md`](03_placement.md)     | done |
-| 4  | Verify             | [`04_verify.md`](04_verify.md)           | planned |
+| 4  | Verify             | [`04_verify.md`](04_verify.md)           | in progress |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -37,3 +37,4 @@ Append-only. Newest at the bottom.
 - 2026-11-29 : phase 3 review: the streamer's settlement pool and `IslandSettlement` are as the plan reads them; added `Fort.Use(balls, effects)` with the streamer holding the scene's references, and `ShipBars` on the target mask and `IGunTarget.BarPoint`. Split for delegation: placement and streaming first, then bars, icons and captures.
 - 2026-11-29 : phase 3, first part - forts placed on half the settled islands and the fixed one, pooled with their island, `Fort.Use` for the scene's balls and effects (a subagent, opus); review sent back the 1 m ground threshold (front 27 m inland) for the waterline; `FortAlong` 85 m from a sweep; gates green on a rerun (EditMode 362, PlayMode 35).
 - 2026-11-29 : phase 3, second part - bars over forts and a fort icon on both maps; the subagent (sonnet, varied) was stopped by an API safeguard midway, the user asked for it to be finished in the main session; the icon redrawn from a gear-like tower to the horseshoe plan; the captures found the bars mapped as on an overlay canvas, fixed with a test; gates green (EditMode 364, PlayMode 35).
+- 2026-11-29 : phase 4 - the spec gains the forts (in the game, the maps) and the two Next items; combat, world and asset docs checked current; dev APK built (81 MB); waiting on the phone run.
