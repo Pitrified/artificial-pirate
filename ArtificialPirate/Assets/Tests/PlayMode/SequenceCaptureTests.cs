@@ -29,7 +29,10 @@ namespace Game.Tests.PlayMode
     /// CAPTURE_CAMERA (Chase, BirdsEye, Helm or HelmRiding: the game's camera shows that view, the
     /// settings untouched), CAPTURE_SHIP (Sloop, Brig, Frigate or Giant: the ship sailed, set in the settings for the
     /// run, which the suite puts back after), CAPTURE_RANDOM_SEED (an int: Unity's random state set
-    /// before the game starts, so a new game's world seed, and its islands, are the same every run).
+    /// before the game starts, so a new game's world seed, and its islands, are the same every run),
+    /// CAPTURE_SWITCH ("View@seconds": the camera changes to that view, easing as the game's button does,
+    /// that many seconds into the frames), CAPTURE_QUALITY (a quality level's name, such as Mobile:
+    /// set for the run and put back after).
     /// Run alone with <c>-testFilter Game.Tests.PlayMode.SequenceCaptureTests</c>.
     /// </summary>
     public sealed class SequenceCaptureTests
@@ -48,10 +51,17 @@ namespace Game.Tests.PlayMode
             Time.captureDeltaTime = 1f / SimulationFps;
         }
 
+        private int _quality = -1;
+
         [TearDown]
         public void TearDown()
         {
             Time.captureDeltaTime = 0f;
+            if (_quality >= 0)
+            {
+                QualitySettings.SetQualityLevel(_quality, true);
+                _quality = -1;
+            }
         }
 
         [UnityTearDown]
@@ -64,6 +74,14 @@ namespace Game.Tests.PlayMode
             if (randomSeed != null)
             {
                 UnityEngine.Random.InitState(int.Parse(randomSeed, System.Globalization.CultureInfo.InvariantCulture));
+            }
+            string quality = Environment.GetEnvironmentVariable("CAPTURE_QUALITY");
+            if (quality != null)
+            {
+                int level = Array.IndexOf(QualitySettings.names, quality);
+                Assert.That(level, Is.GreaterThanOrEqualTo(0), $"no quality level {quality}");
+                _quality = QualitySettings.GetQualityLevel();
+                QualitySettings.SetQualityLevel(level, true);
             }
             yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
             yield return WaitForState(GameState.Menu);
@@ -150,8 +168,22 @@ namespace Game.Tests.PlayMode
 
             int frames = Mathf.RoundToInt(seconds * SimulationFps);
             int written = 0;
+            string viewSwitch = Environment.GetEnvironmentVariable("CAPTURE_SWITCH");
+            int switchFrame = -1;
+            Game.Systems.CameraView switchTo = default;
+            if (viewSwitch != null)
+            {
+                string[] parts = viewSwitch.Split('@');
+                switchTo = (Game.Systems.CameraView)Enum.Parse(typeof(Game.Systems.CameraView), parts[0]);
+                switchFrame = Mathf.RoundToInt(float.Parse(parts[1], CultureInfo.InvariantCulture) * SimulationFps);
+            }
             for (int i = 0; i < frames; i++)
             {
+                if (i == switchFrame)
+                {
+                    UnityEngine.Object.FindAnyObjectByType<CameraController>().SetView(switchTo, false);
+                    Debug.Log($"SequenceCapture: the view changes to {switchTo} at frame {i}");
+                }
                 yield return null; // WaitForEndOfFrame never fires in batch mode; the camera renders on demand below
                 if (target != null && i % every == 0)
                 {
