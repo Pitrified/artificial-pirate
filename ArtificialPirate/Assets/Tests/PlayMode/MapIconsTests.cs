@@ -42,11 +42,13 @@ namespace Game.Tests.PlayMode
 
             int villages = 0;
             WorldMap map = Object.FindAnyObjectByType<WorldMap>();
+            Vector3 at = GameManager.Instance.PlayerShip.transform.position;
+            map.ComposeExplored(map.World.CellAt(at.x, at.z), out Rect area);
             foreach (CellCoord cell in map.Explored.Cells)
             {
-                if (map.World.TryGetIsland(cell, out IslandSite site) && site.Settlement.Settled)
+                if (map.World.TryGetIsland(cell, out IslandSite site) && site.Settlement.Settled && area.Contains(site.Centre))
                 {
-                    villages += site.Settlement.HasFort ? 2 : 1;
+                    villages += site.Settlement.HasFort && area.Contains(site.Settlement.FortPoint) ? 2 : 1;
                 }
             }
             GameManager.Instance.OpenMap(Object.FindAnyObjectByType<WorldMap>(), GameManager.Instance.PlayerShip.transform);
