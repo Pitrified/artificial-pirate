@@ -18,6 +18,9 @@ namespace Game.Gameplay
         [Tooltip("How long a change of camera takes to ease from one view to the next (s).")]
         [SerializeField] private float _switchSeconds = 0.5f;
 
+        [Tooltip("How far around the followed ship's stern shadows are drawn, in every view (m).")]
+        [SerializeField] private float _shadowReach = 200f;
+
         [Header("Shake")]
         [Tooltip("The most the camera shakes, each way (m).")]
         [SerializeField] private float _shakeMost = 0.8f;
@@ -45,6 +48,9 @@ namespace Game.Gameplay
 
         /// <summary>How long a change of camera eases over, in seconds.</summary>
         public float SwitchSeconds => _switchSeconds;
+
+        /// <summary>How far around the followed ship's stern shadows are drawn, in metres.</summary>
+        public float ShadowReach => _shadowReach;
 
         /// <summary>The most the camera shakes, each way, in metres.</summary>
         public float ShakeMost => _shakeMost;

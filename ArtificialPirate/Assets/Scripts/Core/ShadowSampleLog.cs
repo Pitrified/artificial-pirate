@@ -27,6 +27,7 @@ namespace Game.Core
         private Camera _camera;
         private CameraController _follow;
         private Light _sun;
+        private ShadowReach _reach;
         private float _shadowDistance;
         private float _next;
         private CameraView _lastView;
@@ -34,8 +35,9 @@ namespace Game.Core
         private readonly Collider[] _near = new Collider[MostColliders];
 
         /// <summary>Starts sampling the camera's view and the scene's sun.</summary>
-        public void Configure(CameraController follow, Light sun)
+        public void Configure(CameraController follow, Light sun, ShadowReach reach)
         {
+            _reach = reach;
             _follow = follow;
             _camera = follow != null ? follow.GetComponent<Camera>() : null;
             _sun = sun;
@@ -107,13 +109,15 @@ namespace Game.Core
                 Vector3 sun = _sun.transform.eulerAngles;
                 _sb.Append(" | sun ").Append(F1(Signed(sun.x))).Append(',').Append(F1(Signed(sun.y)));
             }
-            AppendCasters(at);
+            float distance = _reach != null && _reach.Distance > 0f ? _reach.Distance : _shadowDistance;
+            _sb.Append(" | shadows to ").Append(F0(distance)).Append(" m");
+            AppendCasters(at, distance);
             Log.Info(LogCat.Gameplay, _sb.ToString());
         }
 
-        private void AppendCasters(Vector3 at)
+        private void AppendCasters(Vector3 at, float distance)
         {
-            int found = Physics.OverlapSphereNonAlloc(at, _shadowDistance, _near, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            int found = Physics.OverlapSphereNonAlloc(at, distance, _near, Physics.AllLayers, QueryTriggerInteraction.Ignore);
             Collider largest = null;
             float largestSize = 0f;
             for (int i = 0; i < found; i++)

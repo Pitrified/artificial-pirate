@@ -13,7 +13,7 @@ namespace Game.Core
     /// Persistent scene systems (InputManager); hands the world to GameManager to begin its seed, then wires the
     /// ship, and the ships that come back when sunk, to the world's ground and wind, opens the map when the minimap is tapped, shows the ship's hull on
     /// the hull bar once its save is restored, bars over the other ships near it, shakes the camera on
-    /// its volleys and the hits it takes, follows the camera setting (and the HUD's camera button
+    /// its volleys and the hits it takes, keeps shadows drawn around its stern in every view, follows the camera setting (and the HUD's camera button
     /// cycles it) but shows the chase while the ship sinks, and shows the HUD only
     /// while playing, since its canvas sorts above the screens shown over the paused game. Place this on
     /// any root object in Game.unity and assign the serialized references in the Inspector.
@@ -138,8 +138,10 @@ namespace Game.Core
                     _cameraButton.onClick.AddListener(gm.Settings.NextCamera);
                 }
                 Log.Info(LogCat.Gameplay, "GameSceneWiring: CameraController wired to ship");
+                ShadowReach shadows = gameObject.AddComponent<ShadowReach>();
+                shadows.Configure(_camera.GetComponent<Camera>(), _ship.transform, _ship.Type.HalfLength, _camera.Tuning.ShadowReach);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                gameObject.AddComponent<ShadowSampleLog>().Configure(_camera, _sun);
+                gameObject.AddComponent<ShadowSampleLog>().Configure(_camera, _sun, shadows);
 #endif
                 WireFight();
             }

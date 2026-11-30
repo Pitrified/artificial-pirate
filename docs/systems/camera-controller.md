@@ -36,9 +36,21 @@ The view is the player's setting (`GameSettings.Camera`, `HelmRides`, `docs/syst
 - `bool LookAtTarget` (default `true`)
 - `float ShakeMost` (0.8 m), `ShakeDecay` (6 per second), `ShakeFrequency` (12 Hz)
 - `float VolleyShake` (0.12 m: the followed ship's volley) and `HitShakePerHealth` (10 m per share of health it loses), used by `GameSceneWiring`
+- `float ShadowReach` (200 m: how far around the followed ship's stern shadows are drawn), used by `ShadowReach`
 
 Overridable via a `SO_CameraTuning` ScriptableObject in `Assets/Settings/`.
 Where it sits and what it looks at are the followed ship's: `SO_ShipType.CameraOffset` and `CameraLookAt`, handed over by `GameSceneWiring` with the target. A 20 m ship needs the camera far back, and a look point above the deck keeps its sails in view.
+
+---
+
+## Shadows
+
+URP draws shadows out to a distance measured from the camera, which the views put at very different heights: on the giant the helm is about 12 m up, the chase about 45 m and the bird's eye 120 m.
+With a fixed 50 m, the chase and the bird's eye drew no shadows, and a change of view out of the helm showed the ship's long sail shadows for a few frames as the camera passed within reach.
+So `ShadowReach` (in `Game.Core`, added by `GameSceneWiring` once the camera follows the ship) sets the render pipeline asset's shadow distance before each frame renders to the camera's distance from the ship's stern plus `ShadowReach`: everything within that reach of the stern that is in view casts, the same in every view.
+The stern is the ship's root less its half length along its heading.
+The asset's own distance is put back when the component goes, so the Editor never saves the changed asset.
+One cascade of 1024 on the phone spreads over the whole distance, so the shadows are coarser from the higher views.
 
 ---
 
