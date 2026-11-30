@@ -28,6 +28,7 @@ The game's history from before this repo (setup checklist, diary) stays in [unit
 Every change closes on the gates in `docs/headless-unity.md` §3, run by the agent (`Tools/gates.sh all` for the first four):
 the spec check (`Tools/spec_check.py`), compile with 0 errors and 0 warnings, EditMode and PlayMode tests green, the `dev` APK for build-affecting changes, a capture for visual ones.
 Results go in the commit message. The device run is the human's.
+Commit first, then build the APK: the build stamps the commit it is built from (`hash+dirty` from a dirty tree), so an APK built before its commit reports a hash that does not name its code.
 
 ## Stack
 Unity `6000.4.4f1` (exact version in `ArtificialPirate/ProjectSettings/ProjectVersion.txt`) · URP · IL2CPP · ARM64 ·

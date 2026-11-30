@@ -68,6 +68,7 @@ Without `CAPTURE_SEQUENCE_DIR` the same test only checks that the scene plays th
 `-runTests` must not be combined with `-quit`. A failing test's message is in the XML's `failure/message`.
 
 `build-android.sh` finds the editor under `~/Unity/Hub/Editor/` by itself; `UNITY_PATH` overrides it.
+Build the APK from a committed tree: the build stamps the commit into the diagnostics report's header, with `+dirty` when the tree has changes, so a report from a phone names the code it ran only when the commit came first.
 To read the APK's id, label and ABI: `aapt2 dump badging <apk>`, with `aapt2` from the editor's `AndroidPlayer/SDK/build-tools/`.
 
 ---
