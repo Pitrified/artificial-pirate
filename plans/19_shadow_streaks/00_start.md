@@ -1,6 +1,6 @@
 ---
-status: in progress
-priority: 1
+status: done
+priority: 0
 description: |
   Shadows of ships and houses seen on the phone stretched very long and nearly flat on the ground,
   now and then; find why from logs of a rerun, then fix it.

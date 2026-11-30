@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 2 - Shadows around the stern
@@ -43,3 +43,4 @@ Context: [`00_start.md`](00_start.md), depends on [`01_shadow_log.md`](01_shadow
   - chase to bird's eye: the ship's shadow in every frame, before, through and after the change;
   - the village from the bird's eye: each house and the fort casts, small and soft: one 1024 map over about 320 m is about 0.6 m a texel.
 - `MapIconsTests.Maps_ShowTheOtherShips` failed once in the gates, on a world where a village's fort point fell outside the full map's area: the map marks a fort only when its point is on the area, the test counted one for each explored village. A defect of the forts' test, not of this change; the test now applies the map's own area check.
+- The user's phone run with the 200 m: no streaks, the shadows look good; GPU p50 12.3 ms, p95 13.8 ms, as at 50 m (the last 60 s by the fort: p50 12.8 ms, p95 13.8 ms). The 200 m is kept.
