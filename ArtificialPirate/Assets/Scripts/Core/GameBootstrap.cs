@@ -131,12 +131,29 @@ namespace Game.Core
             // ---- wire and hand off ---- //
 
             gameManager.Initialize(sceneLoader, saveSystem, inputManager, audioManager, uiSystem);
+            WireDiagnostics(gameManager);
             gameManager.OnBootComplete();
 
             Log.Info(LogCat.Boot, "Handoff complete. Requesting Boot scene unload.");
 
             // Fire-and-forget: this GameObject is destroyed when Boot unloads.
             _ = SceneManager.UnloadSceneAsync(SceneNames.Boot);
+        }
+
+        /// <summary>
+        /// Tells the diagnostics recorder, on each change of state, whether the game is played, so its
+        /// statistics hold play only. A missing recorder costs the report, not the game: a warning.
+        /// </summary>
+        private static void WireDiagnostics(GameManager gameManager)
+        {
+            var diagnostics = FindAnyObjectByType<DiagnosticsRecorder>();
+            if (diagnostics == null)
+            {
+                Log.Warn(LogCat.Boot, "DiagnosticsRecorder missing from '{0}'; the report counts no play.", SceneNames.Persistent);
+                return;
+            }
+            diagnostics.SetPlaying(gameManager.CurrentState == GameState.Playing);
+            gameManager.StateChanged += (from, to) => diagnostics.SetPlaying(to == GameState.Playing);
         }
 
         // ------------------------------------------------------------------ fatal-error handling

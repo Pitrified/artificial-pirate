@@ -9,7 +9,8 @@ namespace Game.Systems
     /// <summary>
     /// Collects what the diagnostics report needs, in every build, with fixed buffers and no
     /// allocation per frame: frame times, and the CPU and GPU times of a frame where the device
-    /// reports them, into session histograms and a last-minute ring, memory
+    /// reports them, while the game is played (past a settling time after each entry to play),
+    /// into histograms and a last-minute ring of played time, the time left out, memory
     /// and managed heap once a second into histograms and a 10-minute per-second series, and the
     /// session's exceptions and errors apart from the log ring. <see cref="BuildReport"/> writes it
     /// as text (docs/systems/logging.md, "Diagnostics report"). Lives in the Persistent scene.
@@ -22,8 +23,14 @@ namespace Game.Systems
         /// <summary>Seconds in the per-second series.</summary>
         internal const int SeriesSeconds = 600;
 
-        /// <summary>The window of the "last minute" statistics, seconds.</summary>
+        /// <summary>The window of the "last minute" statistics, seconds of play.</summary>
         internal const float RecentWindow = 60f;
+
+        /// <summary>
+        /// Seconds after each entry to play whose frames are left out: a load's or a screen's last long
+        /// frames, and CPU and GPU timings, reported a few frames late, that still span the time away.
+        /// </summary>
+        internal const float SettleSeconds = 1f;
 
         /// <summary>A frame slower than this (ms) counts as slow: under 30 fps.</summary>
         internal const float SlowFrameMs = 1000f / 30f;
@@ -33,6 +40,7 @@ namespace Game.Systems
         private const int MemoryBins = 4096;   // 0 to 4 GB
         private const int HeapBins = 2048;     // 0 to 2 GB
         private const float BytesPerMb = 1024f * 1024f;
+        private const float MsPerSecond = 1000f;
         private const int GcAllocBins = 1024;    // 0 to 256 kB a frame
         private const float GcAllocBinKb = 0.25f;
 
@@ -61,7 +69,7 @@ namespace Game.Systems
         private readonly float[] _recentMs = new float[RecentFrames];
         private readonly float[] _recentCpuMs = new float[RecentFrames];
         private readonly float[] _recentGpuMs = new float[RecentFrames];
-        private readonly float[] _recentAt = new float[RecentFrames];
+        private readonly double[] _recentAt = new double[RecentFrames];
         private readonly FrameTiming[] _timing = new FrameTiming[1];
         private readonly Second[] _series = new Second[SeriesSeconds];
         private readonly ProblemLog _problems = new ProblemLog();
@@ -80,6 +88,11 @@ namespace Game.Systems
         private float _nextSave;
         private bool _skipNextFrame;
         private ProfilerRecorder _gcAlloc;
+        private bool _playing;
+        private float _settledAt = float.PositiveInfinity;
+        private double _playedSeconds;
+        private double _notPlayingSeconds;
+        private double _settlingSeconds;
 
         /// <summary>The build stamp this report names.</summary>
         public SO_BuildInfo Build => _build;
@@ -99,6 +112,25 @@ namespace Game.Systems
         internal ProblemLog Problems => _problems;
         internal long SlowFrames => _slowFrames;
         internal int GcCollections => GC.CollectionCount(0) - _gcAtStart;
+
+        /// <summary>Seconds of the frames counted: the game played, settled.</summary>
+        internal double PlayedSeconds => _playedSeconds;
+
+        /// <summary>Seconds left out while the game was not played: menu, loads, the paused game, time in the background.</summary>
+        internal double NotPlayingSeconds => _notPlayingSeconds;
+
+        /// <summary>Seconds left out while settling after an entry to play.</summary>
+        internal double SettlingSeconds => _settlingSeconds;
+
+        /// <summary>Tells the recorder whether the game is now played; frames count from <see cref="SettleSeconds"/> after it starts.</summary>
+        public void SetPlaying(bool playing) => SetPlaying(playing, Time.realtimeSinceStartup);
+
+        /// <summary><see cref="SetPlaying(bool)"/> at <paramref name="now"/> seconds (tests).</summary>
+        internal void SetPlaying(bool playing, float now)
+        {
+            _playing = playing;
+            _settledAt = playing ? now + SettleSeconds : float.PositiveInfinity;
+        }
 
         /// <summary>The whole report as text; <paramref name="detailed"/> adds the per-second series.</summary>
         public string BuildReport(bool detailed) => DiagnosticsReport.Build(this, detailed);
@@ -145,7 +177,7 @@ namespace Game.Systems
             }
             else
             {
-                _skipNextFrame = true;
+                Returned();
             }
         }
 
@@ -153,7 +185,17 @@ namespace Game.Systems
         {
             if (focused)
             {
-                _skipNextFrame = true;
+                Returned();
+            }
+        }
+
+        /// <summary>The app is back from the background: skip the frame that spans it, and settle again if played.</summary>
+        private void Returned()
+        {
+            _skipNextFrame = true;
+            if (_playing)
+            {
+                SetPlaying(true);
             }
         }
 
@@ -179,28 +221,26 @@ namespace Game.Systems
         private void Update()
         {
             float now = Time.realtimeSinceStartup;
+            float ms = Time.unscaledDeltaTime * MsPerSecond;
+            float cpuMs = 0f;
+            float gpuMs = 0f;
+            FrameTimingManager.CaptureFrameTimings();
+            if (FrameTimingManager.GetLatestTimings(1, _timing) > 0)
+            {
+                cpuMs = (float)_timing[0].cpuFrameTime;
+                gpuMs = (float)_timing[0].gpuFrameTime;
+            }
             if (_skipNextFrame)
             {
                 // The first frame after the app comes back spans the time it was in the background
                 // (a share sheet, another app): not a frame the game took.
                 _skipNextFrame = false;
+                _notPlayingSeconds += ms / MsPerSecond;
             }
-            else
+            else if (TakeFrame(ms, now, cpuMs, gpuMs) && _gcAlloc.Valid)
             {
-                float cpuMs = 0f;
-                float gpuMs = 0f;
-                FrameTimingManager.CaptureFrameTimings();
-                if (FrameTimingManager.GetLatestTimings(1, _timing) > 0)
-                {
-                    cpuMs = (float)_timing[0].cpuFrameTime;
-                    gpuMs = (float)_timing[0].gpuFrameTime;
-                }
-                RecordFrame(Time.unscaledDeltaTime * 1000f, now, cpuMs, gpuMs);
-                if (_gcAlloc.Valid)
-                {
-                    // LastValue is the frame before this one: the counter closes at the end of a frame.
-                    _gcAllocKb.Add(_gcAlloc.LastValue / 1024f);
-                }
+                // LastValue is the frame before this one: the counter closes at the end of a frame.
+                _gcAllocKb.Add(_gcAlloc.LastValue / 1024f);
             }
             if (now - _secondStart >= 1f)
             {
@@ -214,11 +254,40 @@ namespace Game.Systems
         }
 
         /// <summary>
-        /// Adds one frame's time (ms) at <paramref name="now"/> seconds, with the CPU's and GPU's
-        /// times on it; a time of 0 is one the device did not report, and is left out.
+        /// Takes one frame of <paramref name="ms"/> at <paramref name="now"/> seconds: into the
+        /// per-second series always, into the statistics only while the game is played and settled,
+        /// else into the time left out. Returns whether the statistics counted it.
         /// </summary>
-        internal void RecordFrame(float ms, float now, float cpuMs = 0f, float gpuMs = 0f)
+        internal bool TakeFrame(float ms, float now, float cpuMs = 0f, float gpuMs = 0f)
         {
+            _secondFrames++;
+            _secondSumMs += ms;
+            if (ms > _secondMaxMs)
+            {
+                _secondMaxMs = ms;
+            }
+            double seconds = ms / MsPerSecond;
+            if (!_playing)
+            {
+                _notPlayingSeconds += seconds;
+                return false;
+            }
+            if (now < _settledAt)
+            {
+                _settlingSeconds += seconds;
+                return false;
+            }
+            RecordFrame(ms, cpuMs, gpuMs);
+            return true;
+        }
+
+        /// <summary>
+        /// Adds one frame of play (ms) to the statistics, with the CPU's and GPU's times on it; a time
+        /// of 0 is one the device did not report, and is left out.
+        /// </summary>
+        internal void RecordFrame(float ms, float cpuMs = 0f, float gpuMs = 0f)
+        {
+            _playedSeconds += ms / MsPerSecond;
             _frameMs.Add(ms);
             if (cpuMs > 0f)
             {
@@ -235,17 +304,11 @@ namespace Game.Systems
             _recentMs[_recentHead] = ms;
             _recentCpuMs[_recentHead] = cpuMs;
             _recentGpuMs[_recentHead] = gpuMs;
-            _recentAt[_recentHead] = now;
+            _recentAt[_recentHead] = _playedSeconds;
             _recentHead = (_recentHead + 1) % RecentFrames;
             if (_recentCount < RecentFrames)
             {
                 _recentCount++;
-            }
-            _secondFrames++;
-            _secondSumMs += ms;
-            if (ms > _secondMaxMs)
-            {
-                _secondMaxMs = ms;
             }
         }
 
@@ -274,22 +337,22 @@ namespace Game.Systems
             _secondMaxMs = 0f;
         }
 
-        /// <summary>A histogram of the frame times in the last <see cref="RecentWindow"/> seconds before <paramref name="now"/>.</summary>
-        internal Histogram RecentFrameMs(float now) => Recent(_recentMs, now);
+        /// <summary>A histogram of the frame times in the last <see cref="RecentWindow"/> seconds of play.</summary>
+        internal Histogram RecentFrameMs() => Recent(_recentMs);
 
-        /// <summary>The CPU's times in the last <see cref="RecentWindow"/> seconds, those reported.</summary>
-        internal Histogram RecentCpuMs(float now) => Recent(_recentCpuMs, now);
+        /// <summary>The CPU's times in the last <see cref="RecentWindow"/> seconds of play, those reported.</summary>
+        internal Histogram RecentCpuMs() => Recent(_recentCpuMs);
 
-        /// <summary>The GPU's times in the last <see cref="RecentWindow"/> seconds, those reported.</summary>
-        internal Histogram RecentGpuMs(float now) => Recent(_recentGpuMs, now);
+        /// <summary>The GPU's times in the last <see cref="RecentWindow"/> seconds of play, those reported.</summary>
+        internal Histogram RecentGpuMs() => Recent(_recentGpuMs);
 
-        private Histogram Recent(float[] ring, float now)
+        private Histogram Recent(float[] ring)
         {
             var recent = new Histogram(FrameBins, FrameBinMs);
             for (int i = 0; i < _recentCount; i++)
             {
                 int idx = (_recentHead - 1 - i + RecentFrames) % RecentFrames;
-                if (now - _recentAt[idx] > RecentWindow)
+                if (_playedSeconds - _recentAt[idx] > RecentWindow)
                 {
                     break;
                 }

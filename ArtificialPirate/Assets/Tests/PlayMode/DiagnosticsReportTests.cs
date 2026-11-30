@@ -12,7 +12,8 @@ namespace Game.Tests.PlayMode
 
     /// <summary>
     /// The diagnostics recorder in the running game: after a few seconds of play its report has the
-    /// header, statistics with frames and memory, and the boot's log lines. With REPORT_OUT set it
+    /// header, statistics of the frames of play with the boot, the menu, the load and the settling
+    /// time left out, memory, and the boot's log lines. With REPORT_OUT set it
     /// writes the report there, to read a real one without a phone.
     /// </summary>
     public sealed class DiagnosticsReportTests
@@ -48,6 +49,11 @@ namespace Game.Tests.PlayMode
             {
                 yield return null;
             }
+            float settled = Time.realtimeSinceStartup + DiagnosticsRecorder.SettleSeconds;
+            while (Time.realtimeSinceStartup < settled)
+            {
+                yield return null;
+            }
             for (int i = 0; i < PlayFrames; i++)
             {
                 yield return null;
@@ -64,7 +70,9 @@ namespace Game.Tests.PlayMode
             }
 
             StringAssert.Contains(Application.productName, report.Split('\n')[0]);
-            Assert.That(recorder.FrameMs.Count, Is.GreaterThan(PlayFrames - 1), "every frame counted");
+            Assert.That(recorder.FrameMs.Count, Is.GreaterThan(PlayFrames - 1), "every frame of play past the settling time counted");
+            Assert.That(recorder.NotPlayingSeconds, Is.GreaterThan(0.0), "the boot, the menu and the load left out");
+            Assert.That(recorder.SettlingSeconds, Is.GreaterThan(0.0), "the first second of play left out");
             Assert.That(recorder.MemoryMb.Count, Is.GreaterThan(1), "memory sampled once a second");
             StringAssert.Contains("frame ms", report);
             StringAssert.Contains("memory MB", report);

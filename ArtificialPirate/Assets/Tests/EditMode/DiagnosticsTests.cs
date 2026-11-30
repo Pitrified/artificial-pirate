@@ -116,7 +116,7 @@ namespace Game.Tests.EditMode
                 recorder.UseBuild(build);
                 for (int i = 0; i < 120; i++)
                 {
-                    recorder.RecordFrame(16f + i % 5, Time.realtimeSinceStartup);
+                    recorder.RecordFrame(16f + i % 5);
                 }
                 recorder.RecordSecond(Time.realtimeSinceStartup, 300f, 40f);
                 recorder.Problems.Add("Exception", "InvalidOperationException: boom", "at X.Y ()\n", 2f);
@@ -128,8 +128,8 @@ namespace Game.Tests.EditMode
                 StringAssert.Contains("dev abc1234 built 2026-11-18T03:00:00Z", lines[0]);
                 StringAssert.Contains("(7)", lines[0]);
 
-                int stats = report.IndexOf("stats session: 120 frames", StringComparison.Ordinal);
-                int recent = report.IndexOf("stats last 60 s", StringComparison.Ordinal);
+                int stats = report.IndexOf("stats play: 120 frames over 2.2 s played", StringComparison.Ordinal);
+                int recent = report.IndexOf("stats last 60 s of play", StringComparison.Ordinal);
                 int problems = report.IndexOf("problems: 1 distinct", StringComparison.Ordinal);
                 int log = report.IndexOf("log: last 1 lines", StringComparison.Ordinal);
                 Assert.That(stats, Is.GreaterThan(0), "session statistics");
@@ -157,10 +157,9 @@ namespace Game.Tests.EditMode
             try
             {
                 var recorder = go.AddComponent<DiagnosticsRecorder>();
-                float now = Time.realtimeSinceStartup;
                 for (int i = 0; i < 60; i++)
                 {
-                    recorder.RecordFrame(16.7f, now, cpuMs: 0f, gpuMs: 0f);
+                    recorder.RecordFrame(16.7f, cpuMs: 0f, gpuMs: 0f);
                 }
                 string none = recorder.BuildReport(detailed: false);
                 StringAssert.Contains("cpu ms        not reported by this device", none);
@@ -168,15 +167,100 @@ namespace Game.Tests.EditMode
 
                 for (int i = 0; i < 60; i++)
                 {
-                    recorder.RecordFrame(16.7f, now, cpuMs: 6f, gpuMs: 9f);
+                    recorder.RecordFrame(16.7f, cpuMs: 6f, gpuMs: 9f);
                 }
                 Assert.AreEqual(60, recorder.CpuMs.Count, "only the frames with a time");
                 Assert.AreEqual(9f, recorder.GpuMs.Quantile(0.5f), 0.5f);
-                Assert.AreEqual(60, recorder.RecentGpuMs(now).Count, "the last minute too");
+                Assert.AreEqual(60, recorder.RecentGpuMs().Count, "the last minute too");
                 string report = recorder.BuildReport(detailed: false);
                 StringAssert.DoesNotContain("not reported", report);
                 StringAssert.Contains("cpu ms", report);
                 StringAssert.Contains("gpu ms", report);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void Frames_Count_OnlyWhilePlayed_PastTheSettlingTime()
+        {
+            var go = new GameObject("Recorder");
+            try
+            {
+                var recorder = go.AddComponent<DiagnosticsRecorder>();
+                Assert.IsFalse(recorder.TakeFrame(400f, 5f), "the menu's load");
+
+                recorder.SetPlaying(true, 10f);
+                Assert.IsFalse(recorder.TakeFrame(300f, 10.5f, cpuMs: 1083257f, gpuMs: 0.2f), "the Game scene's load, settling");
+                Assert.IsTrue(recorder.TakeFrame(16.7f, 10f + DiagnosticsRecorder.SettleSeconds, cpuMs: 15f, gpuMs: 12f), "settled");
+
+                recorder.SetPlaying(false, 12f);
+                Assert.IsFalse(recorder.TakeFrame(133f, 12.1f), "building the report on the pause screen");
+
+                Assert.AreEqual(1, recorder.FrameMs.Count);
+                Assert.AreEqual(15f, recorder.CpuMs.Max, "no timing from the load");
+                Assert.AreEqual(12f, recorder.GpuMs.Min, "no timing from the load");
+                Assert.AreEqual(0, recorder.SlowFrames, "loads and screens are not slow frames of play");
+                Assert.AreEqual(0.0167, recorder.PlayedSeconds, 1e-4);
+                Assert.AreEqual(0.533, recorder.NotPlayingSeconds, 1e-4);
+                Assert.AreEqual(0.3, recorder.SettlingSeconds, 1e-4);
+                StringAssert.Contains("left out 0.5 s not playing", recorder.BuildReport(detailed: false));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void LastMinute_IsOfPlay_NotOfTheTimeAway()
+        {
+            var go = new GameObject("Recorder");
+            try
+            {
+                var recorder = go.AddComponent<DiagnosticsRecorder>();
+                recorder.SetPlaying(true, 0f);
+                for (int i = 0; i < 100; i++)
+                {
+                    recorder.TakeFrame(16.7f, DiagnosticsRecorder.SettleSeconds + i * 0.0167f);
+                }
+                recorder.SetPlaying(false, 10f);
+                recorder.TakeFrame(600000f, 610f);
+
+                Assert.AreEqual(100, recorder.RecentFrameMs().Count, "ten minutes paused leave the last minute of play in place");
+                Assert.AreEqual(16.7f, recorder.RecentFrameMs().Max, 1e-3f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void Rows_KeepAValueWiderThanItsColumn_ApartFromTheOneBefore()
+        {
+            var go = new GameObject("Recorder");
+            try
+            {
+                var recorder = go.AddComponent<DiagnosticsRecorder>();
+                for (int i = 0; i < 99; i++)
+                {
+                    recorder.RecordFrame(16.8f, cpuMs: 18.8f);
+                }
+                recorder.RecordFrame(16.8f, cpuMs: 1083257f);
+
+                foreach (string line in recorder.BuildReport(detailed: false).Split('\n'))
+                {
+                    if (line.StartsWith("cpu ms", StringComparison.Ordinal))
+                    {
+                        StringAssert.EndsWith(" 1083257.0", line);
+                        Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(line, @"\.\d\d"), "two values joined: " + line);
+                        return;
+                    }
+                }
+                Assert.Fail("no cpu ms row");
             }
             finally
             {

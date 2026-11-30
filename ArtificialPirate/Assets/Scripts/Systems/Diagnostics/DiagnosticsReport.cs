@@ -15,14 +15,17 @@ namespace Game.Systems
     {
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+        /// <summary>The width a statistic's value is padded to, after the space before it.</summary>
+        private const int ValueWidth = 6;
+
         /// <summary>The full report from a recorder, with the log ring and the device's description.</summary>
         public static string Build(DiagnosticsRecorder recorder, bool detailed)
         {
             var sb = new StringBuilder(8 * 1024);
             AppendHeader(sb, recorder.Build);
             sb.Append('\n');
-            float now = Time.realtimeSinceStartup;
-            AppendStats(sb, "session", recorder.FrameMs, recorder.CpuMs, recorder.GpuMs, recorder.MemoryMb, recorder.HeapMb, now);
+            AppendStats(sb, "play", " over " + F1((float)recorder.PlayedSeconds) + " s played",
+                recorder.FrameMs, recorder.CpuMs, recorder.GpuMs, recorder.MemoryMb, recorder.HeapMb);
             Histogram gc = recorder.GcAllocKb;
             if (gc.Count > 0)
             {
@@ -31,7 +34,9 @@ namespace Game.Systems
             sb.Append("gc ").Append(recorder.GcCollections).Append(" collections | slow frames (over 33 ms) ")
               .Append(recorder.SlowFrames)
               .Append(" (").Append(Percent(recorder.SlowFrames, recorder.FrameMs.Count)).Append(")\n");
-            AppendStats(sb, "last 60 s", recorder.RecentFrameMs(now), recorder.RecentCpuMs(now), recorder.RecentGpuMs(now), null, null, now);
+            sb.Append("left out ").Append(F1((float)recorder.NotPlayingSeconds)).Append(" s not playing (menu, loads, paused, background), ")
+              .Append(F1((float)recorder.SettlingSeconds)).Append(" s settling after a load or resume\n");
+            AppendStats(sb, "last 60 s of play", "", recorder.RecentFrameMs(), recorder.RecentCpuMs(), recorder.RecentGpuMs(), null, null);
             sb.Append('\n');
             AppendProblems(sb, recorder.Problems);
             sb.Append('\n');
@@ -80,21 +85,16 @@ namespace Game.Systems
         }
 
         /// <summary>
-        /// A statistics block: frames and the time it covers, then a row per metric of min, p05,
-        /// median, mean, p95, max. Frame rate is read off the frame times (its p05 is 1000 over the
-        /// frame time's p95). The CPU's and GPU's times on a frame show how much of it they use while
-        /// the frame rate is capped; a device that does not report them says so. Memory rows are
-        /// left out when null.
+        /// A statistics block: frames and the time it covers (<paramref name="span"/>), then a row per
+        /// metric of min, p05, median, mean, p95, max. Frame rate is read off the frame times (its p05
+        /// is 1000 over the frame time's p95). The CPU's and GPU's times on a frame show how much of it
+        /// they use while the frame rate is capped; a device that does not report them says so. Memory
+        /// rows are left out when null.
         /// </summary>
-        internal static void AppendStats(StringBuilder sb, string title, Histogram frameMs, Histogram cpuMs, Histogram gpuMs,
-            Histogram memoryMb, Histogram heapMb, float now)
+        internal static void AppendStats(StringBuilder sb, string title, string span, Histogram frameMs, Histogram cpuMs, Histogram gpuMs,
+            Histogram memoryMb, Histogram heapMb)
         {
-            sb.Append("stats ").Append(title).Append(": ").Append(frameMs.Count).Append(" frames");
-            if (title == "session")
-            {
-                sb.Append(" over ").Append(F1(now)).Append(" s");
-            }
-            sb.Append('\n');
+            sb.Append("stats ").Append(title).Append(": ").Append(frameMs.Count).Append(" frames").Append(span).Append('\n');
             sb.Append("               min    p05    p50   mean    p95    max\n");
             if (frameMs.Count == 0)
             {
@@ -173,7 +173,8 @@ namespace Game.Systems
             sb.Append(name.PadRight(12));
             foreach (float v in new[] { min, p05, p50, mean, p95, max })
             {
-                sb.Append(F1(v).PadLeft(7));
+                // A space before each value, so one wider than its column pushes the row out rather than joining the one before.
+                sb.Append(' ').Append(F1(v).PadLeft(ValueWidth));
             }
             sb.Append('\n');
         }
