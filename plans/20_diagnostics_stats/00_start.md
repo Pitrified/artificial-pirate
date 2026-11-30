@@ -1,6 +1,6 @@
 ---
-status: in progress
-priority: 1
+status: done
+priority: 0
 description: |
   The diagnostics report's statistics mix the menu, the paused game, loads and time in the background
   into the frame, CPU and GPU numbers, so every phone run needs a reading caveat; count only the game being played.

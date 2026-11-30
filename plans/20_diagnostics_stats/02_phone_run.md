@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 2 - Phone run
@@ -23,3 +23,8 @@ Context: [`00_start.md`](00_start.md), depends on [`01_play_only_stats.md`](01_p
 
 - The report reads with no caveat, or what is left is a new step.
 - `docs/systems/logging.md` matches what the report shows.
+
+## What the implementation found
+
+- Three reports from one session: play only in the statistics (60 frames a second of play, no load-sized max, cpu max 35.6 ms), no frame under 8.4 ms (no 0.0 ms frame left), and 524 s in the background added to "left out" with the play numbers unchanged.
+- Memory rose from about 156 to 188 MB when a second game started, and stayed, as in four earlier reports; not this folder's, put on the spec's Next list.
