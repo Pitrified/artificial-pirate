@@ -144,10 +144,80 @@ def standing() -> dict[str, Vector]:
     return joints
 
 
+def _arms(joints: dict[str, Vector], elbow: tuple, wrist: tuple, fingers: tuple) -> dict[str, Vector]:
+    """Both arms set alike, mirrored: each point given for the right arm (x to his right)."""
+    for name, s in (("r", 1.0), ("l", -1.0)):
+        for joint, (x, y, z) in (("elbow", elbow), ("wrist", wrist), ("fingers", fingers)):
+            joints[f"{joint}_{name}"] = Vector((s * x, y, z))
+    return joints
+
+
+def _lean(joints: dict[str, Vector], names: tuple[str, ...], pivot: Vector, degrees: float) -> dict[str, Vector]:
+    """Turns the named joints about the pivot, about his x axis: forward for a positive angle."""
+    a = math.radians(degrees)
+    for name in names:
+        d = joints[name] - pivot
+        joints[name] = pivot + Vector((d.x, d.y * math.cos(a) + d.z * math.sin(a), -d.y * math.sin(a) + d.z * math.cos(a)))
+    return joints
+
+
+UPPER = ("waist", "chest", "shoulders", "neck", "chin", "shoulder_r", "shoulder_l", "elbow_r", "elbow_l",
+         "wrist_r", "wrist_l", "fingers_r", "fingers_l")
+
+
+def hands_on_hips() -> dict[str, Vector]:
+    """Standing, elbows out, hands on his hips."""
+    return _arms(standing(), (0.33, -0.03, 1.13), (0.19, 0.02, 0.99), (0.13, 0.05, 0.95))
+
+
+def arms_crossed() -> dict[str, Vector]:
+    """Standing, the forearms folded across his chest."""
+    j = standing()
+    for name, s in (("r", 1.0), ("l", -1.0)):
+        j[f"elbow_{name}"] = Vector((s * 0.2, 0.09, 1.13))
+        j[f"wrist_{name}"] = Vector((-s * 0.06, 0.17, 1.2 + s * 0.02))
+        j[f"fingers_{name}"] = Vector((-s * 0.17, 0.15, 1.22 + s * 0.02))
+    return j
+
+
+def hauling() -> dict[str, Vector]:
+    """Feet apart, one ahead, leaning back on a line he holds ahead of him at his chest, hand over hand."""
+    j = standing()
+    j["knee_r"], j["ankle_r"] = Vector((0.11, 0.22, 0.48)), Vector((0.11, 0.3, 0.07))
+    j["knee_l"], j["ankle_l"] = Vector((-0.1, -0.08, 0.47)), Vector((-0.1, -0.25, 0.07))
+    for name, s, z in (("r", 1.0, 1.24), ("l", -1.0, 1.12)):
+        j[f"elbow_{name}"] = Vector((s * 0.2, 0.2, 1.12))
+        j[f"wrist_{name}"] = Vector((s * 0.04, 0.42, z))
+        j[f"fingers_{name}"] = Vector((0.0, 0.5, z + 0.06))
+    return _lean(j, UPPER, j["pelvis"], -18.0)
+
+
+def kneeling() -> dict[str, Vector]:
+    """Down on his left knee, the right foot planted ahead, leaning in with both hands forward and low:
+    a gun's crew at the breech."""
+    drop = 0.36
+    j = standing()
+    for name in ("crotch", "pelvis", "hip_r", "hip_l", *UPPER):
+        j[name] = j[name] - Vector((0.0, 0.0, drop))
+    j["knee_r"], j["ankle_r"] = Vector((0.11, 0.33, 0.5)), Vector((0.11, 0.3, 0.07))
+    j["knee_l"], j["ankle_l"] = Vector((-0.1, 0.02, 0.08)), Vector((-0.1, -0.4, 0.1))
+    j = _arms(j, (0.2, 0.15, 0.78), (0.14, 0.42, 0.66), (0.12, 0.55, 0.62))
+    return _lean(j, UPPER, j["pelvis"], 22.0)
+
+
+def on_yard() -> dict[str, Vector]:
+    """Standing on a footrope, his chest at the yard ahead of him and his forearms over it."""
+    return _arms(standing(), (0.25, 0.18, 1.22), (0.18, 0.42, 1.32), (0.15, 0.55, 1.33))
+
+
+POSES = {"stand": standing, "hips": hands_on_hips, "arms_crossed": arms_crossed, "haul": hauling,
+         "kneel": kneeling, "yard": on_yard}
+
+
 def figure(parts: MeshParts, foot: Vector, facing: Vector, dress: Dress,
-           joints: dict[str, Vector] | None = None) -> None:
+           joints: dict[str, Vector] | None = None) -> dict[str, Vector]:
     """A sailor standing at foot and facing the horizontal direction given, in the pose's joints
-    (standing if none)."""
+    (standing if none); returns the joints where they now are."""
     ahead = Vector((facing.x, facing.y, 0.0)).normalized()
     right = ahead.cross(UP)
 
@@ -199,6 +269,7 @@ def figure(parts: MeshParts, foot: Vector, facing: Vector, dress: Dress,
               [skin], ahead, HAND_SIDES)
     _limb(parts, [j["shoulders"], j["chin"] + UP * HEAD[1][0]], [NECK, NECK], [skin], right, caps=False)
     _head(parts, j["chin"], ahead, right, dress)
+    return j
 
 
 def _head(parts: MeshParts, chin: Vector, ahead: Vector, right: Vector, dress: Dress) -> None:

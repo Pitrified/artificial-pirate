@@ -70,7 +70,7 @@ def build(params: dict) -> None:
     hull.hull(body, params)
     hull.rudder(body, params)
     fittings.fit(body, params)
-    props.place(body, params)
+    sailors = props.place(body, params)
     rig.bowsprit_pole(body, params)
     standing = [MeshParts() for _ in masts]
     rig.standing(standing, masts)
@@ -79,6 +79,7 @@ def build(params: dict) -> None:
     for gun, barrel, trunnions in props.barrels(params):
         made(f"{name}{gun}", barrel, origin=trunnions)
     standing_ropes = body.ropes + [rope for parts in standing for rope in parts.ropes]
+    props.crew_clearance(name, body, sailors, standing + [barrel for _, barrel, _ in props.barrels(params)])
 
     tallest = max(range(len(masts)), key=lambda i: masts[i].head.z)
     head = masts[tallest].head

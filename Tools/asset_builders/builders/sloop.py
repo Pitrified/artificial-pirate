@@ -45,7 +45,8 @@ PARAMS = {
     "gun_ports": {"count": 6, "from": 0.2, "to": 0.75, "above_deck": 0.55, "size": 0.5},
     "stern_windows": 3,
     "deck": {"hatches": [[0.45, 2.0, 1.6], [0.82, 1.2, 1.2]], "companionway": 0, "helm": "tiller"},
-    "crew": [[0.12, 0.0], [0.5, 0.5], [0.62, -0.4], [0.85, 0.2]],
+    "crew": [[0.26, 0.15, "hips"], [0.5, 0.5, "haul"], [0.62, -0.4, "arms_crossed"], [0.9, 0.3]],
+    "gun_crews": 2,
     "preview_rgb": {
         "HullBottom": [0.05, 0.05, 0.05],
         "Topsides": [0.85, 0.82, 0.74],

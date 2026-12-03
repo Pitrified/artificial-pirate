@@ -8,24 +8,27 @@ from __future__ import annotations
 
 from mathutils import Vector
 
-from builders.ship.figure import dress_for, figure
+from builders.ship.figure import POSES, dress_for, figure
 from builders.ship.mesh import MeshParts, make_object
 from builders.village import preview_material
 
 PARAMS = {
     "count": 3,          # sailors in the row
     "first": 0,          # the first one's number in a crew, so any of them can be shown
+    "poses": "stand",    # comma separated, from builders/ship/figure.py POSES, taken in turn along the row
     "spacing": 0.8,      # m between them
 }
 
 
 def _row(params: dict) -> list[MeshParts]:
     made = []
+    poses = params["poses"].split(",")
     for i in range(params["count"]):
         parts = MeshParts()
         x = (i - (params["count"] - 1) / 2) * params["spacing"]
         # make_object turns the parts half round, so facing +Y here faces the viewer at -Y.
-        figure(parts, Vector((x, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), dress_for(params["first"] + i))
+        pose = POSES[poses[i % len(poses)]]()
+        figure(parts, Vector((x, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), dress_for(params["first"] + i), pose)
         made.append(parts)
     return made
 
