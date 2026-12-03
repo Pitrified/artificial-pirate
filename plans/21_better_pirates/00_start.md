@@ -26,7 +26,7 @@ The user, 2026-11-30: "Ok next folder better pirates", then: "I meant better pir
 - The helm view puts the eye where the helmsman stands (`helm_eye`, 1.7 m over the deck, behind the wheel or beside the tiller), so the nearest figures are 2 to 10 m away and fill a good part of the screen.
 - Captures of the helm view on 2026-11-30 (seed 7, Mobile quality, the giant and the brig): the figures read as dark posts with a hat. The nearest on the brig is a box body under a flat brim; the shirts' colours barely show, partly because the sails shade the deck and the figures are seen against the light. Whether the colours land as the palette means is checked in phase 1.
 - `docs/building_assets.md`: models are built in code (Blender, run headless), probed with Cycles beside a reference photograph or drawing (`--reference`), and judged by their main proportions; outside assets only under the licences it lists (CC0, CC BY).
-- The budget (`docs/building_assets.md` §6) is the phone's frame time; counts are guides. A prop seen at a few metres runs to a few hundred or a couple of thousand triangles.
+- The cost (`docs/building_assets.md` §6) is judged on the phone's frame time once the model looks right; no triangle count is a target.
 
 ## What "better" could cover
 

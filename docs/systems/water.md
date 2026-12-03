@@ -79,7 +79,7 @@ Measured in the sample scene with `SceneCapture -captureBudget` (renderers in vi
 | Over the bay | 49.0 k | 16 |
 | Above the island, nearly everything | 63.7 k | 39 |
 
-Against `docs/performance-budget.md`: 150 k triangles and 80 draws. The water grid is 35.3 k of it (a core of 128 x 128 quads of 2 m, so the shortest wave should stay at 3 m or more, and 1 280 coarse quads around it). On the GPU per frame: one 256x256 ripple step (RGBA half: height, height a step ago, foam), the surface's fragment work (five texture reads, a handful of sin/cos in the vertex stage). The device run is what settles it.
+The water grid is 35.3 k triangles (a core of 128 x 128 quads of 2 m, so the shortest wave should stay at 3 m or more, and 1 280 coarse quads around it). On the GPU per frame: one 256x256 ripple step (RGBA half: height, height a step ago, foam), the surface's fragment work (five texture reads, a handful of sin/cos in the vertex stage). The device run is what settles it.
 
 ---
 

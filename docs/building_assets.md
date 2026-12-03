@@ -43,7 +43,7 @@ uv run --no-sync python build.py barrel --no-fbx --probe out.png --view 0 5   # 
 uv run --no-sync python build.py barrel --set hoop_width=0.05 --no-fbx --probe out.png
 ```
 
-`build.py` prints the triangles, slots and size for the budget. The probe renders the model alone with Cycles on the GPU: one sun, a uniform sky, a grey ground, framed from its bounds; `--reference` writes the photograph beside it.
+`build.py` prints the triangles, slots and size. The probe renders the model alone with Cycles on the GPU: one sun, a uniform sky, a grey ground, framed from its bounds; `--reference` writes the photograph beside it.
 The FBX is written for Unity (Y up, units applied, axis change baked) and **byte-identical on a rebuild**, so git shows only real changes.
 
 ### Families of objects: ships
@@ -130,7 +130,7 @@ One class of change per pass, numbered `r<N>` in a scratch folder, never over a 
 
 ## 6. Budget
 
-The cost is the phone's frame time (`docs/performance-budget.md`): its counts of triangles and draw calls are unmeasured starting guesses, where to look when a frame costs too much, not a stop condition. Each material slot is a draw call per instance; a few hundred to a couple of thousand triangles is right for a prop seen at a few metres. The barrel: 1978 triangles, three slots. The crate: 72 triangles, one slot.
+A model is made to look right first; its cost is then judged on the phone, by the frame time (`docs/performance-budget.md`), against a run from before it. No triangle count is a target. Each material slot is a draw call per instance.
 
 ## 7. Pitfalls seen here
 

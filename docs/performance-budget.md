@@ -32,7 +32,6 @@ A change that adds detail is judged by those rows on the phone against a run fro
 | ----------------------- | --------------------- | ------------------------ |
 | SetPass calls           | ≤ 30                  | URP batching + SRP batcher |
 | Draw calls              | ≤ 80                  |                          |
-| Tris on screen          | ≤ 150 k               | About 148k with both giants in view held 60 fps at GPU p50 12.8 ms |
 | Real-time lights        | 1 directional         | No additional realtime   |
 | Real-time shadows       | Main light only, hard, one cascade, 50 m | On for the ships' detail; the cost on the phone is still to measure |
 | Post-processing         | None / minimal        | Color grading at most    |
