@@ -14,6 +14,7 @@ from builders.village import preview_material
 
 PARAMS = {
     "count": 3,          # sailors in the row
+    "first": 0,          # the first one's number in a crew, so any of them can be shown
     "spacing": 0.8,      # m between them
 }
 
@@ -24,7 +25,7 @@ def _row(params: dict) -> list[MeshParts]:
         parts = MeshParts()
         x = (i - (params["count"] - 1) / 2) * params["spacing"]
         # make_object turns the parts half round, so facing +Y here faces the viewer at -Y.
-        figure(parts, Vector((x, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), dress_for(i))
+        figure(parts, Vector((x, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), dress_for(params["first"] + i))
         made.append(parts)
     return made
 

@@ -35,6 +35,17 @@ COLOURS: dict[str, tuple[float, float, float]] = {
     # The fort (builders/fort.py), after the village's stone.
     "stone_pale": (0.66, 0.63, 0.56),
     "stone_dark": (0.36, 0.34, 0.31),
+    # The crew's dress (builders/ship/figure.py), after period prints of sailors and Pyle's pirates.
+    "skin_mid": (0.64, 0.45, 0.32),
+    "hair_dark": (0.12, 0.09, 0.07),
+    "hair_brown": (0.32, 0.20, 0.11),
+    "hair_fair": (0.62, 0.48, 0.28),
+    "waistcoat_yellow": (0.78, 0.62, 0.28),
+    "coat_brown": (0.36, 0.23, 0.14),
+    "coat_navy": (0.10, 0.13, 0.24),
+    "leather": (0.24, 0.15, 0.08),
+    "cap_grey": (0.42, 0.42, 0.44),
+    "straw": (0.76, 0.66, 0.42),
 }
 
 
