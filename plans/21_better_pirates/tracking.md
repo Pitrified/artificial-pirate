@@ -14,7 +14,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase                          | Plan                                         | Status  |
 | -- | ------------------------------ | -------------------------------------------- | ------- |
-| 1  | References and the figure      | [`01_figure.md`](01_figure.md)               | planned |
+| 1  | References and the figure      | [`01_figure.md`](01_figure.md)               | done    |
 | 2  | Pirate dress                   | [`02_dress.md`](02_dress.md)                 | planned |
 | 3  | Poses by place                 | [`03_poses.md`](03_poses.md)                 | planned |
 | 4  | Ships, captures and phone run  | [`04_ships_and_phone.md`](04_ships_and_phone.md) | planned |
@@ -28,3 +28,5 @@ Append-only. Newest at the bottom.
 - 2026-11-30 : bootstrapped from the user's request (first read as pirate ships' behaviour, set aside by the user); read `props.py`, the four types' crew lists and `docs/building_assets.md`; helm-view captures of the giant and the brig, seed 7, Mobile quality: the crew read as dark posts with a hat.
 - 2026-12-03 : Q1-Q4 answered as recommended; Q2 with a note, more detail on the nearest figures deferred. Phases 1-4 drafted.
 - 2026-12-03 : the user's go, with the usual loop; phases planned.
+- 2026-12-03 : phase 1 review: the probe needs no new export path (a probe-only builder over the ship package's figure, with the village's palette preview); the Palette material and texture are plain (URP Lit, white, point filtered, no mipmaps), so dark figures were not the material.
+- 2026-12-03 : phase 1 - the sailor over a skeleton of joints, 415 triangles, from Rowlandson's seaman; the four ships rebuilt. Hull objects before -> after: sloop 8620 -> 9768, brig 12876 -> 14598, frigate 13952 -> 17970, giant 23068 -> 29669; the giant's anchored masts 6732 -> 11324 and 6632 -> 11224 (yard sailors). The triangle guide in the docs was removed on the user's word (commits 90237d5, 5a6d20e): counts are facts, the phone judges. Gates: spec PASS, compile 0/0, EditMode 369/369, PlayMode 35/35 (a first run hung in the compile step and was killed). Helm captures: frame 0 is lit wrong on every run, the cause of the 11-30 "dark posts"; at 2.5 s the crew read as people in their colours. Commit 8b0e3b4.

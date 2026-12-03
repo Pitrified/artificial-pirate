@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 1 - References and the figure
@@ -35,3 +35,10 @@ Context: [`00_start.md`](00_start.md), Decisions.
 - `Tools/gates.sh all` green (the models are rebuilt, so `BuiltModelTests` runs on them).
 
 ## What the implementation found
+
+- References: a subagent searched Commons, 11 public-domain candidates on a contact sheet; kept Rowlandson's seaman (about 1799) for the build and Pyle's pirate captain (before 1911) for phase 2's dress, in `Tools/asset_builders/references/crew/`, with their credits.
+- What right looks like, from the seaman: the legs half the height; the head about an eighth; shoulders narrow and sloped, the arms close to the body; the hands at mid-thigh; slops wider at the foot than at the knee; low small shoes.
+- The figure is `builders/ship/figure.py`: a pose is a dict of joints in the sailor's frame, the body a loft of eight-sided sections through crotch, hips, waist, chest, shoulders and neck, the limbs six-sided tubes through their joints, a lofted head with a nose, box shoes and a hat; 415 triangles. `builders/sailor.py` shows a row of them in the probe (`--no-fbx`). Two passes against the reference: wider trousers, then narrower shoulders, slops and smaller shoes.
+- The colours: the "dark posts" of the 11-30 captures were the capture's first frame, lit before the ambient light and the shadows settle (black sails, grey deck, figures as silhouettes, differing per run, the old models too). On a frame 2.5 s in, the shirts, faces and hats read as the palette means. `docs/headless-unity.md` has it as a pitfall; captures are judged on a later frame from here on.
+- The first gates run hung: the compile step's Unity opened the project and never quit (8.5 h, no error in its log); killed, the rerun passed.
+- Unity's import of the giant logs one self-intersecting polygon, discarded. Not the crew: a check of the faces' outlines finds the same degenerate quads (a corner repeated) in the giant's hull and fittings at the commit before this folder. Left as it is, outside this folder.
