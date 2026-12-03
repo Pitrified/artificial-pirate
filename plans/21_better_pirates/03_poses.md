@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 3 - Poses by place
@@ -39,3 +39,10 @@ Context: [`00_start.md`](00_start.md), Q3; depends on [`01_figure.md`](01_figure
 - `Tools/gates.sh all` green.
 
 ## What the implementation found
+
+- Poses are functions over the standing joints: hands on hips, arms crossed, hauling (feet apart, the upper body turned back 18 degrees about the pelvis), kneeling (dropped 0.36 m onto the left knee, leaning in 22 degrees, hands low ahead) and on a yard (forearms over it). `figure()` returns the joints where they ended up, so the haul line runs through the hands without a second build.
+- Facing: a hauler faces his side; a sailor out past 0.3 of the half beam faces the sea on every other place, the rest face aft toward the helm, so the helm view sees faces and profiles.
+- Gun crews: only the sloop and the brig have open rows (rows with `above_deck`); the frigate's and the giant's guns are covered below, so no `gun_crews` key there. The sloop has 2, the brig 3, kneeling 0.65 m beside the carriage's middle and 0.55 m inboard of the trunnions.
+- The clearance check (`props.crew_clearance`, printed on every build) found four sailors standing in the ship on the old lists: on the forward hatch of the sloop, the brig and the frigate, and inside the sloop's aft carriage; all moved, 0 on every type. It tests the ship's other vertices (hull, fittings, carriages, masts, barrels) within 0.2 m of the feet, 0.2 to 1.5 m up; a part with no vertex inside that cylinder (a long flat face) would pass it, which no fitting on deck has.
+- The helm captures showed a sailor moved to the sloop's t 0.26 standing nearly on the centreline, square in the tiller's view; moved out to the side (0.36, -0.45).
+- Hull objects: sloop 11119, brig 16547, frigate 19128, giant 31693 (the giant's anchored masts 12718 and 12554).
