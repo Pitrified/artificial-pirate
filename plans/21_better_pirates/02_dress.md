@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 2 - Pirate dress
@@ -35,3 +35,10 @@ Context: [`00_start.md`](00_start.md), "What better could cover" item 2; depends
 - `Tools/gates.sh all` green.
 
 ## What the implementation found
+
+- A `Dress` names each part (head, body, legs, sash, neckerchief, beard, feet) and its swatch; `dress_for(i)` picks each from its own list with a multiplicative hash of the sailor's number and a salt per part, so the parts do not cycle together. Boots only over breeches, bare feet only under slops.
+- Garments are lofts over the same joints: hair, bandana, knit cap and beard are shells over the head's rows; the tricorne a band from a ring round the crown out to three corners and three cocked sides, faced both ways; a coat's skirts an open loft from the waist down past the crotch; the legs' widths change with what is on them.
+- Ten swatches appended to the palette (a third skin, three hairs, a yellow waistcoat, brown and navy coats, leather, grey cap, straw), so every older UV stays; `T_Palette.png` rewritten by `textures.py palette`.
+- Found on the way: a tube's end cap took its first band's colour, hidden until a shell had two colours; fixed.
+- 434 to 571 triangles a sailor. Hull objects: sloop 10098, brig 15107, frigate 19092, giant 31633; the giant's anchored masts 12718 and 12554.
+- The brig's helm capture: tricorne, bandana and neckerchiefs read at a few metres; the two figures nearest the helm sit at the screen's edges, cut in half, which phase 3's placement takes up.
