@@ -17,7 +17,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 1  | References and the figure      | [`01_figure.md`](01_figure.md)               | done    |
 | 2  | Pirate dress                   | [`02_dress.md`](02_dress.md)                 | done        |
 | 3  | Poses by place                 | [`03_poses.md`](03_poses.md)                 | done        |
-| 4  | Ships, captures and phone run  | [`04_ships_and_phone.md`](04_ships_and_phone.md) | planned |
+| 4  | Ships, captures and phone run  | [`04_ships_and_phone.md`](04_ships_and_phone.md) | in progress |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -34,3 +34,4 @@ Append-only. Newest at the bottom.
 - 2026-12-03 : phase 2 - the crew dressed, mixed per sailor (tricorne, round hat, bandana, knit cap or hair with a queue; shirt, waistcoat or coat; sash, neckerchief, beard; slops, breeches and stockings, or boots); ten palette swatches; 434 to 571 triangles a sailor. Gates: spec PASS, compile 0/0, EditMode 369/369, PlayMode 35/35. Brig helm capture at 2.5 s reads as a pirate crew. Commit 692779f.
 - 2026-12-03 : phase 3 review: carriages stand only under open, armed ports (`props.cannons`), along the ship, so a gun crew kneels beside the breech between two carriages; no registry of deck obstacles exists, so the check is geometric: nothing of the ship's other parts (hull, fittings, carriages, masts, barrels) inside a figure's body, its vertices kept apart from the figures'; the two sailors beside the brig's wheel sit at the helm view's edges.
 - 2026-12-03 : phase 3 - poses (hands on hips, arms crossed, hauling with its line, kneeling at a gun, forearms over a yard), the crews posed by place on all four types, gun crews on the sloop (2) and the brig (3); the new clearance check found four sailors standing in hatches or a carriage on the old lists, moved, 0 everywhere. Helm captures of the four types; a sailor in the sloop's line of sight moved aside. Gates: spec PASS, compile 0/0, EditMode 369/369, PlayMode 35/35. Commits b3ffd23 and this one.
+- 2026-12-03 : phase 4 review: the four ships were rebuilt in each phase and their counts are in this log; left are the docs page, the APK from the commit and the phone run; no triangle count is weighed (the repo's rule since 5a6d20e), the phone's frame time against the 11-30 run is.
