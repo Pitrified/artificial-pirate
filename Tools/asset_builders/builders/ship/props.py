@@ -11,6 +11,7 @@ from __future__ import annotations
 from mathutils import Vector
 
 from builders.palette import swatch_uv
+from builders.ship.figure import dress_for, figure
 from builders.ship.fittings import Port, chase_port_centres, gun_port_centres
 from builders.ship.hull import bulwark_inner, deck_height, rail_height, transom_y
 from builders.ship.mesh import MeshParts, axis_box, oriented_box, pole, ring, rope
@@ -39,14 +40,12 @@ TRUCK_SIDES = 8
 AXLE = 0.12  # m, an axletree's side
 AXLE_IN = 0.15  # m, the axles in from the carriage's ends
 
-FIGURE_HEIGHT = 1.75
+AHEAD = Vector((0.0, 1.0, 0.0))  # toward the bow
 YARD_BEHIND = 0.5  # m: a sailor manning a yard stands this far aft of it
 YARD_FOOT_BELOW = 1.25  # m: his footrope under the yard
 YARD_CLEAR_OF_MAST = 1.5  # m, from the mast to the first sailor on a yard
 YARD_SPACING = 2.5  # m between sailors on a yard
 FOOTROPE = 0.05
-SHIRTS = ("shirt_white", "shirt_red", "shirt_blue")
-SKINS = ("skin", "skin_dark")
 
 LANTERN_POST = 1.0
 LANTERN = Vector((0.35, 0.35, 0.5))
@@ -173,24 +172,6 @@ def barrels(p: dict) -> list[tuple[str, MeshParts, Vector]]:
     return made
 
 
-def _figure(parts: MeshParts, foot: Vector, facing: float, shirt: str, skin: str) -> None:
-    """A standing sailor, about 1.75 m: legs, a body, arms hanging, a head and a hat."""
-    h = FIGURE_HEIGHT
-    trousers, hat = swatch_uv("trousers"), swatch_uv("hat")
-    for x in (-0.12, 0.12):
-        axis_box(parts, foot + Vector((x, 0.0, h * 0.25)), Vector((0.16, 0.18, h * 0.5)), "Palette", trousers)
-    hips, shoulders = foot + Vector((0.0, 0.0, h * 0.5)), foot + Vector((0.0, 0.0, h * 0.8))
-    pole(parts, hips, shoulders, 0.42, 0.5, 6, "Palette", uv=swatch_uv(shirt))
-    for x in (-0.3, 0.3):
-        hand = foot + Vector((x * 1.1, 0.06 * facing, h * 0.5))
-        pole(parts, shoulders + Vector((x, 0.0, -0.05)), hand, 0.13, 0.11, 4, "Palette", uv=swatch_uv(skin))
-    neck = shoulders + Vector((0.0, 0.0, 0.05))
-    pole(parts, neck, neck + Vector((0.0, 0.0, 0.25)), 0.24, 0.22, 6, "Palette", uv=swatch_uv(skin))
-    brim = neck + Vector((0.0, 0.0, 0.25))
-    pole(parts, brim, brim + Vector((0.0, 0.0, 0.05)), 0.42, 0.42, 6, "Palette", uv=hat)
-    pole(parts, brim, brim + Vector((0.0, 0.0, 0.16)), 0.26, 0.22, 6, "Palette", uv=hat)
-
-
 def man_yards(per_mast: list[MeshParts], p: dict, masts: list[Mast]) -> None:
     """At anchor, sailors along the lowest manned_yards yards of each mast, standing on footropes behind
     the yard with their chests at it, clear of the sail furled on and before it."""
@@ -207,14 +188,14 @@ def man_yards(per_mast: list[MeshParts], p: dict, masts: list[Mast]) -> None:
                 steps = int((half - YARD_CLEAR_OF_MAST) / YARD_SPACING)
                 for k in range(steps):
                     foot = centre.lerp(end, (YARD_CLEAR_OF_MAST + k * YARD_SPACING) / half) + back
-                    _figure(parts, foot, 1.0, SHIRTS[i % len(SHIRTS)], SKINS[i % len(SKINS)])
+                    figure(parts, foot, AHEAD, dress_for(i))
                     i += 1
 
 
 def crew(parts: MeshParts, p: dict) -> None:
     for i, (t, x) in enumerate(p.get("crew", [])):
         foot = Vector((x * bulwark_inner(p, t), _y(p, t), deck_height(p, t)))
-        _figure(parts, foot, 1.0 if i % 2 else -1.0, SHIRTS[i % len(SHIRTS)], SKINS[i % len(SKINS)])
+        figure(parts, foot, AHEAD if i % 2 else -AHEAD, dress_for(i))
 
 
 def lantern(parts: MeshParts, p: dict) -> None:
