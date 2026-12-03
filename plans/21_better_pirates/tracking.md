@@ -17,7 +17,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 1  | References and the figure      | [`01_figure.md`](01_figure.md)               | done    |
 | 2  | Pirate dress                   | [`02_dress.md`](02_dress.md)                 | done        |
 | 3  | Poses by place                 | [`03_poses.md`](03_poses.md)                 | done        |
-| 4  | Ships, captures and phone run  | [`04_ships_and_phone.md`](04_ships_and_phone.md) | in progress |
+| 4  | Ships, captures and phone run  | [`04_ships_and_phone.md`](04_ships_and_phone.md) | done |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -36,3 +36,4 @@ Append-only. Newest at the bottom.
 - 2026-12-03 : phase 3 - poses (hands on hips, arms crossed, hauling with its line, kneeling at a gun, forearms over a yard), the crews posed by place on all four types, gun crews on the sloop (2) and the brig (3); the new clearance check found four sailors standing in hatches or a carriage on the old lists, moved, 0 everywhere. Helm captures of the four types; a sailor in the sloop's line of sight moved aside. Gates: spec PASS, compile 0/0, EditMode 369/369, PlayMode 35/35. Commits b3ffd23 and this one.
 - 2026-12-03 : phase 4 review: the four ships were rebuilt in each phase and their counts are in this log; left are the docs page, the APK from the commit and the phone run; no triangle count is weighed (the repo's rule since 5a6d20e), the phone's frame time against the 11-30 run is.
 - 2026-12-03 : phase 4 - docs/building_assets.md describes the built crew (the exception to taking people), its poses, crew entries, gun crews and clearance; dev APK built from d5ae543 on a clean tree (81 MB, sha256 db8e62e3...). Waiting on the user's phone run.
+- 2026-12-03 : phase 4 - the user's phone run, Pixel 10 Pro, dev APK at d5ae543, the giant: 3352 frames over 55.9 s (helm, then chase and bird's eye), frame p95 16.8 ms, cpu p95 18.8 ms, GPU p50 3.3 ms, p95 8.8 ms, max 10.3 ms, 2 slow frames, 0 problems. Not comparable with the 11-30 run (Pixel 7 Pro, GPU 12.3 / 13.8 ms): the crew's cost on the reference phone is unmeasured. The user closed it with that misalignment, the Pixel 7 not at hand; runs will mostly be on the Pixel 10 Pro from here, and `docs/performance-budget.md` now says a run is compared only with one on the same phone. Phase 4 and the folder done.

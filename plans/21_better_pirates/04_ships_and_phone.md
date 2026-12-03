@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 4 - Ships, captures and phone run
@@ -31,3 +31,7 @@ Context: [`00_start.md`](00_start.md); depends on [`03_poses.md`](03_poses.md).
 - The phone report read, with no frame cost the user wants fixed.
 
 ## What the implementation found
+
+The phone run was on a Pixel 10 Pro, the earlier one on a Pixel 7 Pro, so the crew's cost is not measured: GPU times on two phones do not compare.
+On the Pixel 10 Pro the giant runs a steady 60 fps (frame p95 16.8 ms, GPU p50 3.3 ms, p95 8.8 ms, 2 frames over 33 ms of 3352), against 12.3 / 13.8 ms GPU on the Pixel 7 Pro on 11-30 with the old crew.
+The user closed the phase on that, the Pixel 7 not being at hand; `docs/performance-budget.md` now says a run is compared only with one on the same phone.

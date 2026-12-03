@@ -1,6 +1,6 @@
 ---
-status: in progress
-priority: 1
+status: done
+priority: 0
 description: |
   The crews on the ships' decks are blocks of boxes and six-sided poles, which read as dark posts in the
   helm view, a few metres from the eye. Give them the build, clothes and poses of a pirate crew.

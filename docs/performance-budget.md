@@ -27,6 +27,8 @@ They only say where to look when a frame costs too much.
 What decides is the frame time on the phone, section 1, and how much of it the CPU and the GPU use.
 The game is capped at 60 fps, so the frame rate alone only says a frame fits in 16.7 ms; the diagnostics report's `cpu ms` and `gpu ms` rows (docs/systems/logging.md) say how much room is left.
 A change that adds detail is judged by those rows on the phone against a run from before it, the p95 above all, not by its draws or triangles.
+The run before must be on the same phone: GPU times on two phones say nothing about each other.
+Runs are mostly made on a Pixel 10 Pro now, which has far more room than the Pixel 7 (a GPU p50 of 3.3 ms against 12.3 ms on the same scene); a change that fits there is not shown to fit on the reference device.
 
 | Metric                  | Starting guess        | Notes                    |
 | ----------------------- | --------------------- | ------------------------ |
