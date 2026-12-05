@@ -246,3 +246,15 @@ The rest of the learning work (rewards for the duel, MAPPO for the squadron, cur
   - b. You on the phone only.
   - Recommended: a, because the capture catches a broken port before your time is spent, and only a person can judge whether it is fun.
   - ANS: a, changed: one or more scripted sloops in a PlayMode capture, and a check of what the trained captain does there. The phone fight is not part of the phase.
+
+Raised 2026-12-05 by the phase 3 review.
+
+- Q14: Where does the learned brig sail in phase 3: in `Game.unity`, where you meet it, or only in the capture tests?
+  Q12's answer says "wired like `CircleHelm`", which could mean on a pirate brig in the game scene.
+  That changes what the game is (the circling pirate brig, or a new one, steers itself and hunts the player), so by the repo's rules it also updates `docs/functional-specs.md` and `docs/systems/combat.md`.
+  Phase 2's brig was trained only against a sloop sailing a fixed circle; it sinks that sloop every time and is never sunk, so against a player who does not circle it is untested and may look odd.
+  - a. Capture tests only: `LearnedHelm` is in `Game.Gameplay` with its tests, and the PlayMode capture puts it on a brig and the scripted sloops; `Game.unity` is unchanged, so `functional-specs.md` is unchanged and `combat.md` describes the helm as not yet in the scene.
+  - b. Also in `Game.unity`, replacing `CircleHelm` on the circling pirate brig; the specs say so.
+  - c. Also in `Game.unity`, on a new third pirate brig beside the existing ones; the specs say so.
+  - Recommended: a, because Q13 made the capture the check of this phase and dropped the phone fight, and a captain trained only against a circle should be judged there before players meet it; b is one scene edit later if the captures look right.
+  - NEW_ANS:
