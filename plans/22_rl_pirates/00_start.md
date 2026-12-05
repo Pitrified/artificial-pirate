@@ -1,5 +1,5 @@
 ---
-status: draft
+status: in progress
 priority: 0
 description: |
   Learned pirate captains. The first piece is a headless simulator of the game's ships, guns and damage,
@@ -61,7 +61,7 @@ All types: reverse 0.3, harmless ram speed 1.5 m/s, sinking ram speed 14 m/s, da
 
 - Analytic ballistic path from the muzzle; each frame a ray from the last point to the new one.
 - First hit wins, in this order: a ship's hull box (not the firer's own), the ground (`HeightAt` above sea and above the ball), the water surface (waves, `WaterSurface.HeightAt`).
-  A ball older than 6 s is dropped. The scene's pool holds 32 balls in flight; a shot past that is dropped with a warning.
+  A ball older than 6 s is dropped. The scene's pool holds 96 balls in flight (`Game.unity`; 32 is the field default); a shot past that is dropped with a warning.
 - A hull hit costs `0.06 / HullStrength` (forts `0.06 / 2.4`).
 
 ### Damage, `ShipDamage` and `ShipMasts`
@@ -69,7 +69,7 @@ All types: reverse 0.3, harmless ram speed 1.5 m/s, sinking ram speed 14 m/s, da
 - Health from 1 down; at 0 the ship sinks over 8 s, then the object is disabled; `ShipRespawn` brings pirates back after 60 s.
 - `SpeedFactor = max(0.6, Lerp(0.6, 1, health) - 0.4 * lostMastShare)`.
 - A hit can break a mast: chance `Lerp(0.5, 0.05, health) * min(1, amount / 0.15)`, drawn from a random generator.
-- List, settle and sink pitch are visual only.
+- List, settle and sink pitch move the hull's transform (`WaveRider`), and the hull's box and muzzles sit on it: a ruined ship's box rides lower, a sinking ship's goes under. The simulator keeps the box at the waterline.
 
 ### Contact and grounding, `HullContact`
 

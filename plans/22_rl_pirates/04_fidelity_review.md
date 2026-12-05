@@ -16,7 +16,7 @@ Context: [`00_start.md`](00_start.md) Q10, depends on [`03_policy_in_game.md`](0
 
 ## Plan
 
-- Candidates known today: ship contact and ramming; terrain and grounding; forts; frigate and giant; waves on ball hits; the phone's frame time against 1/30 s; respawn.
+- Candidates known today: ship contact and ramming; terrain and grounding; forts; frigate and giant; waves on ball hits; the phone's frame time against 1/30 s; respawn; the hull box riding low when ruined and going under while sinking (the simulator's sinking ship keeps absorbing balls for 8 s).
 - For each, the evidence from phase 3 (captures, the phone run, the user's account) and a cheap experiment where the evidence is thin (train with the gap closed crudely and see whether the game behaviour changes).
 - Raise the choice as questions in `00_start.md`.
 

@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 1 - The simulator core
@@ -53,3 +53,16 @@ Context: [`00_start.md`](00_start.md).
 - The throughput numbers and the hit-rate histogram are in the log.
 - The game's gates are unaffected: `Tools/gates.sh` is not needed for a change under `Tools/sim/` only; `Tools/spec_check.py` passes.
 
+
+## What the implementation found
+
+- Hit rates are high at every range, 0.87 to 0.97 from 20 to 90 m, with or without the target moving.
+  The pitch scatter turns the ball about the hull's right, which a broadside ball nearly flies along, so it scatters almost nothing vertically; the yaw scatter is at most about 3.5 m at 85 m, inside a hull's length; the lead is exact against a straight course.
+  This is the game's formula, not a simulator bug: in the game too a battery that gets its arc on a target almost always hits.
+  Misses come from the per-muzzle arc clamp near the arc's edge (0.67 to 0.89 at 18 degrees off the beam) and from turning targets.
+  So the fight is decided by who holds the arc, which suits a learned helm.
+- The 10 to 20 m bin (0.76 to 0.82) is partly the missing ship contact: hulls overlap and a muzzle inside the target's box does not hit it.
+- `00_start.md` had the ball pool at 32 (the field default; the scene sets 96) and the list and settle as visual only (they move the hull's box); both corrected there. The simulator uses 64 balls.
+- Volley steps run as one `if` per physics step since the 0.12 s gap is longer than 1/30 s, guarded at import.
+- Masts read from the prefabs: sloop 1, brig 2.
+- Modules sit in a `sim/` package, so that `types.py` does not shadow the standard library.

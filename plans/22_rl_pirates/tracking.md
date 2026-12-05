@@ -16,7 +16,7 @@ Analysis and decisions in [`00_start.md`](00_start.md); research in [`00.1_rl_si
 
 | #  | Phase                    | Plan                                             | Status  |
 | -- | ------------------------ | ------------------------------------------------ | ------- |
-| 1  | The simulator core       | [`01_sim_core.md`](01_sim_core.md)               | planned |
+| 1  | The simulator core       | [`01_sim_core.md`](01_sim_core.md)               | done    |
 | 2  | PPO smoke run on the helm | [`02_helm_smoke_run.md`](02_helm_smoke_run.md)  | planned |
 | 3  | The policy in the game   | [`03_policy_in_game.md`](03_policy_in_game.md)   | planned |
 | 4  | The fidelity review      | [`04_fidelity_review.md`](04_fidelity_review.md) | draft   |
@@ -32,3 +32,6 @@ Append-only. Newest at the bottom.
 - 2026-12-05 : Q1 to Q9 answered as recommended. JAX check: jax 0.12.1 with CUDA 12 runs on the Quadro RTX 3000, a 4096 matmul in 0.033 s; about 3 GB of CUDA wheels in uv's cache.
 - 2026-12-05 : Q10 from the user, 90% is enough: the Unity parity harness dropped, contact, terrain and forts moved to the fidelity review; phases 1 to 4 written, 3 and 4 as drafts until Q11 to Q13 are answered.
 - 2026-12-05 : Q11 to Q13 folded in: hand-written forward pass with a limit (more than dense layers means the library), no build question (only `dev` exists), captures against one or more scripted sloops instead of a phone fight. Phase 3 planned.
+- 2026-12-05 : phase 1 review against the code before starting: the plan's numbers match the assets; no changes.
+- 2026-12-05 : phase 1 done, `Tools/sim/` in `5128a0d`. `uv run pytest` 25 passed (37 s). Bench on the Quadro RTX 3000, jit: 1 env 2.5k decisions/s, 256 envs 0.44M to 0.56M, 4096 envs 1.31M decisions/s (3.9M physics steps/s); compile about 4 s; no jit 0.4 decisions/s.
+  Hit rate against range, one brig volley at a sloop, 4096 volleys per case (still, straight, turning): 10-20 m 0.82/0.77/0.76, 20-30 0.92/0.90/0.89, 40-50 0.96/0.94/0.93, 60-70 0.97/0.94/0.92, 80-90 0.97/0.92/0.87. High at every range, as the game's own scatter formula gives; see "What the implementation found" in `01_sim_core.md`.
