@@ -9,16 +9,22 @@ The plan is `plans/22_rl_pirates/`.
 - Sloop and brig; movement, batteries, volleys, aim, lead and scatter, balls against hull boxes, damage, masts, sinking.
 - `CircleHelm` for the ships that do not learn.
 - No ship contact, no terrain, no forts, a flat sea.
+- PPO for one learner, with the environment and the update in one compiled function, and the export of its policy for the game.
 
 ## Layout
 
 - `sim/types.py`: the type and gunnery tables, read from the assets.
 - `sim/state.py`: the state, a struct of arrays; the step of 1/30 s.
 - `sim/movement.py`, `sim/guns.py`, `sim/balls.py`, `sim/damage.py`, `sim/helms.py`: one file per part of the game.
-- `sim/env.py`: the physics step, and `PirateEnv`, an environment with JaxMARL's interface, 3 physics steps per decision.
+- `sim/env.py`: the physics step, and `PirateEnv`, an environment with JaxMARL's interface, 3 physics steps per decision: random starts, the observation, the reward.
+- `sim/ppo.py`: PPO adapted from PureJaxRL's `ppo_continuous_action.py`; the networks as plain dicts of arrays.
+- `sim/evaluate.py`: whole episodes under a fixed policy; the baselines (random, holding still, a station-keeper).
+- `sim/export.py`: the trained actor as JSON, and a numpy forward pass of it.
+- `weights/`: exported policies.
 - `tests/`: tests against numbers worked out by hand from the C#.
 - `bench.py`: steps per second for 1, 256 and 4096 environments.
 - `hit_rate.py`: the hit rate against range, as a PNG.
+- `train.py`: trains several seeds, evaluates them beside the baselines, plots the learning curves, exports the best.
 
 ## Running
 
@@ -27,6 +33,55 @@ From this folder:
     uv run pytest -q
     uv run python bench.py
     uv run python hit_rate.py [OUT.png]
+    uv run python train.py [--steps N] [--seeds 0 1 2] [--no-export]
 
 The first `uv run` installs JAX with CUDA 12, about 3 GB.
 `JAX_PLATFORMS=cpu` runs on the CPU.
+
+## The duel
+
+`PirateEnv()` is a brig that learns against a sloop that sails a circle (`CircleHelm`, throttle 0.5, turning to starboard).
+
+- Starts: the sloop's circle has a radius of 45 to 90 m and a centre within 100 m of the origin on each axis; the sloop is at a random place on it, heading along it. The brig is 100 to 200 m from the sloop, on a random bearing and heading.
+- Action: throttle and steering, each in [-1, 1], held for one decision of 0.1 s (3 physics steps).
+- Reward per decision: the health the sloop lost less the health the brig lost (each 0 to 1), plus 1 when the sloop starts to sink and less 1 when the brig does.
+- An episode ends when either starts to sink, or after 1200 decisions (120 s).
+- `infos["overlap"]`: whether the two hulls' boxes overlap after the step, by the separating axis test on the boxes on the water (exact for two rectangles). Ships pass through each other in the simulator; this measures how often.
+
+## The exported policy
+
+`weights/brig_helm_v1.json` is the trained brig's actor: a function from the observation to the throttle and steering, run every 0.1 s.
+
+Fields:
+
+- `observation`: the inputs in order, each `{name, scale}`; the network's input is the raw value divided by `scale`.
+- `layer_sizes`: `[14, 64, 64, 2]`.
+- `layers`: per layer `weights` (rows by input, columns by output) and `biases`; a layer is `y = x W + b`.
+- `activation`: `tanh`, after every layer but the last.
+- `action_squash`: `tanh`, on the last layer's output; `actions` names the two outputs, throttle then steering.
+- `decision_seconds`: 0.1, the time each action is held.
+- `trained`: the seed, the environment steps, and the evaluation return.
+- `checks`: 100 observations met by the trained policy and its actions on them; a reimplementation should match them to 1e-5.
+
+The observation, from the brig's own frame; the enemy is the nearest ship of the other side, afloat ones first.
+Angles are clockwise from above, as Unity's yaw: a bearing with a positive sine is to starboard.
+
+| # | name | raw value | scale |
+| - | ---- | --------- | ----- |
+| 0 | `speed` | own speed, m/s (negative astern) | own type's max speed, 7 |
+| 1 | `steering` | own smoothed steering, `ShipController._smoothedSteering` | 1 |
+| 2 | `health` | own health, 0 to 1 | 1 |
+| 3 | `starboard_reload` | starboard battery's timer, s, floored at 0 | reload, 5 |
+| 4 | `starboard_firing` | 1 while the starboard battery fires a volley, else 0 | 1 |
+| 5 | `port_reload` | as 3, port | 5 |
+| 6 | `port_firing` | as 4, port | 1 |
+| 7 | `enemy_range` | flat distance between the two ships' origins, m | gun range, 90 |
+| 8 | `enemy_bearing_sin` | sine of the enemy's bearing off the bow, `atan2(dx, dz) - yaw` | 1 |
+| 9 | `enemy_bearing_cos` | its cosine | 1 |
+| 10 | `enemy_heading_sin` | sine of the enemy's yaw less ours | 1 |
+| 11 | `enemy_heading_cos` | its cosine | 1 |
+| 12 | `enemy_speed` | enemy speed, m/s | enemy type's max speed, 8 |
+| 13 | `enemy_health` | enemy health, 0 to 1 | 1 |
+
+The deterministic action is `tanh(mean)`; the noise of training is not exported.
+`tests/test_export.py` checks a numpy forward pass of the file against `checks`.

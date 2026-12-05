@@ -1,0 +1,167 @@
+"""
+Phase 2's smoke run: PPO on the brig's helm against a sloop on CircleHelm, several seeds.
+
+Run from this folder with `uv run python train.py [--steps N] [--seeds 0 1 2]`.
+Each seed trains for N environment steps (sim.ppo, one compiled function); then the baselines
+and each seed's deterministic policy play the same EVAL_ENVS starts (sim.evaluate), the learning
+curves go to a PNG, and the seed with the best evaluation return is exported (sim.export).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+import jax
+import jax.numpy as jnp
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+from sim import evaluate as ev
+from sim import export, ppo
+from sim.env import PirateEnv
+from sim.types import BRIG, SLOOP
+
+OUT = Path("/tmp/claude-1000/s/610195619258/scratchpad/sim")
+WEIGHTS = Path(__file__).resolve().parent / "weights" / "brig_helm_v1.json"
+EVAL_ENVS = 1024
+EVAL_KEY = 1000
+CHECKS = 100
+# Updates averaged in the curve's smoothed line.
+SMOOTH = 20
+# Categorical slots 1 to 3 of the dataviz skill's reference palette, light mode, as hit_rate.py.
+COLOURS = ("#257de0", "#f47230", "#00b894")
+
+
+def trained_policy(params):
+    """The deterministic policy as an evaluation policy."""
+
+    def act(key, obs, state):
+        del key, state
+        return ppo.deterministic(params, obs)
+
+    return act
+
+
+def check_observations(env: PirateEnv, params, key):
+    """CHECKS observations met by the trained policy: one at a random decision of each of CHECKS environments."""
+    agent = env.agents[0]
+    k_reset, k_steps, k_pick = jax.random.split(key, 3)
+    obs, state = jax.vmap(env.reset)(jax.random.split(k_reset, CHECKS))
+    step = jax.vmap(env.step)
+
+    def body(carry, k):
+        obs, state = carry
+        obs, state, _, _, _ = step(jax.random.split(k, CHECKS), state, {agent: ppo.deterministic(params, obs)})
+        obs = obs[agent]
+        return (obs, state), obs
+
+    _, seen = jax.jit(lambda c, ks: jax.lax.scan(body, c, ks))((obs[agent], state), jax.random.split(k_steps, 600))
+    picks = jax.random.randint(k_pick, (CHECKS,), 0, seen.shape[0])
+    return seen[picks, jnp.arange(CHECKS)]
+
+
+def plot(curves, steps_per_update, path: Path, baselines: dict, first_full: int):
+    """
+    Mean return of the episodes that ended in each update, against environment steps on a log
+    scale, a line per seed; the baselines' evaluation returns as dashed lines.
+    Before `first_full` steps (every environment's first full-length episode) only episodes that
+    ended early have been counted, mostly quick sinkings: that stretch is shaded.
+    """
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.axvspan(steps_per_update, first_full, color="#999999", alpha=0.15, label="only early ends counted yet")
+    for (seed, metrics), colour in zip(curves.items(), COLOURS):
+        returns = np.asarray(metrics["return"])
+        x = (np.arange(len(returns)) + 1) * steps_per_update
+        ended = ~np.isnan(returns)
+        x, returns = x[ended], returns[ended]
+        ax.plot(x, returns, color=colour, alpha=0.2, linewidth=0.8)
+        smooth = np.convolve(returns, np.ones(SMOOTH) / SMOOTH, mode="valid")
+        ax.plot(x[SMOOTH - 1 :], smooth, color=colour, linewidth=2.0, label=f"seed {seed}")
+    for (name, value), style in zip(baselines.items(), (":", "--", "-.")):
+        ax.axhline(value, color="#555555", linestyle=style, linewidth=1.0, label=f"{name} (evaluation)")
+    ax.set_xscale("log")
+    ax.set_xlabel("environment steps")
+    ax.set_ylabel("episode return")
+    ax.set_title(f"Brig helm, PPO: return of the episodes ending in each update, {SMOOTH}-update mean")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="lower right")
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=120)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--steps", type=int, default=ppo.Config().total_steps)
+    parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    parser.add_argument("--no-export", action="store_true")
+    args = parser.parse_args()
+
+    env = PirateEnv()
+    config = ppo.Config(total_steps=args.steps)
+    train, steps = ppo.make_train(config, env)
+    steps_per_update = config.num_envs * config.num_steps
+    print(f"device: {jax.devices()[0]}; {steps:,} env steps per seed; {config}")
+
+    start = time.perf_counter()
+    compiled = train.lower(jax.random.key(0)).compile()
+    print(f"compile: {time.perf_counter() - start:.1f} s")
+
+    curves, policies = {}, {}
+    for seed in args.seeds:
+        start = time.perf_counter()
+        params, metrics = compiled(jax.random.key(seed))
+        jax.block_until_ready(params)
+        seconds = time.perf_counter() - start
+        metrics = jax.tree.map(np.asarray, metrics)
+        curves[seed], policies[seed] = metrics, params
+        tenth = max(1, len(metrics["return"]) // 10)
+        print(
+            f"seed {seed}: {seconds:.1f} s, {steps / seconds:,.0f} env steps/s; return first/last tenth "
+            f"{np.nanmean(metrics['return'][:tenth]):.3f} / {np.nanmean(metrics['return'][-tenth:]):.3f}; overlap last tenth "
+            f"{metrics['overlap'][-tenth:].mean():.4f}; std {metrics['std'][-1]}"
+        )
+    np.savez(OUT / "curves.npz", **{f"seed{s}_{k}": v for s, m in curves.items() for k, v in m.items()})
+
+    eval_key = jax.random.key(EVAL_KEY)
+    rows = {
+        "random": ev.random_actions,
+        "hold still": ev.hold_still,
+        "station-keeper": ev.station_keeper,
+    } | {f"PPO seed {seed}": trained_policy(params) for seed, params in policies.items()}
+    table = {name: ev.summary(ev.evaluate(env, act, eval_key, EVAL_ENVS)) for name, act in rows.items()}
+    print(f"\nevaluation, {EVAL_ENVS} episodes, the same starts")
+    print("| policy | return | sloop sunk | brig sunk | dealt | taken | overlap | decisions |")
+    print("| ------ | ------ | ---------- | --------- | ----- | ----- | ------- | --------- |")
+    for name, r in table.items():
+        print(
+            f"| {name} | {r['return']:.3f} | {r['enemy_sunk']:.3f} | {r['own_sunk']:.3f} | {r['dealt']:.3f} "
+            f"| {r['taken']:.3f} | {r['overlap']:.4f} | {r['decisions']:.0f} |"
+        )
+    (OUT / "eval.json").write_text(json.dumps(table, indent=1))
+    baselines = {name: table[name]["return"] for name in ("random", "hold still", "station-keeper")}
+    plot(curves, steps_per_update, OUT / "learning_curve.png", baselines, config.num_envs * env.max_steps)
+
+    if args.no_export:
+        return
+    best = max(policies, key=lambda seed: table[f"PPO seed {seed}"]["return"])
+    params = policies[best]
+    obs = check_observations(env, params, jax.random.key(EVAL_KEY + 1))
+    actions = ppo.deterministic(params, obs)
+    trained = {"seed": best, "env_steps": steps, "eval_return": table[f"PPO seed {best}"]["return"]}
+    size = export.export(params, WEIGHTS, BRIG, SLOOP, obs, actions, trained)
+    document = export.load(WEIGHTS)
+    error = np.abs(export.forward(document, obs) - np.asarray(actions)).max()
+    print(
+        f"\nexported seed {best} to {WEIGHTS} ({size:,} bytes); numpy forward against the policy: max error {error:.2e}"
+    )
+
+
+if __name__ == "__main__":
+    main()
