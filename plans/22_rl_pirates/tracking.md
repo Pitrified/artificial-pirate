@@ -1,0 +1,34 @@
+# implementation tracking
+
+A headless simulator of the game's ships, guns and damage, written in JAX, good enough to train a learned captain on, and the first test of whether such a captain works in the game.
+Analysis and decisions in [`00_start.md`](00_start.md); research in [`00.1_rl_since_2021.md`](00.1_rl_since_2021.md) and [`00.2_naval_enemy_ai.md`](00.2_naval_enemy_ai.md).
+
+## Key decisions
+
+- About 90% of the game is enough: cheap wins first, then the harder gaps ranked by what the game run shows (Q10).
+- JAX on this box's GPU; C is the fallback if the step is slow (Q1).
+- First version: sloop and brig, open sea, no ship contact, no forts, flying balls on a flat sea, 1/30 s physics, 10 decisions a second (Q2 to Q5).
+- The code lives in `Tools/sim/`, run with `uv` (Q6).
+- The judge is a policy trained in the simulator and run in the game against scripted sloops, not a trace-by-trace parity test (Q13).
+- The network runs in C# by hand while it is dense layers only; anything more goes through the Inference Engine rather than re-implementing it (Q11).
+
+## Phases
+
+| #  | Phase                    | Plan                                             | Status  |
+| -- | ------------------------ | ------------------------------------------------ | ------- |
+| 1  | The simulator core       | [`01_sim_core.md`](01_sim_core.md)               | planned |
+| 2  | PPO smoke run on the helm | [`02_helm_smoke_run.md`](02_helm_smoke_run.md)  | planned |
+| 3  | The policy in the game   | [`03_policy_in_game.md`](03_policy_in_game.md)   | planned |
+| 4  | The fidelity review      | [`04_fidelity_review.md`](04_fidelity_review.md) | draft   |
+
+Status values: draft / planned / in progress / done / superseded / discarded.
+
+## Log
+
+Append-only. Newest at the bottom.
+
+- 2026-12-03 : the two research reports written (`00.1`, `00.2`), committed on this branch in `16efa56`.
+- 2026-12-05 : brainstorm of the simulator in `00_start.md`, from a read of `ShipController`, `Broadside`, `Cannonballs`, `ShipDamage`, `ShipMasts`, `HullContact`, `CircleHelm`, `Fort`, `WorldGenerator` and the `SO_*` assets. Found the yaw-rate error (assets 30, 20, 15, 9 °/s against the doc's 60); doc fixed in `99c2163`, the flight guide fixed and rebuilt outside the repo.
+- 2026-12-05 : Q1 to Q9 answered as recommended. JAX check: jax 0.12.1 with CUDA 12 runs on the Quadro RTX 3000, a 4096 matmul in 0.033 s; about 3 GB of CUDA wheels in uv's cache.
+- 2026-12-05 : Q10 from the user, 90% is enough: the Unity parity harness dropped, contact, terrain and forts moved to the fidelity review; phases 1 to 4 written, 3 and 4 as drafts until Q11 to Q13 are answered.
+- 2026-12-05 : Q11 to Q13 folded in: hand-written forward pass with a limit (more than dense layers means the library), no build question (only `dev` exists), captures against one or more scripted sloops instead of a phone fight. Phase 3 planned.

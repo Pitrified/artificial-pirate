@@ -1,0 +1,248 @@
+---
+status: draft
+priority: 0
+description: |
+  Learned pirate captains. The first piece is a headless simulator of the game's ships, guns and damage,
+  in JAX or C, fast enough to train with PPO and MAPPO, and checked against the game's own code.
+comment: |
+  Research behind it: 00.1_rl_since_2021.md and 00.2_naval_enemy_ai.md (2026-12-03).
+---
+
+# RL pirates: the simulator
+
+## The note
+
+From the user, 2026-12-05: "Plan the simulator in Jax/c in the meantime, brainstorm that."
+
+The research reports name a fast vectorised re-implementation of the game as the largest practical gain for training (`00.1_rl_since_2021.md`, "Option B"), and warn that its cost is writing it and keeping it faithful (`00.2_naval_enemy_ai.md`, "Cost and ceiling").
+This file is the brainstorm for that simulator only.
+Training, the reward, the observation, export to the phone and the hybrid design (scripted layer above a learned helm) come after it and are not planned here.
+
+## What the game does today, read from the code
+
+Read on 2026-12-05 from `Assets/Scripts/Gameplay` and the `SO_*` assets in `Assets/Settings`.
+These are the rules the simulator has to copy.
+
+### Movement, `ShipController.Tick`
+
+- Input `SetInput(throttle, steering)`, each clamped to [-1, 1].
+- Target speed: `MaxSpeed * SpeedFactor * throttle` ahead, `* ReverseFactor (0.3)` astern.
+  Speed moves toward it by `Acceleration * dt` (`MoveTowards`).
+- Steering is smoothed: `s = Lerp(s, input, SteeringResponseLerp * dt)` with a rate of 6 per second, so it depends on the frame time.
+- Position moves along the bow by `speed * dt`, then the ship yaws by `YawRateDeg * s * dt`.
+  **The turn does not depend on speed**: a stopped ship turns on the spot.
+- Then hull contact (ships) and grounding (terrain, piers), below.
+- A sinking ship gets zero input.
+
+Per type, from the assets (the `SO_ShipType` defaults of 8 m/s, 4 m/s² and 60°/s are overridden by every asset):
+
+| Type | Half length, beam (m) | Draft, freeboard (m) | Max speed (m/s) | Accel (m/s²) | Yaw (°/s) | Hull strength |
+| ---- | --------------------- | -------------------- | --------------- | ------------ | --------- | ------------- |
+| sloop | 10.15, 3.1 | 2.4, 2.5 | 8 | 4 | 30 | 1 |
+| brig | 16.85, 4.9 | 3.4, 3 | 7 | 2 | 20 | 1.6 |
+| frigate | 22.1, 5.6 | 5.4, 5 | 7.5 | 1.6 | 15 | 2.4 |
+| giant | 41.6, 7.75 | 7, 10 | 6.5 | 1 | 9 | 4 |
+
+All types: reverse 0.3, harmless ram speed 1.5 m/s, sinking ram speed 14 m/s, damaged speed floor 0.6, sinking 8 s, ball damage 0.06.
+
+### Guns, `Broadside`
+
+- Every 0.25 s (`LookSeconds`) each battery picks the nearest enemy that can fight within 90 m and within its arc: 20° either side of the beam, 30° of dead ahead or astern for chasers.
+  Distance and arc are measured between ship origins, flat.
+- A battery whose reload timer is out and has a target starts a volley: one gun per row every 0.12 s, then a 5 s reload.
+  The volley stops early when the target leaves the arc or stops fighting.
+  Gun counts and rows come from the type's muzzle list (`SO_ShipType.Gun`).
+- Each shot: an aim point on the target's centreline at half freeboard, scattered along its length by up to 0.6 of the half length;
+  a lead solved in 3 iterations on the target's velocity (finite difference of its position, so it includes ram drift), on the flat arc of a 60 m/s ball under gravity;
+  the direction clamped into the arc; then scattered in yaw and pitch by up to `2.5° * distance / 90 m`, uniform.
+- The scatter uses one `System.Random` per ship, seeded.
+
+### Balls, `Cannonballs`
+
+- Analytic ballistic path from the muzzle; each frame a ray from the last point to the new one.
+- First hit wins, in this order: a ship's hull box (not the firer's own), the ground (`HeightAt` above sea and above the ball), the water surface (waves, `WaterSurface.HeightAt`).
+  A ball older than 6 s is dropped. The scene's pool holds 32 balls in flight; a shot past that is dropped with a warning.
+- A hull hit costs `0.06 / HullStrength` (forts `0.06 / 2.4`).
+
+### Damage, `ShipDamage` and `ShipMasts`
+
+- Health from 1 down; at 0 the ship sinks over 8 s, then the object is disabled; `ShipRespawn` brings pirates back after 60 s.
+- `SpeedFactor = max(0.6, Lerp(0.6, 1, health) - 0.4 * lostMastShare)`.
+- A hit can break a mast: chance `Lerp(0.5, 0.05, health) * min(1, amount / 0.15)`, drawn from a random generator.
+- List, settle and sink pitch are visual only.
+
+### Contact and grounding, `HullContact`
+
+- Ship against ship: box overlap and penetration (`Physics.ComputePenetration`), pushed apart in the plane.
+  The closing speed is shared by mass (`length * beam * draft * 0.45 * water density`); the other ship gets a drift that fades at 0.5 per second.
+  Each side is hit for `share * (v² - 1.5²) / 14²`.
+- Grounding: the point half a length ahead along the velocity is tested against the terrain (`HeightAt > -draft`) and piers.
+  Aground, the ship is put back where it was, its speed set to 0, and it is hit as a ram at its speed.
+
+### Forts, `Fort`
+
+Static: range 120 m, targets within 90° either side of its facing, guns of 45° arc each, one gun every 1.7 s, each reloading 10 s, strength 2.4, silenced at 0 health.
+
+### The terrain
+
+`WorldGenerator.HeightAt(x, z)`: procedural islands per cell of a grid, the highest island under the point, else the seabed.
+`PierAt(x, z)`: rectangles by settled islands.
+
+### Errata found on the way
+
+- `docs/systems/ship-controller.md` says the yaw rate is 60°/s, "the sloop has 30". That is the `SO_ShipType` default; the assets give 30, 20, 15 and 9. The doc is the bug.
+- The flight guide (`~/Documents/books/marl-pirates`) copied that number and the 8 m/s and 4 m/s² defaults as if every type had them.
+  It says the brig out-turns the sloop (chapter 5, chapter 10 On deck boxes); the assets say the opposite, 20°/s against 30°/s.
+  Both are outside this plan; see Q9.
+- Fixed 2026-12-05 (Q9): the doc in `99c2163`; the guide's chapters 0, 1, 5, 8 and 10 and its plan, rebuilt to epub and mobi.
+
+## The proposal
+
+A headless simulator of the rules above, written once, used by every later training run.
+
+### Good enough, not exact
+
+From the user, 2026-12-05 (Q10): "we do not need to be obsessive about the perfect matching of the simulator and the game. We can have a 90% approximation of the game physics and mechanics, train on that, and see if it is good enough in the game. So take the cheap wins and then assess which of the harder ones will bring the highest value to invest on."
+
+So the test of the simulator is a policy trained in it and run in the game, not a trace-by-trace comparison.
+The first version takes what is cheap to copy from the code; the rest waits until the game run shows which gap hurts.
+
+### What it reproduces
+
+| Part | First version | Later, if the game run shows it matters |
+| ---- | ------------- | --------------------------------------- |
+| Movement | the same formulas, fixed dt of 1/30 s | |
+| Ship types | sloop and brig, numbers and muzzles read from the `SO_Ship_*` assets | frigate and giant, chasers and stern guns, the giant's two rows |
+| Batteries, targeting, volleys, reload | the same timers and arcs | |
+| Aim, lead, scatter | the same formulas, the simulator's own random stream | |
+| Balls | ballistic particles, the segment of each step against each ship's box, flat sea | waves |
+| Damage, speed factor, sinking | the same formulas | respawn |
+| Masts | the break draw, one lost share per ship | |
+| Ship contact and ramming | none: ships pass through each other | 2D boxes, the mass split and ram damage of `HullContact` |
+| Terrain, grounding, piers | none: open sea | a height grid saved from `HeightAt` |
+| Forts | none | static, the same timers |
+| Wind | none, as in the game | |
+| Visual effects, list, settle | dropped | |
+
+Ships passing through each other is the largest known gap: a learner could find that sitting inside the sloop is safe.
+The first rewards and scenarios must not depend on it, and the game run will show whether it does.
+
+### Checking it
+
+- Unit tests against numbers worked out by hand from the code: hits to sink (17 and 27), speed after n seconds, turn rate, volley length, reload.
+- A histogram of hit rate against range from the simulator, looked at for sense (near shots mostly hit, far ones splash), not matched to the game.
+- The real check: a policy trained in the simulator, run in the game (phase 3).
+  A Unity trace harness for exact parity is not built unless the game run points at a gap it would find.
+
+### JAX or C
+
+| | JAX | C |
+| - | --- | --- |
+| Training loop | env and PPO in one jitted function on the GPU (PureJaxRL, JaxMARL) | env on CPU cores, trainer in PyTorch (PufferLib style) |
+| MARL baselines | JaxMARL ships IPPO and MAPPO | write or adapt |
+| Branchy logic (volleys, ball hits, contacts) | everything computed and masked: no early exit, fixed array sizes | plain `if`, early exit, cheap |
+| Debugging | harder: traced code, shape errors at compile | gdb, prints |
+| This box | Quadro RTX 3000 Max-Q, 6 GB: JAX 0.12.1 runs on it (Q1) | 16 cores, 30 GB |
+| Speed | JaxMARL reports about 14x wall clock, up to 12500x with many runs vectorised (its numbers, other envs) | PufferLib reports millions of steps per second on one big GPU (its numbers) |
+
+Decided: **JAX** (Q1).
+The reason is the trainer, not the physics: JaxMARL gives IPPO and MAPPO for the squadron with no glue, and the whole loop stays on one device.
+The cost is masking every branch; the simulator is small (a handful of ships, a few dozen balls), so computing everything and masking stays cheap.
+If the step turns out slow, C is the fallback.
+
+### Shape of the JAX simulator
+
+- State as a struct of arrays, one row per ship, fixed `N_SHIPS` per scenario; `alive` masks.
+  Ship: x, z, yaw, speed, smoothed steering, health, mast share, sinking timer, type index, side.
+  Battery: reload timer, firing flag, next step, step timer, target index, per battery per ship.
+  Balls: a fixed pool per environment, launch point, velocity, age, firer, live.
+- Type constants as a small table indexed by type, generated from the assets by a reader of the Unity YAML.
+- `step(state, actions, key) -> state, obs, reward, done, info`, pure, `jax.vmap` over environments.
+- Physics at 1/30 s (Q4); the policy acts every 3 physics steps, 10 decisions a second.
+- Ball against hull: the step's segment against each ship's box (half length, half beam, draft to freeboard).
+- API in the JaxMARL style (dicts by agent name), so its trainers work unchanged.
+
+### Where it lives
+
+`Tools/sim/` in this repo, a Python package run with `uv` (Q6).
+
+### Phases
+
+1. The simulator core: the first version above, its tests, a throughput number.
+2. A PPO smoke run on the helm: one learning brig against a sloop on `CircleHelm`, weights exported.
+3. The policy in the game: a C# helm that runs the exported network, judged in a capture and on the phone.
+4. The fidelity review: what the game run showed, the harder items ranked by value, the next investment chosen.
+
+The rest of the learning work (rewards for the duel, MAPPO for the squadron, curricula, difficulty) is a later folder, shaped by phase 4.
+
+## Open questions
+
+- Q1: JAX or C for the simulator?
+  - a. JAX, after checking that `jax[cuda12]` runs on this Quadro RTX 3000 (Turing); C as the fallback.
+  - b. C with a PufferLib-style binding, PyTorch trainer.
+  - c. NumPy first, port later.
+  - Recommended: a, because JaxMARL's IPPO and MAPPO run with no glue and the env is small enough to mask; the check is one `uv run` that writes nothing in the repo.
+  - ANS: a, as recommended (2026-12-05).
+    Checked the same day: `uv run --no-project --with "jax[cuda12]"` installs jax 0.12.1, which sees the GPU as `CudaDevice(id=0)`;
+    a jitted 4096 x 4096 float32 matmul takes 0.033 s, about 4 TFLOP/s. The first install downloads about 3 GB of CUDA libraries into uv's cache.
+    JAX stays; C is the fallback only if the simulator's step turns out slow.
+- Q2: Balls as flying particles, or resolved at launch?
+  Resolving at launch (decide hit or miss from the geometry when the gun fires) is cheaper but lets a target that turns during the 1.5 s flight still be hit.
+  - a. Flying particles, as the game does.
+  - b. Resolved at launch.
+  - Recommended: a, because dodging a broadside in flight is a tactic the learner should be able to find.
+  - ANS: a, as recommended.
+- Q3: Terrain in the first version?
+  - a. Open sea only; the height grid comes in phase 4.
+  - b. Islands from the start.
+  - Recommended: a, because the duel and the squadron are open-sea fights first, and grounding needs the baked grid which needs the harness.
+  - ANS: a, as recommended.
+    Changed by Q10: terrain is no longer phase 4; it is one of the items the fidelity review ranks.
+- Q4: The physics step.
+  The game runs at the phone's frame time (about 1/60 s), and steering smoothing and the volley gaps (0.12 s) depend on it a little.
+  - a. 1/30 s, checked against fixtures recorded at 1/60.
+  - b. 1/60 s, as on the phone.
+  - Recommended: a if the parity test passes within tolerance, else b; half the cost.
+  - ANS: a, as recommended.
+    Changed by Q10: no fixtures are recorded, so 1/30 s stands unless the game run points at timing.
+- Q5: Which scenarios does the first version support?
+  - a. The duel and the squadron: sloop, brig, open sea, up to 4 ships.
+  - b. Every type, forts and islands from the start.
+  - Recommended: a, with the frigate and giant added once their muzzle rows are read from the assets (the giant's two decks fire as two rows).
+  - ANS: a, as recommended.
+- Q6: Where does the code live?
+  - a. `Tools/sim/` in this repo.
+  - b. A sibling repo.
+  - Recommended: a, because the fixtures come from this repo's code and should change in the same commit as it.
+  - ANS: a, as recommended.
+- Q7: Mast breaks: keep the random draw, or drop masts in the first version?
+  - Recommended: keep; it is one line, and it changes the top speed by up to 40% of the range above the floor.
+  - ANS: keep, as recommended.
+- Q8: Should the simulator keep the game's quirks, such as measuring range between ship origins while the giant is 83 m long?
+  - Recommended: yes, the simulator copies the game; changing the game is a separate decision, and the fixtures will show it.
+  - ANS: yes, as recommended.
+- Q9: The yaw-rate error found above, in `docs/systems/ship-controller.md` and in the flight guide.
+  - a. Fix the doc on this branch now (a small commit) and correct the guide's chapters 0, 1, 5, 10 and the plan, then rebuild the epub and mobi.
+  - b. Fix the doc only.
+  - c. Leave both for later.
+  - Recommended: a, because the guide's tactics (the brig out-turning the sloop) are backwards, and you are reading it on the flight.
+  - ANS: a, as recommended.
+- Q10: How close must the simulator match the game?
+  Raised by the user after Q1 to Q9, 2026-12-05.
+  - ANS: about 90%: take the cheap wins, train, try the policy in the game, then rank the harder gaps by value. Folded into "Good enough, not exact" and the phases.
+- Q11: How does the game run the exported network?
+  - a. A hand-written forward pass in C# (a few dense layers), weights in a JSON `TextAsset` set on the helm in the Inspector.
+  - b. Unity's Inference Engine (Sentis) with an ONNX file; a new package.
+  - Recommended: a, because the network is a few thousand weights, the repo rules ask for no new packages unless a plan says so, and the C# is a few dozen lines with no allocations per frame.
+  - ANS: a, with a limit from the user: "we do not want to reinvent the wheel, if we start bringing in too much code that is already existing, we just use the other library".
+    So the hand-written pass covers dense layers and element-wise activations only; a network that needs more (recurrence, normalisation layers, attention) goes through the Inference Engine instead, and the plan that grows it says so.
+- Q12: Does the learned helm ship in the release build, or only in the `dev` build for now?
+  - a. `dev` only, until phase 4 says it is worth keeping.
+  - b. Both.
+  - Recommended: a, because this is an experiment and the anchored and circling pirates stay what players meet.
+  - ANS: neither; there is only the `dev` build today, so the helm is wired like `CircleHelm` and the question returns if a release build exists.
+- Q13: Who does the learned brig fight in phase 3?
+  - a. A scripted sloop in a PlayMode capture (the agent's check), then you on the phone (the verdict).
+  - b. You on the phone only.
+  - Recommended: a, because the capture catches a broken port before your time is spent, and only a person can judge whether it is fun.
+  - ANS: a, changed: one or more scripted sloops in a PlayMode capture, and a check of what the trained captain does there. The phone fight is not part of the phase.
