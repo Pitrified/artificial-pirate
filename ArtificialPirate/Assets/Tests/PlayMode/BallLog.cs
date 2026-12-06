@@ -14,6 +14,8 @@ namespace Game.Tests.PlayMode
     /// (both ships' state then), and a row per frame within a time window (the helm and both ships).
     /// <see cref="Cannonballs"/>' events name no ball, so each end is matched to the flying ball whose arc
     /// passes nearest the point; a launch is the brig's when its muzzle is nearer the brig than the sloop.
+    /// A ball that meets the water goes on under it: its splash is kept on the ball, which stays open until it
+    /// strikes a hull or the ground, or has gone the reach under water that ends it, and then it is "water".
     /// </summary>
     internal sealed class BallLog
     {
@@ -21,6 +23,8 @@ namespace Game.Tests.PlayMode
         // ball in its own Update, before or after the frame's launch and this log's step.
         private const int SamplesPerStep = 12;
         private const float NoMatchMetres = 3f;
+        // Cannonballs' default reach under water (m): a splashed ball is closed as "water" once its arc has gone this far after it.
+        private const float UnderwaterReach = 2f;
         private const string Brig = "brig";
         private const string Sloop = "sloop";
 
@@ -57,6 +61,12 @@ namespace Game.Tests.PlayMode
             public Vector3 NearestLocal;
             public float NearestAge;
             public bool ThroughBox;
+            public bool Splashed;
+            public Vector3 Splash;
+            public Vector3 SplashLocal;
+            public float SplashTime;
+            public float SplashAge;
+            public float Underwater;
 
             public Vector3 At(float age) => Muzzle + Velocity * age + 0.5f * age * age * Physics.gravity;
         }
@@ -77,7 +87,7 @@ namespace Game.Tests.PlayMode
             _windowTo = windowTo;
             cannonballs.Launched += OnLaunched;
             cannonballs.HitHull += (point, normal) => End("hull", point);
-            cannonballs.HitWater += point => End("water", point);
+            cannonballs.HitWater += Splashed;
             cannonballs.HitGround += point => End("ground", point);
             _brigGuns.VolleyFired += battery => _volleys.Append(Format("{0:F4},{1},{2}\n", Time, battery, State()));
 
@@ -87,7 +97,8 @@ namespace Game.Tests.PlayMode
                 + "sloop_velocity_x,sloop_velocity_z,water_at_sloop";
             _balls.Append("id,firer,battery,t,muzzle_x,muzzle_y,muzzle_z,velocity_x,velocity_y,velocity_z,")
                 .Append(ships)
-                .Append(",outcome,t_end,end_x,end_y,end_z,end_local_x,end_local_y,end_local_z,nearest_m,nearest_local_x,nearest_local_y,nearest_local_z,nearest_age,through_box\n");
+                .Append(",outcome,t_end,end_x,end_y,end_z,end_local_x,end_local_y,end_local_z,nearest_m,nearest_local_x,nearest_local_y,nearest_local_z,nearest_age,through_box,"
+                    + "splash_x,splash_y,splash_z\n");
             _volleys.Append("t,battery,").Append(ships).Append('\n');
             _frames.Append("t,dt,").Append(ships).Append('\n');
         }
@@ -139,6 +150,7 @@ namespace Game.Tests.PlayMode
                         && local.y >= -_sloop.Type.Draft && local.y <= _sloop.Type.Freeboard;
                 }
             }
+            CloseDrowned(dt);
             if (Time >= _windowFrom && Time <= _windowTo)
             {
                 _frames.Append(Format("{0:F4},{1:F5},{2}\n", Time, dt, State()));
@@ -150,9 +162,59 @@ namespace Game.Tests.PlayMode
         {
             foreach (Ball ball in _flying)
             {
-                Write(ball, "flying", Vector3.zero);
+                if (ball.Splashed)
+                {
+                    WriteSplashed(ball);
+                }
+                else
+                {
+                    Write(ball, "flying", Vector3.zero, Time);
+                }
             }
             _flying.Clear();
+        }
+
+        /// <summary>Closes as "water" the splashed balls whose arcs have gone the reach under water in this step.</summary>
+        private void CloseDrowned(float dt)
+        {
+            for (int i = _flying.Count - 1; i >= 0; i--)
+            {
+                Ball ball = _flying[i];
+                if (!ball.Splashed)
+                {
+                    continue;
+                }
+                float from = Mathf.Max(ball.SplashAge, ball.Age - dt);
+                Vector3 last = ball.At(from);
+                for (int s = 1; s <= SamplesPerStep && from < ball.Age; s++)
+                {
+                    Vector3 here = ball.At(Mathf.Lerp(from, ball.Age, (float)s / SamplesPerStep));
+                    ball.Underwater += (here - last).magnitude;
+                    last = here;
+                }
+                if (ball.Underwater >= UnderwaterReach)
+                {
+                    _flying.RemoveAt(i);
+                    WriteSplashed(ball);
+                }
+            }
+        }
+
+        private void WriteSplashed(Ball ball) => Write(ball, "water", ball.Splash, ball.SplashTime, ball.SplashLocal);
+
+        private void Splashed(Vector3 point)
+        {
+            Ball ball = Match("water", point, false, out float age);
+            if (ball == null)
+            {
+                return;
+            }
+            Transform hull = _sloopGuns.Hull;
+            ball.Splashed = true;
+            ball.Splash = point;
+            ball.SplashLocal = hull != null ? hull.InverseTransformPoint(point) : Vector3.zero;
+            ball.SplashTime = Time;
+            ball.SplashAge = age;
         }
 
         private void OnLaunched(Vector3 muzzle, Vector3 direction)
@@ -178,51 +240,76 @@ namespace Game.Tests.PlayMode
             _flying.Add(ball);
         }
 
-        private void End(string outcome, Vector3 point)
+        /// <summary>
+        /// The flying ball whose arc passes nearest <paramref name="point"/> this frame, and its age there; null, with the end
+        /// noted as unmatched, when none comes within <see cref="NoMatchMetres"/>. A splash matches only balls not yet splashed.
+        /// </summary>
+        private Ball Match(string outcome, Vector3 point, bool anyBall, out float matchedAge)
         {
             int best = -1;
             float bestDistance = float.MaxValue;
+            matchedAge = 0f;
             for (int i = 0; i < _flying.Count; i++)
             {
                 Ball ball = _flying[i];
+                if (!anyBall && ball.Splashed)
+                {
+                    continue;
+                }
                 // Its age now is its logged age plus up to this frame's step; a launch this frame may have been stepped already.
                 float from = Mathf.Max(0f, ball.Age - _lastDt);
                 float to = ball.Age + 2f * _lastDt;
                 for (int s = 0; s <= 3 * SamplesPerStep; s++)
                 {
-                    float distance = (ball.At(Mathf.Lerp(from, to, (float)s / (3 * SamplesPerStep))) - point).magnitude;
+                    float age = Mathf.Lerp(from, to, (float)s / (3 * SamplesPerStep));
+                    float distance = (ball.At(age) - point).magnitude;
                     if (distance < bestDistance)
                     {
                         bestDistance = distance;
                         best = i;
+                        matchedAge = age;
                     }
                 }
             }
             if (best < 0 || bestDistance > NoMatchMetres)
             {
                 _unmatched.Append(Format("{0:F4} {1} at ({2:F2}, {3:F2}, {4:F2}), nearest arc {5:F2} m; ", Time, outcome, point.x, point.y, point.z, bestDistance));
+                return null;
+            }
+            return _flying[best];
+        }
+
+        private void End(string outcome, Vector3 point)
+        {
+            Ball ended = Match(outcome, point, true, out _);
+            if (ended == null)
+            {
                 return;
             }
-            Ball ended = _flying[best];
-            _flying.RemoveAt(best);
+            _flying.Remove(ended);
             if (ended.Firer == Brig && outcome == "hull")
             {
                 BrigHullHits++;
             }
-            Write(ended, outcome, point);
+            Write(ended, outcome, point, Time);
         }
 
-        private void Write(Ball ball, string outcome, Vector3 point)
+        private void Write(Ball ball, string outcome, Vector3 point, float time)
         {
             Transform hull = _sloopGuns.Hull;
-            Vector3 local = hull != null && outcome != "flying" ? hull.InverseTransformPoint(point) : Vector3.zero;
+            Write(ball, outcome, point, time, hull != null && outcome != "flying" ? hull.InverseTransformPoint(point) : Vector3.zero);
+        }
+
+        private void Write(Ball ball, string outcome, Vector3 point, float time, Vector3 local)
+        {
             _balls.Append(Format("{0},{1},{2},{3:F4},{4:F4},{5:F4},{6:F4},{7:F4},{8:F4},{9:F4},{10},",
                 ball.Id, ball.Firer, ball.Battery, ball.Launch, ball.Muzzle.x, ball.Muzzle.y, ball.Muzzle.z,
                 ball.Velocity.x, ball.Velocity.y, ball.Velocity.z, ball.AtLaunch));
-            _balls.Append(Format("{0},{1:F4},{2:F3},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3},{8:F3},{9:F3},{10:F3},{11:F3},{12:F4},{13}\n",
-                outcome, Time, point.x, point.y, point.z, local.x, local.y, local.z,
+            _balls.Append(Format("{0},{1:F4},{2:F3},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3},{8:F3},{9:F3},{10:F3},{11:F3},{12:F4},{13},{14:F3},{15:F3},{16:F3}\n",
+                outcome, time, point.x, point.y, point.z, local.x, local.y, local.z,
                 ball.Nearest == float.MaxValue ? -1f : ball.Nearest, ball.NearestLocal.x, ball.NearestLocal.y, ball.NearestLocal.z,
-                ball.NearestAge, ball.ThroughBox ? 1 : 0));
+                ball.NearestAge, ball.ThroughBox ? 1 : 0,
+                ball.Splashed ? ball.Splash.x : 0f, ball.Splashed ? ball.Splash.y : 0f, ball.Splashed ? ball.Splash.z : 0f));
         }
 
         /// <summary>Both ships now, in the header's order.</summary>

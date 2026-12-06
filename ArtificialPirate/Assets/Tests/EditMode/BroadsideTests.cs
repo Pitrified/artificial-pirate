@@ -44,6 +44,11 @@ namespace Game.Tests.EditMode
         private const float SettledDepth = 1.5f;
         private const float SunkDepth = 6f;
         private const float GunDistance = 50f;
+        private const float DiveAcross = 20f;
+        private const float DiveSpeed = 5f;
+        private const float MuzzleOverWater = 2f;
+        private const float ShortOfHull = 1f;
+        private const float FarShortOfHull = 5f;
         private static readonly Vector3 Far = new Vector3(3000f, 0f, 3000f);
 
         private readonly List<Object> _made = new List<Object>();
@@ -424,6 +429,52 @@ namespace Game.Tests.EditMode
             }
 
             Assert.AreEqual(0, _balls.Flying);
+        }
+
+        /// <summary>
+        /// Launches a ball that meets the flat sea <paramref name="shortOf"/> m short of <paramref name="ship"/>'s near side,
+        /// coming down at a slope, and returns what it raised in order.
+        /// </summary>
+        private List<string> FireIntoWater(Broadside ship, float shortOf)
+        {
+            WaterSurface water = Sea(ship);
+            _balls.Configure(water, _ships, 16);
+            var events = new List<string>();
+            _balls.HitWater += point => events.Add("water");
+            _balls.HitHull += (point, normal) => events.Add("hull");
+
+            // Solves the muzzle's height over the water for the time to fall, then starts the ball so it meets the water at the distance.
+            float fall = -Physics.gravity.y * 0.5f;
+            float time = (-DiveSpeed + Mathf.Sqrt(DiveSpeed * DiveSpeed + 4f * fall * MuzzleOverWater)) / (2f * fall);
+            float nearSide = ship.Hull.position.x - HalfBeam;
+            var muzzle = new Vector3(nearSide - shortOf - DiveAcross * time, SeaLevel + MuzzleOverWater, ship.Hull.position.z);
+            _balls.Launch(muzzle, new Vector3(DiveAcross, -DiveSpeed, 0f), null);
+            for (float t = 0f; t < 3f; t += Step)
+            {
+                _balls.Tick(Step);
+            }
+            Assert.AreEqual(0, _balls.Flying, "the ball ended");
+            return events;
+        }
+
+        [Test]
+        public void Ball_MeetingTheWaterJustShortOfAHull_StrikesItAfterItsSplash()
+        {
+            Broadside them = Ship("Them", ShipSide.Pirates, Vector3.right * GunDistance);
+
+            List<string> events = FireIntoWater(them, ShortOfHull);
+
+            CollectionAssert.AreEqual(new[] { "water", "hull" }, events, "a splash, then the hull below the surface");
+        }
+
+        [Test]
+        public void Ball_MeetingTheWaterFarShortOfAHull_SplashesAndNeverStrikesIt()
+        {
+            Broadside them = Ship("Them", ShipSide.Pirates, Vector3.right * GunDistance);
+
+            List<string> events = FireIntoWater(them, FarShortOfHull);
+
+            CollectionAssert.AreEqual(new[] { "water" }, events, "a splash and no hull: the ball ended under the water");
         }
 
         [Test]
