@@ -54,3 +54,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : phase 5 done on the user's read (formulas read well, the wide ones slightly squeezed, accepted); phase 7 goal 2 confirmed on the Kindle; goal 4 added: headings kept with the next paragraph by CSS, waiting on the user's read.
 - 2026-12-06 : phase 7 goal 4 read as not working, with the file on the Kindle unknown; the build now stamps the commit (`hash+dirty`) in the file name, title, title page and identifier; goal 4 to be read again on a stamped build.
 - 2026-12-06 : correction to the line above: the version is a readable `VERSION = "0.0.1"` in `build.py`, not the commit hash (the user's call); the AZW3 is titled "MARL for Pirates 0.0.1".
+- 2026-12-06 : phase 7 goal 4: 0.0.1 still split headings; 0.0.2 keeps each h2/h3 and its next block together (`div.keep`, `page-break-inside: avoid`), 140 of 142 headings; waiting on the user's read.
