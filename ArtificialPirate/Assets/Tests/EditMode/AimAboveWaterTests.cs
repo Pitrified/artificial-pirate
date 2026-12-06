@@ -165,7 +165,7 @@ namespace Game.Tests.EditMode
                     volley.Launched++;
                     if (volley.Launched == 1)
                     {
-                        volley.AimY = sloop.Broadside.AimPoint(0f).y;
+                        volley.AimY = sloop.Broadside.AimPoint(0f, brig.Root.transform.position, 0f).y;
                         volley.NearWater = _water.HeightAt(near);
                     }
                 };
@@ -271,7 +271,6 @@ namespace Game.Tests.EditMode
             Assert.That(Hits(whole), Is.GreaterThan(0), "a whole sloop is hit");
         }
 
-        [Ignore("Fails until the aim is fixed: damaged ships in a trough lose balls to the water")]
         [TestCase(40f)]
         [TestCase(80f)]
         public void DamagedSloop_TakesAsManyBalls_AsAWholeOne(float distance)

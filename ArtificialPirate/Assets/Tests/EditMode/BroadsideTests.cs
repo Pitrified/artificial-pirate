@@ -4,6 +4,7 @@ namespace Game.Tests.EditMode
     using NUnit.Framework;
     using UnityEngine;
     using Game.Gameplay;
+    using Game.Gameplay.Water;
 
     /// <summary>
     /// <see cref="Broadside"/> and <see cref="Cannonballs"/> with ships built in code on the Ship
@@ -14,6 +15,8 @@ namespace Game.Tests.EditMode
     /// moving one; a ball takes the firer's damage over the target's strength at the point struck,
     /// passing through its own hull; a ball that hits nothing is dropped. Barrels turn toward the
     /// target within the arc and rise to the shot, run in when they fire and out again over the reload.
+    /// A ship on the water is aimed at the middle of the hull that shows above it at the side toward the
+    /// gun, the water read at the ball's arrival, and at its rail when the water stands above it.
     /// </summary>
     public sealed class BroadsideTests
     {
@@ -31,6 +34,16 @@ namespace Game.Tests.EditMode
         private const float Step = 1f / 60f;
         private const float Trunnions = 1f;
         private const float Recoil = 0.5f;
+        private const float SeaLevel = -0.35f;
+        private const float Response = 4f;
+        private const float Tolerance = 1e-3f;
+        private const float WaveLength = 20f;
+        private const float WaveSteepness = 0.1f;
+        private const float Arrival = 1.3f;
+        private const float AlongShare = 0.5f;
+        private const float SettledDepth = 1.5f;
+        private const float SunkDepth = 6f;
+        private const float GunDistance = 50f;
         private static readonly Vector3 Far = new Vector3(3000f, 0f, 3000f);
 
         private readonly List<Object> _made = new List<Object>();
@@ -226,6 +239,100 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(launches[2], launches[3], "their second guns at once");
             Assert.AreEqual(Gap, launches[2] - launches[0], Step + 1e-4f);
             Assert.AreEqual(Gap, launches[4] - launches[2], Step + 1e-4f, "the longer row's last gun a step on");
+        }
+
+        /// <summary>Puts <paramref name="ship"/> on a sea built in code, pinned at time 0, with <paramref name="waves"/>; its hull is not moved.</summary>
+        private WaterSurface Sea(Broadside ship, params GerstnerWave[] waves)
+        {
+            var settings = ScriptableObject.CreateInstance<SO_WaterSettings>();
+            settings.SetWaves(SeaLevel, waves);
+            _made.Add(settings);
+            var waterObject = new GameObject("TestWater");
+            _made.Add(waterObject);
+            WaterSurface water = waterObject.AddComponent<WaterSurface>();
+            water.UseSettings(settings);
+            water.PinClock(0f);
+            ship.gameObject.AddComponent<WaveRider>().Configure(water, ship.Hull, ship.Type, Response);
+            return water;
+        }
+
+        [Test]
+        public void AimPoint_WholeShipOnFlatWater_IsHalfItsFreeboard()
+        {
+            Broadside ship = Ship("Ship", ShipSide.Pirates, Vector3.zero);
+            Sea(ship);
+            ship.GetComponent<WaveRider>().Tick(0f);
+            Vector3 gun = Far + Vector3.right * GunDistance;
+
+            Vector3 aim = ship.AimPoint(AlongShare, gun, Arrival);
+
+            Vector3 half = ship.Hull.TransformPoint(new Vector3(0f, Freeboard * 0.5f, AlongShare * HalfLength));
+            Assert.AreEqual(half.x, aim.x, Tolerance);
+            Assert.AreEqual(half.y, aim.y, Tolerance);
+            Assert.AreEqual(half.z, aim.z, Tolerance);
+            Assert.AreEqual(SeaLevel + Freeboard * 0.5f, aim.y, Tolerance, "half the freeboard over the water");
+        }
+
+        [Test]
+        public void AimPoint_NoRider_IsHalfItsFreeboard()
+        {
+            Broadside ship = Ship("Ship", ShipSide.Pirates, Vector3.zero);
+
+            Vector3 aim = ship.AimPoint(-AlongShare, Far + Vector3.right * GunDistance, Arrival);
+
+            Assert.AreEqual(ship.Hull.TransformPoint(new Vector3(0f, Freeboard * 0.5f, -AlongShare * HalfLength)), aim);
+        }
+
+        [Test]
+        public void AimPoint_WaterAboveTheWaterline_IsTheMiddleOfWhatShows()
+        {
+            Broadside ship = Ship("Ship", ShipSide.Pirates, Vector3.zero);
+            Sea(ship);
+            ship.Hull.localPosition = new Vector3(0f, -SettledDepth, 0f);
+            Physics.SyncTransforms();
+
+            Vector3 aim = ship.AimPoint(AlongShare, Far + Vector3.right * GunDistance, 0f);
+
+            float rail = -SettledDepth + Freeboard;
+            Assert.AreEqual((SeaLevel + rail) * 0.5f, aim.y, Tolerance, "between the water and the rail");
+        }
+
+        [Test]
+        public void AimPoint_HullUnderTheWater_IsItsRail()
+        {
+            Broadside ship = Ship("Ship", ShipSide.Pirates, Vector3.zero);
+            Sea(ship);
+            ship.Hull.localPosition = new Vector3(0f, -SunkDepth, 0f);
+            Physics.SyncTransforms();
+
+            Vector3 aim = ship.AimPoint(AlongShare, Far + Vector3.right * GunDistance, 0f);
+
+            Assert.AreEqual(-SunkDepth + Freeboard, aim.y, Tolerance);
+        }
+
+        [Test]
+        public void AimPoint_ReadsTheWaterAtTheSideTowardTheGun_AtTheArrival()
+        {
+            Broadside ship = Ship("Ship", ShipSide.Pirates, Vector3.zero);
+            var wave = new GerstnerWave { directionDeg = 0f, wavelength = WaveLength, steepness = WaveSteepness };
+            WaterSurface water = Sea(ship, wave);
+            ship.Hull.localPosition = new Vector3(0f, -SettledDepth, 0f);
+            Physics.SyncTransforms();
+            float z = AlongShare * HalfLength;
+            float rail = -SettledDepth + Freeboard;
+
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Vector3 gun = Far + Vector3.right * (side * GunDistance);
+                Vector3 near = ship.Hull.TransformPoint(new Vector3(side * HalfBeam, 0f, z));
+                float now = ship.AimPoint(AlongShare, gun, 0f).y;
+                float later = ship.AimPoint(AlongShare, gun, Arrival).y;
+
+                // Under the rail and over the waterline, so the aim is half way between the water and the rail.
+                Assert.AreEqual(water.Waves.HeightAt(near.x, near.z, 0f), 2f * now - rail, Tolerance, $"side {side}: the water now");
+                Assert.AreEqual(water.Waves.HeightAt(near.x, near.z, Arrival), 2f * later - rail, Tolerance, $"side {side}: the water at the arrival");
+                Assert.AreNotEqual(now, later, $"side {side}: the wave has moved");
+            }
         }
 
         [Test]
