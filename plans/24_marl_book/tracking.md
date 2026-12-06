@@ -21,7 +21,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 4  | Two figure targets                             | [`04_figure_targets.md`](04_figure_targets.md)           | done    |
 | 5  | Bolder formulas                                | [`05_bolder_formulas.md`](05_bolder_formulas.md)         | in progress |
 | 6  | Split the four widest formulas                 | [`06_split_wide_formulas.md`](06_split_wide_formulas.md) | done |
-| 7  | Content tweaks: V's average, the boxed symbol, more watch questions | [`07_content_tweaks.md`](07_content_tweaks.md) | planned |
+| 7  | Content tweaks: V's average, the boxed symbol, more watch questions | [`07_content_tweaks.md`](07_content_tweaks.md) | in progress |
 | 8  | Name the book in the repo's docs               | [`08_docs.md`](08_docs.md)                               | draft   |
 | 9  | Delete the old folder                          | [`09_dismiss_old_folder.md`](09_dismiss_old_folder.md)   | draft   |
 
@@ -48,3 +48,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : Q12 answered c; phase 6 planned and started: split the four display formulas over 1.2 times the Kindle line.
 - 2026-12-06 : reviewed phase 6, no change; split chapter 6's PPO loss and chapter 7's IDQN loss, policy gradient and COMA advantage, each checked against its page image; none of the 122 display formulas is now over 1.16 times the Kindle line, 18 still over it.
 - 2026-12-06 : the user removed the 22,000-word budget as a rule and named three edits; phase 7 planned (V's average in chapter 1, the boxed symbol via a test page of the 39 non-ASCII characters, more watch questions), Q13 raised on how many.
+- 2026-12-06 : Q13 answered a; reviewed phase 7, no change; goal 1 done: chapter 1 states $V^\pi(s') = \sum_{a'} \pi(a' \mid s') Q^\pi(s', a')$ and why, as the textbook does from eq. 2.19 to 2.20 (PDF p. 56).

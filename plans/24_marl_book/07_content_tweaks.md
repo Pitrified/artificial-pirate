@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in progress
 ---
 
 # Phase 7 - Content tweaks
@@ -24,7 +24,7 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
    - A one-page AZW3 lists all 39, each with its code point and name in ASCII; the user marks those drawn as boxes.
    - Each one that fails is replaced where it occurs: by an inline formula (`$\bar{S} \subset S$`, `$x_n$`), or by plain text where that reads as well.
    - The guide gets a line listing the characters to avoid.
-3. **More watch questions** at the end of the chapters, as many as Q13 settles, each with a short answer under `### Answers`, in the chapter's style: a concrete question about the pirates or the theory, not a recall quiz.
+3. **More watch questions**: 3 more in each of chapters 1 to 10, 6 each (Q13 a), each with a short answer under `### Answers`, in the chapter's style: a concrete question about the pirates or the theory, not a recall quiz.
 
 ## Plan
 

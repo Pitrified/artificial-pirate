@@ -199,4 +199,4 @@ The link is checked in the phase that writes the attribution.
   - b. Add 2 (5 each).
   - c. Add 3 to chapters 1 to 10, and give chapter 11 a closing set of 5 that span the book.
   - Recommended: a, because 6 per chapter is enough to cover its main sections without filler; chapter 0 has no content to question and chapter 11 is a reference sheet.
-  - NEW_ANS:
+  - ANS: a. Phase 7, goal 3.

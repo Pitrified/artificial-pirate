@@ -167,7 +167,15 @@ $$
 Q^\pi(s, a) = \sum_{s' \in S} \mathcal{T}(s' \mid s, a) \left[ \mathcal{R}(s, a, s') + \gamma V^\pi(s') \right]
 $$
 
-Replacing $V^\pi(s')$ by its average over actions gives a Bellman equation in Q alone:
+The two value functions are tied together.
+In V's Bellman equation above, the inner sum over $s'$ is exactly this equation for $Q^\pi(s, a)$, so a state's value is the average of its action values, each weighted by how often π picks that action:
+
+$$
+V^\pi(s') = \sum_{a' \in A} \pi(a' \mid s') Q^\pi(s', a')
+$$
+
+From $s'$ the captain picks $a'$ with probability $\pi(a' \mid s')$ and then expects $Q^\pi(s', a')$; averaging over the picks gives what being in $s'$ is worth.
+Putting this average in place of $V^\pi(s')$ gives a Bellman equation in Q alone (PDF p. 56):
 
 $$
 Q^\pi(s, a) = \sum_{s' \in S} \mathcal{T}(s' \mid s, a) \left[ \mathcal{R}(s, a, s') + \gamma \sum_{a' \in A} \pi(a' \mid s') Q^\pi(s', a') \right]
