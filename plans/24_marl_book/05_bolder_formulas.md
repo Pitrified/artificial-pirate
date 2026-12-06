@@ -38,7 +38,11 @@ Context: [`00_start.md`](00_start.md) Q11.
 - The user asked for the comparison inside the book and as MOBI: a scratch script copies the built EPUB and inserts a temporary "Formula weights" page after the contents (A to F inline in one sentence, then 4 display formulas six ways each); `ebook-convert` (calibre 9.2.1, installed) makes the MOBI. Neither is committed.
 - calibre's default MOBI output (MOBI 6) re-encodes every formula PNG as JPEG and fixes its size in pixels: a 33 px tall inline formula becomes `height: 16px`, and the baseline offset is lost. That halving is likely a large part of why the formulas read thin on the Kindle, separate from the font.
   With `--mobi-file-type new` (KF8) the em height and baseline offset survive (`height: 0.99em; vertical-align: -0.25em`); the images are still JPEG. Both MOBIs were sent.
-- The user's read: only the KF8 MOBI opened; the six fonts look alike; the formulas are simply too small.
-  So the fix is size, not weight, and the MOBI is KF8 (`--mobi-file-type new`).
+- The user's read: they thought only the KF8 MOBI opened; the formulas' first problem is size; fonts do matter, and are the second step after size.
 - Second sample: one page only (250 KB), titled "MARL formula sizes (KF8)", STIX at 1, 1.15, 1.3, 1.45 and 1.6 times the text's em, each rendered at that many times the dpi so it stays sharp.
-- Waiting on the user's pick of a size.
+- The one-page KF8-only sample did not open on the Kindle. Header check of what was sent: the field guide that worked (made 2026-12-05) and `marl-for-pirates-weights.mobi` are MOBI 6; `marl-for-pirates-weights-kf8.mobi` and `formula-sizes-kf8.mobi` are KF8-only (MOBI header version 8). The two weights files had different ids but the same title, so which one opened is not known.
+  The one format known to work is MOBI 6.
+- Third round, in `dist/kindle-tests/` (ignored), the format in both the file name and the title the Kindle shows:
+  the sizes sample and a new font table (rows: STIX, STIX sans, DejaVu Sans, DejaVu Serif, Computer Modern, STIX thickened; columns: 1x, 1.3x, 1.6x; three symbols between letters in each cell),
+  each as MOBI 6 (`--mobi-file-type old`), joint MOBI 6 + KF8 (`both`, checked: a BOUNDARY record) and AZW3.
+- Waiting on: which formats open, then the size, then the font.
