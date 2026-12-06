@@ -28,6 +28,7 @@ Read `22_rl_pirates/00_start.md` (the rules read from the game's code, "Contact 
 - Terrain: a height grid saved from `WorldGenerator.HeightAt` (and the piers from `PierAt`) around a training area, grounding as `HullContact` does it, an observation of nearby land.
 - Forts: static, the `Fort` timers and arcs, as the simulator's batteries; whether the brig observes them.
 - The brig in `Game.unity`: on which pirate ship, and what the game spec and `docs/systems/combat.md` then say; this plan changes what the game is, so it updates `docs/functional-specs.md` by its last phase.
+- Firing while turning fast: from `22_rl_pirates/00_start.md` Q17, the game and the simulator side by side for volleys fired from a brig in a hard swing, over many starts, whatever `22_rl_pirates`'s phase 6 finds for its one volley.
 - Probably also: ship contact and ramming, since the player will close in, and the enemy's type in the observation.
 
 ## Open questions

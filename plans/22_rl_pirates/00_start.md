@@ -289,4 +289,4 @@ Raised 2026-12-06 by phase 5's verification (`05_varied_opponents.md`, "What the
   - b. Close this folder now and carry the question into `23_learned_brig_in_game`, where the brig is retrained anyway (terrain, forts, other ship types).
   - c. Both: a short replay check now (the state at 21 s only), the rest in folder 23.
   - Recommended: c, because one replay tells whether the simulator is wrong about firing while turning, which every later training run depends on, and costs minutes; the wider study fits folder 23's retraining.
-  - NEW_ANS:
+  - ANS: c, 2026-12-06. Phase 6 replays the one volley; the wider study of firing while turning is noted in `23_learned_brig_in_game/00_start.md`.
