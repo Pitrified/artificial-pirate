@@ -268,3 +268,15 @@ Raised 2026-12-06 by phase 4, from the ranked list in `04_fidelity_review.md`.
   - d. Stop here: the experiment answered its question (a captain trained in the simulator works in the game), and the learning work waits for a later folder.
   - Recommended: b, because item 1 is the gap phase 3 actually showed and costs minutes of training, and terrain is what stands between the brig and the real game scene.
   - ANS: b, and forts as well: varied opponents as phase 5 here; terrain, forts and the brig in `Game.unity` in a new folder.
+
+Raised 2026-12-06 by phase 5's verification (`05_varied_opponents.md`, "What the implementation found").
+
+- Q16: Phase 5's brig keeps to one battery, so two of its "Done when" fail. What next?
+  Each seed locks onto one side early (seed 1 fires port 97% of the time, seed 2 starboard 100%) and then turns round to put any sloop on that beam, since it always can; the action noise has shrunk to 0.03 by then, with no entropy bonus.
+  The exported v2 (seed 2) beats v1 on the varied starts by only 0.05 (all of it against straight sloops) and is worse on phase 2's starts (0.12 less, from more damage taken), and in the game it turns through about 90 degrees against a sloop circling to port, taking a volley as it crosses the sloop's arc.
+  - a. Mirror symmetry by construction: the network's steering is made odd and its throttle even under the left-right mirror (run the network on the observation and on its mirror, combine the two), so whatever it learns on one side it does on the other. In C# that is the same dense layers run twice; the export says so. Retrain and redo the captures.
+  - b. Mirrored training data instead: each batch also holds its left-right mirror. Simpler network, but symmetry only learned, not guaranteed.
+  - c. An entropy bonus: keeps exploring, may still lock onto one side.
+  - d. Accept a one-sided brig: keep v1 as the game's helm (better on its starts, equal on circles), log v2 as tried, and change the done-when.
+  - Recommended: a, because the game is left-right symmetric, so the right captain is too, and building that in costs one more forward pass and removes the side choice from training altogether.
+  - NEW_ANS:

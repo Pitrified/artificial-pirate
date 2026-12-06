@@ -44,3 +44,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : phase 4: the ranked list written in `04_fidelity_review.md` (the opponents first, then terrain); Q15 raised for the next investment.
 - 2026-12-06 : Q15 answered b with forts: phase 4 done; phase 5 (varied opponents) written and started; terrain, forts and `Game.unity` to a new folder.
 - 2026-12-06 : spun off `23_learned_brig_in_game` (draft) for terrain, forts and the brig in `Game.unity`; number 23 confirmed by the user.
+- 2026-12-06 : phase 5 first run in `51e5b4c`: varied starts, v2 trained and captured; every seed keeps to one battery, v2 worse than v1 on phase 2's starts; two done-when fail. Q16 raised; phase stays in progress.
