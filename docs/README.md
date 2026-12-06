@@ -27,6 +27,7 @@ Split by concern: **what we build**, **how we build it**, **how we ship it**.
 - [project-structure.md](project-structure.md)
 - [coding-standards.md](coding-standards.md)
 - [git-workflow.md](git-workflow.md)
+- [worktrees.md](worktrees.md) - a second branch in its own folder and Claude session
 - [testing-strategy.md](testing-strategy.md)
 - [performance-budget.md](performance-budget.md)
 
