@@ -38,6 +38,10 @@ PDF = ROOT / "source" / "Albrecht, Christianos, Schaefer - Multi-Agent Reinforce
 TITLE = "MARL for Pirates"
 SUBTITLE = "A field guide to multi-agent reinforcement learning, for artificial-pirate"
 AUTHOR = "Claude, from Albrecht, Christianos and Schaefer (MIT Press, 2024)"
+RIGHTS = "Text: CC BY-NC-SA 4.0. Free; not part of the artificial-pirate app."
+SOURCE = ("Summarises Albrecht, Christianos and Schäfer, Multi-Agent Reinforcement Learning: "
+          "Foundations and Modern Approaches, MIT Press, 2024 (CC BY-NC-ND 4.0; free PDF at www.marl-book.com). "
+          "Figure crops are the textbook's, not under this book's licence.")
 
 MATH_DPI = 200
 MATH_PT = 12
@@ -275,7 +279,8 @@ def book() -> int:
         return f"<ol>{''.join(out)}</ol>"
 
     title_body = (f'<div class="title"><h1 style="page-break-before:auto">{TITLE}</h1>'
-                  f"<p>{html.escape(SUBTITLE)}</p><p><i>{html.escape(AUTHOR)}</i></p></div>")
+                  f"<p>{html.escape(SUBTITLE)}</p><p><i>{html.escape(AUTHOR)}</i></p>"
+                  f"<p><small>{html.escape(RIGHTS)}</small></p><p><small>{html.escape(SOURCE)}</small></p></div>")
     nav = page("Contents", f'<nav epub:type="toc" id="toc"><h1>Contents</h1>{nav_html()}</nav>')
     images = sorted(set(all_images))
     manifest = ['<item id="css" href="style.css" media-type="text/css"/>',
@@ -294,6 +299,7 @@ def book() -> int:
         '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
         f'<dc:identifier id="bid">{book_id}</dc:identifier><dc:title>{TITLE}</dc:title>'
         f"<dc:creator>{html.escape(AUTHOR)}</dc:creator><dc:language>en</dc:language>"
+        f"<dc:rights>{html.escape(RIGHTS)}</dc:rights><dc:source>{html.escape(SOURCE)}</dc:source>"
         '<meta property="dcterms:modified">2026-12-05T00:00:00Z</meta>'
         f"</metadata><manifest>{''.join(manifest)}</manifest><spine>{''.join(spine)}</spine></package>"
     )
