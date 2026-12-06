@@ -23,7 +23,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 6  | Split the four widest formulas                 | [`06_split_wide_formulas.md`](06_split_wide_formulas.md) | done |
 | 7  | Content tweaks: V's average, the boxed symbol, more watch questions | [`07_content_tweaks.md`](07_content_tweaks.md) | done |
 | 8  | Name the book in the repo's docs               | [`08_docs.md`](08_docs.md)                               | done    |
-| 9  | Delete the old folder                          | [`09_dismiss_old_folder.md`](09_dismiss_old_folder.md)   | draft   |
+| 9  | Delete the old folder                          | [`09_dismiss_old_folder.md`](09_dismiss_old_folder.md)   | done    |
 
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -57,3 +57,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : phase 7 goal 4: 0.0.1 still split headings; 0.0.2 keeps each h2/h3 and its next block together (`div.keep`, `page-break-inside: avoid`), 140 of 142 headings; waiting on the user's read.
 - 2026-12-06 : phase 7 done. 0.0.2's heading blocks did not work either on the sideloaded AZW3; on the user's call `build.py` is back to 0.0.1 (heading rule kept, wrapping removed). Headings may still end a Kindle page.
 - 2026-12-06 : phase 8 done: the book in `docs/project-structure.md`'s tree and in a new Reading section of `docs/README.md`; spec, plans and citations checks pass.
+- 2026-12-06 : phase 9 done: the 15 source files of `~/Documents/books/marl-pirates` matched the import commit byte for byte; on the user's word the folder is deleted (textbook and reading copies in `~/Documents/books/` kept). Both `./build book` and `./build book --refs` still build 0.0.1. The plan is done.

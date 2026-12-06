@@ -1,5 +1,5 @@
 ---
-status: draft
+status: done
 ---
 
 # Phase 9 - Delete the old folder
