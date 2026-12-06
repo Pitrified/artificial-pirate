@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in progress
 ---
 
 # Phase 5 - Bolder formulas
@@ -29,3 +29,10 @@ Context: [`00_start.md`](00_start.md) Q11.
 
 - The user has read the rebuilt EPUB on the Kindle and calls the formulas readable (their run, not the agent's).
 - The book check and the spec and plans checks pass.
+
+## What the implementation found
+
+- The sample is `dist/formula-weights.epub` (ignored), built by a scratch script outside the repo that reuses `build.py`'s page and CSS: one chapter per variant, four inline and five display formulas each, at the book's 12 pt and 200 dpi.
+  Variants: A today (STIX); B DejaVu Sans; C STIX sans; D STIX with strokes grown about 1 px (a 3 px minimum filter); E STIX with grey edges pushed toward black; F DejaVu Sans grown about 1 px.
+  Seen side by side on the PC, D and F are clearly heavier, E slightly darker than A, B and C about A's weight in a sans face.
+- Waiting on the user's pick on the Kindle.
