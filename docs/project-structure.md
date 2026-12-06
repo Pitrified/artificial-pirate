@@ -36,6 +36,7 @@ to navigate. Every file has one obvious place.
 ├── ProjectSettings/          # All committed
 ├── Tools/                    # Build scripts, repo scripts
 ├── docs/                     # This folder
+│   └── marl-book/            # The MARL study book: chapters and its EPUB build (own README)
 ├── .editorconfig
 ├── .gitignore
 ├── .gitattributes            # LFS rules - see git-workflow.md

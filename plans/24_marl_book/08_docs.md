@@ -1,5 +1,5 @@
 ---
-status: draft
+status: done
 ---
 
 # Phase 8 - Name the book in the repo's docs
@@ -18,3 +18,8 @@ Context: [`00_start.md`](00_start.md) Q1.
 ## Done when
 
 - Both lines exist; the spec and plans checks pass.
+
+## What the implementation found
+
+- `docs/README.md` has no section for reading matter, so the book gets a new `### Reading` section before "Plans and history".
+- `plans.py check --citations` finds no doc pointing at a plan.

@@ -57,6 +57,10 @@ Split by concern: **what we build**, **how we build it**, **how we ship it**.
 - [systems/logging.md](systems/logging.md)
 - [systems/water.md](systems/water.md) - waves, buoyancy, ripples, shore
 
+### Reading
+
+- [marl-book/README.md](marl-book/README.md) - *MARL for Pirates*, a study book on multi-agent RL applied to the game: chapters in markdown, built to EPUB and AZW3
+
 ### Plans and history
 
 - [`plans/`](../plans/) - current work, one folder per feature
