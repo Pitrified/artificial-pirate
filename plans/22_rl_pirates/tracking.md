@@ -12,6 +12,7 @@ Analysis and decisions in [`00_start.md`](00_start.md); research in [`00.1_rl_si
 - The judge is a policy trained in the simulator and run in the game against scripted sloops, not a trace-by-trace parity test (Q13).
 - The network runs in C# by hand while it is dense layers only; anything more goes through the Inference Engine rather than re-implementing it (Q11).
 - Terrain, forts and the brig in `Game.unity` go to [`23_learned_brig_in_game`](../23_learned_brig_in_game/00_start.md) after phase 5 (Q15).
+- Broadsides lost into the waves at a damaged ship are a game bug, fixed in [`25_aim_above_water`](../25_aim_above_water/00_start.md) (Q18).
 
 ## Phases
 
@@ -49,3 +50,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : Q16 answered b. Mirrored batches in `249c96e`: the first form (log-prob recomputed) went NaN, the original log-prob plus dual-clip 3 trained; 3 seeds of 200M all use both batteries, seed 0 is the new `brig_helm_v2.json` (1.922 on phase 2's starts, 1.797 on the varied ones, against v1's 1.908 and 1.605). Gates green, no test changed. Captures: port battery against both circles; the game loses the port-circle fight (16 dealt, 27 taken) that the simulator wins in 100 of 100 streams, after a 1-of-9 volley fired in a hard swing. Phase 5 done; Q17 raised on that volley and what comes next.
 - 2026-12-06 : Q17 answered c: phase 6 replays the port-circle capture's 1-of-9 volley; the wider study of firing while turning noted in `23_learned_brig_in_game`.
 - 2026-12-06 : phase 6 done: the 1-of-9 volley is a gap, not chance (0 of 1000 simulator streams). Damaged hulls settle and heave into the game's waves, the guns aim at the sunken hull and the balls hit a wave crest; the simulator has a flat sea and the hull on the waterline. The capture is not deterministic (the volley gave 1 to 8 hits over five runs). Ball log capture in `9968c69`. Q18 raised: the game's aim, and the sea in the simulator.
+- 2026-12-06 : Q18 answered a: the aim fix spun off as `25_aim_above_water` (draft). All six phases done; folder closed.

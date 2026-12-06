@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 priority: 0
 description: |
   Learned pirate captains. The first piece is a headless simulator of the game's ships, guns and damage,
@@ -296,4 +296,4 @@ Raised 2026-12-06 by phase 5's verification (`05_varied_opponents.md`, "What the
   - b. Keep the game as it is (a damaged ship low in the water is harder to hit, by design) and give the simulator the game's wave field and the hulls' heave and settle, in `23_learned_brig_in_game` before its retraining.
   - c. a now, and b's wave field anyway in folder 23 if the comparison still shows a gap after a.
   - Recommended: a, because a broadside lost into a wave beside a crippled ship reads as a bug to the player and makes damaged ships hard to finish off, and fixing the aim is a small change in one place where modelling the waves in the simulator is a large one; folder 23 rechecks the comparison after it.
-  - NEW_ANS:
+  - ANS: a, 2026-12-06, and close this folder. The fix is spun off as [`25_aim_above_water`](../25_aim_above_water/00_start.md).
