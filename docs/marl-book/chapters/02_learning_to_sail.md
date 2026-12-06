@@ -219,9 +219,15 @@ The book notes that most early MARL papers used $\mathcal{R}(s,a)$ (PDF p. 69).
 1. The helm's reward is hull damage dealt minus hull damage taken. Why does the book's DP not apply to it directly, and what does TD need instead?
 2. In the 9-action discretisation with $\epsilon = 0.1$, what is the probability that the helm picks a particular non-greedy action? Which of Sarsa and Q-learning needs $\epsilon$ to fall toward 0 to reach $\pi^*$?
 3. You compare two helm learners by plotting return per episode. One learner's curve rises faster. Give a reason the comparison could be unfair, and the fix.
+4. Policy iteration on the toy helm abstraction computes $V^\pi$ and builds the greedy $\pi'$, and finds $\pi'$ equal to $\pi$. What does that show, and why can the loop stop?
+5. A helm trainer sets a constant $\alpha = 0.1$ for every update. Which convergence condition does it break, and why do people use it anyway?
+6. When do the Sarsa and Q-learning targets for the same step have the same value, and when do they differ?
 
 ### Answers
 
 1. DP needs $\mathcal{T}$ and $\mathcal{R}$ as tables, and the game offers only a simulator that can be sampled. TD learning needs only sampled tuples $(s, a, r, s')$ from running the simulation.
 2. $\epsilon / |A| = 0.1 / 9 \approx 0.011$. Sarsa does, because its target uses the action the exploring policy takes; Q-learning's target already takes the max.
 3. If one learner's episodes are longer early on, it makes more updates per episode, so it looks faster per episode but not per step. Plot against cumulative environment steps and average over many seeds.
+4. The Bellman optimality equation holds, so π is optimal (PDF pp. 60 to 61). Improvement no longer changes the policy, so the loop can stop.
+5. A constant rate breaks the second condition: $\sum \alpha_k^2$ is infinite, so steps never shrink enough to settle. It is common because the $1/k$ schedule, which meets both conditions, can learn slowly on larger problems.
+6. Sarsa's target uses the value of the action the policy actually takes next and Q-learning's uses the best next action, so they match when the policy takes a greedy action and differ when it takes an exploratory one, as in the rudder swing of the On deck box.

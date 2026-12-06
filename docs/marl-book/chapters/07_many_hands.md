@@ -297,9 +297,15 @@ FACMAC (Peng et al. 2021) uses a mixer, not necessarily monotonic, as the critic
 1. The squadron is trained with a centralised critic that sees the sloop's reload timers. After training, the human player's sloop on the phone behaves differently from the scripted one used in training. Does the critic's extra information make the shipped actors worse?
 2. Why can VDN pick the right action in the monotonic game while learning wrong values, and why does that still cost it in the two-step game?
 3. You keep the continuous `SetInput` helm and want centralised training. Which methods in the table remain?
+4. Brig A learns by IDQN while brig B is still learning. Why does A's replay buffer cause more trouble than it would against a scripted ship, and what is one remedy?
+5. When COMA computes the counterfactual baseline for brig B, which actions are held fixed and which is varied?
+6. What does the IGM property let each brig do at execution time, and what else does it make cheap in training?
 
 ### Answers
 
 1. No: the actors never see the critic's inputs, and the critic is not shipped. The risk is the usual one of a training opponent unlike the real one; the critic's inputs only shaped the gradient during training.
 2. Greedy action choice needs only the order of values to be right, and VDN keeps (B, B) on top. The two-step game compares a value across two different games, so VDN's underestimate of the +10 game makes it choose the +9 one.
 3. The actor-critic methods: centralised A2C or PPO with a V critic, and, outside the book, MADDPG. The value-based methods need a discretised helm.
+4. The buffer assumes its old transitions still describe the world. While B changes, the same observation and action of A lead to different returns, so old transitions mislead A's Q-values. Remedies: a smaller buffer, importance weights from B's action probabilities, hysteretic Q-learning, or leniency.
+5. A's action (every other agent's action) is held fixed. B's own action is swapped for each of its possible actions and averaged under B's policy, so the advantage says how much better B's order was than its policy's average, given what A did.
+6. Each brig can act greedily on its own utility and the result is the greedy joint action, so no brig needs the other's information when acting. It also lets the max over joint actions in the training target be computed brig by brig.

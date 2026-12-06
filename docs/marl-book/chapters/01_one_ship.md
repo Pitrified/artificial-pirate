@@ -245,9 +245,15 @@ The next chapter turns these equations into algorithms: dynamic programming, whi
 1. The helm's state includes the battery reload timers. Suppose they are dropped to make the state smaller. Which part of the MDP definition breaks, and what would the learned captain get wrong?
 2. Two people train the helm, one with γ = 0.9 and one with γ = 0.99, and compare the returns of their captains. Why is that comparison not fair?
 3. Why does knowing Q* give an optimal policy at once, while knowing V* does not, unless $\mathcal{T}$ and $\mathcal{R}$ are known?
+4. A trainer ends every helm episode after a fixed number of steps and pays the helm for sinking the sloop before the limit. What must the state hold, and what goes wrong if it does not?
+5. The helm's optimal policy can always be a deterministic one. Why does that guarantee not carry over to a game with two learners?
+6. In one helm state π holds the beam with probability 0.8, where $Q^\pi = 0.30$, and swings hard with probability 0.2, where $Q^\pi = 0.05$; it picks nothing else. What is $V^\pi$ of the state, and what would it be if π always held the beam?
 
 ### Answers
 
 1. The Markov property. Two states with the same positions and speeds would have different futures (a volley now, or up to 5 s of waiting), so $\mathcal{T}$ and $\mathcal{R}$ depend on history the state no longer carries. The captain would average the two cases and might hold the beam with empty guns, or turn away with loaded ones.
 2. γ is part of the objective. The two captains optimise different returns, so each is optimal for its own task; to compare them, score both on one fixed measure, such as hits dealt and taken per fight.
 3. With Q*, the greedy action is an argmax over numbers already at hand. With V*, picking an action needs the one-step lookahead of the optimality equation, a sum over next states weighted by $\mathcal{T}$ with rewards from $\mathcal{R}$: the model the agent usually does not have.
+4. The number of steps left. With the limit part of the task, the same positions and speeds have different futures when 5 steps remain and when 500 remain, so the state is not Markov (footnote 2, PDF p. 51).
+5. In an MDP the sloop's script is fixed, so some action is best in each state and a deterministic policy attains it. With two learners the best policy depends on the other's, and in games such as Rock-Paper-Scissors the only solutions are probabilistic (chapter 4).
+6. $V^\pi$ is the π-weighted average of the action values: $0.8 \times 0.30 + 0.2 \times 0.05 = 0.25$. If π always held the beam, the average has one term and $V^\pi = Q^\pi = 0.30$.

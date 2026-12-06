@@ -153,9 +153,15 @@ The book gives no recipe for wrapping a Unity game; this list follows from its c
 1. The duel's learning curve for the learned brig stays flat near zero. Does that show the brig is not learning?
 2. Why would a single optimiser over both brigs' parameters not couple their learning?
 3. The squadron rewards are all negative: -damage taken per step. What can go wrong if you standardise them?
+4. A pirate environment starts every episode with the two ships at the same positions. What goes wrong, and what should it do instead?
+5. SMAC results do not reproduce across versions of its game. What does that suggest for a Unity-based pirate environment?
+6. The squadron shares one network between two brigs. Why does the same code not work for a fleet of a sloop, brigs and a frigate with different gun layouts, and what are the two fixes?
 
 ### Answers
 
 1. No. If the opponent improves as fast as the brig, returns stay near zero. Evaluate against the fixed `CircleHelm` brig (PDF p. 346).
 2. The losses are summed, and each network's gradient depends only on its own parameters, so the agents stay independent (PDF p. 344 to 345).
 3. The mean becomes zero, so some rewards turn positive, and the agent can prefer to stay in the episode longer (PDF p. 344).
+4. Agents can learn one script for that start, as on SMAC's fixed start positions, and it will not hold elsewhere. Use seeded random starts, so a run can still be repeated.
+5. Record the game version with every run, and prefer a cheap simulator that does not change under the experiment, such as a port of the ship model, as SMAClite and VMAS do for SMAC and the particle tasks.
+6. Parameter sharing calls one network on every agent's input, so the input sizes must match. Either pad the observation to one size and add the ship type as an input, or keep separate networks per type.

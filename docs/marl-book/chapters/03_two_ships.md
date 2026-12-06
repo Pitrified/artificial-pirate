@@ -198,9 +198,15 @@ The book uses RL terms; game theory uses others (PDF p. 88).
 1. In the duel matrix, why does any fixed choice by the brig lose once the sloop learns it?
 2. The squadron's brigs each see only within lookout range. Which game model is that, and what is it called given the shared reward?
 3. A learned brig hunts a brig that sails the scripted `CircleHelm`. Why is that not MARL in the book's sense?
+4. In the squadron matrix, why can the two brigs not simply both pick the same side, and what is hard about picking different sides without talking?
+5. The duel is a stochastic game. What model is left if the sloop becomes a script, and what is left if the state is frozen to one state that never ends?
+6. We wrote the game's reward and physics. Why does a learning brig still not know its reward function?
 
 ### Answers
 
 1. If the brig always turns port, the sloop's best answer is to pass starboard, and the brig gets -1 every time; the same holds for starboard. Only a probabilistic policy avoids being read.
 2. A partially observable stochastic game with common reward: a Dec-POMDP.
 3. Only one policy is learned; the script is part of the environment's dynamics. That is single-agent RL in a multi-agent system: the helm.
+4. If they pick the same side the sloop slips out and both get 0. The two paying joint actions, (N,S) and (S,N), are equally good, so the brigs must agree on one without communicating: equilibrium selection.
+5. A scripted sloop leaves one agent, so the model is an MDP: the helm. One state with no terminal states gives a repeated normal-form game.
+6. MARL assumes an agent knows neither $\mathcal{T}$ nor any reward function, its own included. The game acts as a simulator that returns sampled rewards and next states, so the brig learns only from the $r_i^t$ and observations it receives.

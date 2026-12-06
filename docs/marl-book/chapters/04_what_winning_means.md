@@ -258,9 +258,15 @@ So no MARL algorithm should be expected to find Nash equilibria efficiently in g
 1. The zero-sum duel has two minimax solutions with different brig policies. Can one give the brig a higher expected return than the other?
 2. Why does a shared squadron reward make Pareto optimality, welfare and fairness say the same thing?
 3. A captain learns online against the player and reaches no-regret. Why is that weaker evidence of a good captain than it sounds?
+4. A fresh brig trained against a frozen sloop earns no more than the original brig did. Is the duel pair a Nash equilibrium?
+5. A trained duel pair is a 1-Nash equilibrium. Does that mean its returns are close to those of a Nash equilibrium?
+6. Why can the duel's minimax value be computed in polynomial time while no one expects MARL to find Nash equilibria efficiently in general?
 
 ### Answers
 
 1. No. All minimax solutions of a two-agent zero-sum game give the same value; the policies can differ, the returns cannot.
 2. With one reward every agent has the same return, so maximising the sum, the product or any agent's return is the same thing, and every Pareto-optimal policy reaches that maximum.
 3. Regret compares against fixed actions replayed against the player's observed moves, but the player adapts to the captain, so the counterfactual is wrong; and no-regret can hold at a poor outcome, as constant defection in the Prisoner's Dilemma shows.
+4. Not yet. The test must be repeated for every agent: freeze the brig, train a fresh sloop against it, and only if that sloop also gains nothing is the pair a Nash equilibrium.
+5. No. In the book's Figure 4.2 game the only Nash equilibrium pays (100, 100), yet (B,D) is a 1-Nash equilibrium paying (1, 1), and the gap can be made arbitrarily large.
+6. Minimax in a two-agent zero-sum game is a linear program. Finding a Nash equilibrium is not, because the policies must be independent; it is PPAD-complete and no polynomial algorithm is known for such problems.

@@ -289,9 +289,15 @@ PPO is a natural first choice: the book's grid results favour it, and with a Gau
 1. The helm is trained with DQN on 9 discrete actions and no target network. Its Q-values keep growing past anything the reward could produce. What is happening, and which two changes from this chapter should fix it?
 2. Why can PPO reuse each batch for several epochs while REINFORCE must throw its data away after one update?
 3. The brig's observation has the sloop's position and heading but not her velocity. Would an MLP captain still work? What would you change?
+4. The helm's network has two hidden layers of 64 units, but every activation function is removed. What can it represent compared with a single linear layer, and why?
+5. After many updates the helm picks the same one of its 9 actions almost every time, and its returns have stopped rising. Which term of the A2C and PPO losses is meant to prevent this, and how?
+6. A broadside lands a few seconds after the rudder choices that set it up. For the helm's critic, what does a one-step return trade against a 10-step return?
 
 ### Answers
 
 1. The deadly triad: off-policy data, function approximation and bootstrapping push up the values of actions the behaviour policy rarely takes, and the max in the target spreads the error. A target network steadies the target and a replay buffer breaks the correlation between samples; the book's grid needed both (PDF p. 216 to 222).
 2. The policy gradient theorem needs on-policy data. PPO corrects for the drift with the importance weight ρ and clips it, which removes any gain from moving an action's probability by more than a factor 1 ± ε per batch. REINFORCE has no such correction, so data from an older policy would bias its gradient.
 3. Not well: speed and turn rate cannot be read from one snapshot, so the state is only partially observed. Add the velocity (or the previous observation) to the input, or use a recurrent network.
+4. Nothing more: a composition of linear maps is still linear, so the extra layers add no depth. The non-linear activation is what makes depth useful.
+5. The entropy term in the actor loss. It is the negative entropy of the policy, so minimising it favours spread-out action probabilities and keeps the policy from turning near-deterministic too early, while other actions can still be tried.
+6. The one-step return has low variance but high bias, since it leans on the critic's value of the next state, which is wrong early in training. The 10-step return sums 10 real rewards (2.5 s at 4 decisions a second), so it is less biased and reaches closer to the broadside, but it is noisier.

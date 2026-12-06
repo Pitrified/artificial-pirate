@@ -234,9 +234,15 @@ The exploiters find holes; the main agents are what is evaluated.
 1. Two brigs hunt the sloop with a shared reward. Should they use parameter sharing, parameter sharing with an index, or experience sharing?
 2. A self-play brig beats its own copies 50% of the time and a scripted `CircleHelm` brig 95% of the time. Does that show it will be a good opponent for the player?
 3. Why does PSRO need all three actions in Rock-Paper-Scissors before it stops, and what does that suggest about the number of pirate styles a league needs?
+4. In the duel the brig models the sloop's next steering input. Why does the model take only the brig's own observation history as input, and what does it learn from?
+5. In a pirate league, what is a main exploiter for, and why is it not the captain that ships?
+6. In shared experience actor-critic, why does a brig's policy loss weight the other brig's trajectories by a ratio of probabilities?
 
 ### Answers
 
 1. If the best hunt has distinct roles (one on the beam, one cutting off), the agents are weakly but not strongly homogeneous, and plain sharing forces identical policies. Sharing with an index is the cheap first try; experience sharing (SEAC) allows different policies at more compute per step.
 2. No. One opponent is itself, the other never adapts. A human reaches states neither produced. Evaluate against held-out styles, past versions and exploiters trained to beat it.
 3. The equilibrium gives every action positive probability, so each must be in the populations before no best response is new. A duel whose good play mixes styles (broadside, ram, fort lure) needs all of them in the league.
+4. The model must run while the brig acts, when all it has is its own observation history. It is trained by cross-entropy on the steering inputs the sloop actually took.
+5. It is trained against the current main agents to find holes in them, for example a sloop that hides behind islands. The main agent is what is evaluated and shipped; the exploiters only expose where it loses.
+6. The other brig's trajectory came from a different policy, and the update for this brig's policy needs data from the policy being updated. The ratio of the two policies' probabilities for the action taken corrects for that.

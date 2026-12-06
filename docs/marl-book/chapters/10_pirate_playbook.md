@@ -169,9 +169,15 @@ If the station-keeper alone is fun to fight, that is also an answer.
 1. A helm trained at 4 decisions a second ships at 2 a second as the easy setting, and zigzags. Why, and what is the fix?
 2. Why a centralised critic with PPO for the squadron, rather than QMIX?
 3. The learned helm beats the station-keeper 70% of the time, but playtesters prefer the station-keeper. Which result decides?
+4. The helm is paid for each decision it holds the sloop on the beam. How could it collect that reward without winning fights?
+5. Why is the 3-minute time-out of an episode not treated as terminal, and what stands in for the rest of the return?
+6. Why does the limiting layer run in training too, and not only in the shipped game?
 
 ### Answers
 
 1. Each output is held twice as long, so turns overshoot: these are not the dynamics it trained on. Randomise the decision interval in training, or give it as an input.
 2. QMIX needs a discrete grid and a monotonic mix; the pincer's value flips sign with the partner's choice (chapter 7). A Gaussian actor with a full-state critic has neither limit.
 3. The playtest: the game wants a captain players enjoy beating. Change the scripted and limiting layers first (break-offs, tells, delays): no retraining.
+4. It could circle the anchored brig at 89 m, where most balls splash, for the whole episode, as OpenAI's CoastRunners boat circled for points instead of finishing its race. If such a term is needed, cap it below one five-hit broadside per fight.
+5. The game has no clock, so the fight does not really end at 3 minutes. The critic's value of the last state stands in for the rest, a common practice the book does not cover.
+6. Otherwise the helm learns dynamics the game does not have, since the clamps and the rudder takeover change what its outputs do.

@@ -18,10 +18,10 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
    because from $s'$ the agent picks $a'$ with probability $\pi(a' \mid s')$ and then earns $Q^\pi(s', a')$ in expectation; substituting it gives the equation that follows.
    Check against the textbook's page (PDF p. 54 to 56) and say there if the book derives it the same way.
 2. **The symbol shown as a box with four digits.** A Kindle draws a character its font lacks as a box with the code point in hex.
-   The chapters use 39 distinct non-ASCII characters. The code points made of digits only, so the likeliest: subscripts and superscripts `U+2099` ₙ, `U+2081` ₁, `U+2076` ⁶, `U+2079` ⁹;
+   The chapters use 38 distinct non-ASCII characters (a first count said 39). The code points made of digits only, so the likeliest: subscripts and superscripts `U+2099` ₙ, `U+2081` ₁, `U+2076` ⁶, `U+2079` ⁹;
    `U+0304` (a combining macron, chapter 1 line 34, in "S̄ ⊂ S"); `U+2286` ⊆, `U+2282` ⊂, `U+2032` ′, `U+2248` ≈, `U+2208` ∈, `U+2212` −, `U+2192` →.
    (`U+1D62` ᵢ and `U+1D57` ᵗ are as rare but have letters in their codes.)
-   - A one-page AZW3 lists all 39, each with its code point and name in ASCII; the user marks those drawn as boxes.
+   - A one-page AZW3 lists all 38, each with its code point and name in ASCII; the user marks those drawn as boxes.
    - Each one that fails is replaced where it occurs: by an inline formula (`$\bar{S} \subset S$`, `$x_n$`), or by plain text where that reads as well.
    - The guide gets a line listing the characters to avoid.
 3. **More watch questions**: 3 more in each of chapters 1 to 10, 6 each (Q13 a), each with a short answer under `### Answers`, in the chapter's style: a concrete question about the pirates or the theory, not a recall quiz.
@@ -41,3 +41,9 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
 - Goal 2: the AZW3 rebuilt with the replacements shows no box on the user's Kindle (their read).
 - Goal 3: every chapter in Q13's answer has its new questions and answers.
 - The book check and the spec and plans checks pass.
+
+## What the implementation found
+
+- Goal 1 (94ef6aa): the textbook makes the same step (PDF p. 56, from eq. 2.19 to 2.20): the inner sum of V's Bellman equation is Q's.
+- Goal 3: written by two subagents in parallel (chapters 1 to 5 and 6 to 10), every new question and answer read against its chapter by the main agent; each answer rests on a statement the chapter already makes (for example chapter 10's CoastRunners and time-out answers repeat its own hedges). Chapters 1 to 10 now have 6 watch questions each; the new text adds no new non-ASCII character.
+- Goal 2: the symbol test page (`dist/kindle-tests/symbol-test-AZW3.azw3`, made by a scratch script from the chapters at HEAD) was sent; waiting on the user's read.

@@ -302,9 +302,15 @@ The policies themselves need not settle.
 1. Your two IQL duel captains give a flat return curve. Why does that not show an equilibrium, and what test would?
 2. Why does central learning sidestep non-stationarity and credit assignment for the squadron, and what does it cost?
 3. Minimax-Q and WoLF-PHC could both play the duel. Which can end with a mixed policy, and which must observe the sloop's actions?
+4. The pincer pays more than shadowing, yet two independent squadron learners can settle on shadowing. Why?
+5. With a shared reward for every hit, brig B sits at 150 m and lands none, yet its value for staying there rises. Why, and what question does a difference reward ask to repair it?
+6. A regret-matching duel brig changes the plan it plays from one fight to the next. Is that a sign that it has failed to learn?
 
 ### Answers
 
 1. Returns can flatten while the policies cycle, or match a solution's returns without the policies matching. Freeze both and train a fresh best response against each; a large gain means no equilibrium.
 2. One learner sees the joint action, so no other learner moves its environment, and joint-action values say which combination of helm orders earned the reward. It costs a product action space (225 with 15 actions per brig), a single controller and a scalar reward, which the shared squadron reward supplies.
 3. Both can play mixed policies: minimax-Q samples from each state game's minimax solution, WoLF-PHC learns probabilities directly. Only minimax-Q needs the sloop's actions, for its joint-action values.
+4. It is a Stag Hunt: the pincer pays only if both commit, while shadowing pays a little whatever the partner does. Early on, against near-random partners, pincers mostly fail and shadowing looks better, so independent Q-learners can be drawn towards it.
+5. B collects the reward for each of A's hits, so it is reinforced for actions that contributed nothing. A difference reward asks what would have happened had B done a default action instead; the difficulty is that a sensible default is often unclear.
+6. No. Regret matching's policies need not settle; its average regret shrinks like $1/\sqrt{z}$ and the empirical distribution of the joint actions played approaches the set of coarse correlated equilibria.
