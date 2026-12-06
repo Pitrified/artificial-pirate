@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 priority: 0
 description: |
   The guns aim at half the freeboard over the target's hull, which a damaged ship settles and the

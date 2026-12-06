@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 3 - Balls under the water
@@ -34,3 +34,12 @@ Context: [`00_start.md`](00_start.md) Q1 ("and b") and "Decisions".
 - The new test and phase 1's test pass; the gates pass.
 - Phase 1's numbers after this phase are in "What the implementation found", beside phase 2's.
 - `docs/systems/combat.md` updated.
+
+## What the implementation found
+
+Code in `0dd5ce1`.
+
+- `Cannonballs`: a `Wet` flag and the distance under water on each ball; the splash on the first step under the surface hides the ball, which ends after `_underwaterReach` (2 m, a new serialized field; `Game.unity` has no key for it, so it loads the field's default).
+- `AimAboveWaterTests` after it: 144 of 144 hits at both distances and both healths (phase 2: 143 of 144 at 80 m, health 0.3); the aim had already done the work, so this phase adds one ball there.
+- `BallLog` keeps a splashed ball open until it strikes or drowns, with its splash point in three new columns at the end; one capture run exercised it: the fight won, the sloop sunk at 26.3 s, 34 of 36 balls on a hull, 2 splashed and drowned, none splashed then struck.
+- Gates: compile 0/0, EditMode 387/387, PlayMode 40/40; `docs/systems/combat.md` "The balls" and the tests list updated.

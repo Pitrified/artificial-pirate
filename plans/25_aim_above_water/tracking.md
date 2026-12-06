@@ -16,7 +16,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | -- | ------------------------------ | --------------------------------------------- | ------ |
 | 1  | Measure the lost balls         | [`01_measure.md`](01_measure.md)              | done |
 | 2  | Aim above the water            | [`02_aim_above_water.md`](02_aim_above_water.md) | done |
-| 3  | Balls under the water          | [`03_balls_under_water.md`](03_balls_under_water.md) | planned |
+| 3  | Balls under the water          | [`03_balls_under_water.md`](03_balls_under_water.md) | done |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -28,3 +28,4 @@ Append-only. Newest at the bottom.
 - 2026-12-07 : Q1 to Q4 answered (a and b, b, a, a) and folded in; phase 3 added for the balls under the water; phases planned.
 - 2026-12-07 : phase 1 - `AimAboveWaterTests`: a damaged sloop (0.3) takes 122 and 90 of a whole one's 144 and 135 hits at 40 and 80 m; at firing the aim is above the near-side water in every run, so the loss is the water at arrival; gates edit 378 passed, 2 skipped.
 - 2026-12-07 : phase 2 - aim at the middle of the hull above the near-side water at arrival (`f3235b2`): damaged sloop 144 and 143 of 144 at 40 and 80 m; port-circle capture won in 5 of 5 runs, the brig's volley at the damaged sloop 8 to 9 of 9; combat.md updated; gates pass.
+- 2026-12-07 : phase 3 - balls go on 2 m under the water after their splash (`0dd5ce1`); the volley test at 144 of 144 in every case; one capture won; combat.md updated; gates pass. Folder done; the simulator's difference noted in `23_learned_brig_in_game`.
