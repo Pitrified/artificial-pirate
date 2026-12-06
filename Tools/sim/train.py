@@ -223,6 +223,7 @@ def main():
         "scenario": args.scenario,
         "eval_return": table[f"PPO seed {best}"]["return"],
         "mirror": args.mirror,
+        "dual_clip": args.dual_clip,
     }
     size = export.export(params, args.weights, BRIG, SLOOP, obs, actions, trained)
     document = export.load(args.weights)

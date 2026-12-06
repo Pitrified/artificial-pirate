@@ -42,7 +42,7 @@ The first `uv run` installs JAX with CUDA 12, about 3 GB.
 A brig that learns against a sloop that does not. The `Scenario` sets how the sloop sails, drawn per environment at reset and kept in the state (`EnvState.circle`):
 
 - `DUEL`, `PirateEnv()`: the sloop sails a circle (`CircleHelm`) of a radius of 45 to 90 m, at throttle 0.5, turning to starboard. `brig_helm_v1` was trained on it.
-- `VARIED_DUEL`, `PirateEnv(VARIED_DUEL)`: the circle turns to starboard or to port at even odds, its radius 30 to 120 m, the throttle 0.3 to 1.0; and with a chance of 0.3 the sloop sails straight on instead, its heading and throttle held, the rudder amidships. `brig_helm_v2` was trained on it.
+- `VARIED_DUEL`, `PirateEnv(VARIED_DUEL)`: the circle turns to starboard or to port at even odds, its radius 30 to 120 m, the throttle 0.3 to 1.0; and with a chance of 0.3 the sloop sails straight on instead, its heading and throttle held, the rudder amidships. `brig_helm_v2` was trained on it, with `--mirror --dual-clip 3`.
 
 The rest is the same in both:
 
@@ -81,7 +81,7 @@ Fields:
 - `activation`: `tanh`, after every layer but the last.
 - `action_squash`: `tanh`, on the last layer's output; `actions` names the two outputs, throttle then steering.
 - `decision_seconds`: 0.1, the time each action is held.
-- `trained`: the seed, the environment steps, the scenario trained on (v2 on), and the evaluation return on it.
+- `trained`: the seed, the environment steps, the scenario trained on (v2 on), the evaluation return on it, and (v2 on) the `mirror` and `dual_clip` settings.
 - `checks`: 100 objects `{observation, action}`, an observation met by the trained policy and its action on it; a reimplementation should match them to 1e-5.
 
 The observation, from the brig's own frame; the enemy is the nearest ship of the other side, afloat ones first.

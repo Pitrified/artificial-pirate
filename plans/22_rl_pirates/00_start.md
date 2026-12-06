@@ -279,4 +279,14 @@ Raised 2026-12-06 by phase 5's verification (`05_varied_opponents.md`, "What the
   - c. An entropy bonus: keeps exploring, may still lock onto one side.
   - d. Accept a one-sided brig: keep v1 as the game's helm (better on its starts, equal on circles), log v2 as tried, and change the done-when.
   - Recommended: a, because the game is left-right symmetric, so the right captain is too, and building that in costs one more forward pass and removes the side choice from training altogether.
+  - ANS: b, 2026-12-06: "we try option B properly with complete mirrors training batches and we see what happens".
+    Asked first whether training from scratch on more varied starts would delay the lock: phase 5's run was already that, from scratch, and every seed still locked, since varying the sloop never makes the other side pay.
+    Folded into phase 5: every update's batch is doubled with its left-right mirror; a stays the fallback if the learned symmetry is not good enough.
+- Q17: Phase 5 is done: the mirror-trained v2 fights from both sides and beats v1 in the simulator, but in the game it lost the port-circle capture that the simulator wins in 100 of 100 streams.
+  The game's path leaves the simulator's at 21 s, and its next volley, fired during a hard swing, struck 1 of 9 where every simulator stream lands at least 8.
+  The volley code is the same on both sides; the brig's weave (crossing the sloop's arc each reload) costs it 0.46 health on average from that start even in the simulator.
+  - a. A phase 6 here: replay the game's state at 21 s in the simulator over many streams, and fire volleys from a fast-turning brig in both, to tell chance from a gap for firing while turning; fix the simulator if it is a gap. About an hour, a few PlayMode runs.
+  - b. Close this folder now and carry the question into `23_learned_brig_in_game`, where the brig is retrained anyway (terrain, forts, other ship types).
+  - c. Both: a short replay check now (the state at 21 s only), the rest in folder 23.
+  - Recommended: c, because one replay tells whether the simulator is wrong about firing while turning, which every later training run depends on, and costs minutes; the wider study fits folder 23's retraining.
   - NEW_ANS:
