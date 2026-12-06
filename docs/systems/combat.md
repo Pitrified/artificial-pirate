@@ -80,7 +80,9 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 
 - **Not in the game yet.** `LearnedHelm` steers a ship as the brig trained in the simulator (`Tools/sim`) does.
   No ship in `Game.unity` has one: it sails only in `LearnedHelmCaptureTests`, on the scene's circling brig with its `CircleHelm` taken off.
-- **The weights.** `Assets/Settings/brig_helm_v1.json`, a copy of `Tools/sim/weights/brig_helm_v1.json` (its format is in `Tools/sim/README.md`, "The exported policy"), set on the helm as a `TextAsset`.
+- **The weights.** `Assets/Settings/brig_helm_v2.json`, a copy of `Tools/sim/weights/brig_helm_v2.json` (its format is in `Tools/sim/README.md`, "The exported policy"), set on the helm as a `TextAsset`.
+  It was trained against one sloop that circles either way round (a radius of 30 to 120 m, throttle 0.3 to 1.0) or, three times in ten, sails straight on (`VARIED_DUEL` in `Tools/sim/sim/env.py`).
+  `brig_helm_v1.json`, trained against a sloop circling to starboard only, stays beside it for comparison; no test or ship uses it.
   `MlpPolicy` reads it with `JsonUtility` and runs it by hand: dense layers of 14, 64, 64 and 2, tanh after each, no allocation per decision.
   It reads dense layers and tanh only; a network that needs more goes through Unity's Inference Engine instead.
 - **A decision** every 0.1 s of game time (the file's `decision_seconds`), summed from the frame steps: it observes, runs the network, and holds the throttle and steering it gives through `SetInput` until the next.
@@ -111,7 +113,7 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 - `CombatEffectsTests` (EditMode): a launch flashes and smokes, a hull hit throws splinters and dust, a wreck smokes from above its heaviest hit only below the threshold.
 - `CircleHelmTests` (EditMode): onto the circle from inside and outside, round the way it is told, back after a push.
 - `LearnedHelmTests` (EditMode): the C# forward pass gives the simulator's actions on the 100 checks exported with the weights; a file with another activation refused; the game's copy of the weights the simulator's; two hand-placed ships observed, at rest and under way with the port side firing, as the simulator's `observe_ship` does; the helm steering by the network, and holding still with no enemy.
-- `LearnedHelmCaptureTests` (PlayMode): the learned brig against one sloop and against two on `CircleHelm` circles, in open water; with `CAPTURE_SEQUENCE_DIR`, a folder per fight with frames from above, `fight.csv` (a line per second) and `summary.txt`.
+- `LearnedHelmCaptureTests` (PlayMode): the learned brig against one sloop and against two on `CircleHelm` circles to starboard, against one circling to port, and against one sailing straight on past it, in open water; with `CAPTURE_SEQUENCE_DIR`, a folder per fight with frames from above, `fight.csv` (a line per second) and `summary.txt`.
 - `ShipBarsTests` (EditMode): a bar for each other ship in reach, none for the player's, beyond reach or behind the camera, coloured by side, filled to health; a red bar over a fort in reach at its bar point, filled to its health, none beyond reach or once silenced; the shake dying away.
 - `ShipsAtSeaTests` (PlayMode): a sunk ship back after the delay only when the player is clear; the Game scene's circling brig on its circle for a minute without running aground; the anchored giant in water deeper than its draft along its whole hull in three new worlds.
 - `FightTests` (PlayMode): the sloop abeam of the anchored brig; both fire and both are hit, a bar over the brig, the sunk brig back.

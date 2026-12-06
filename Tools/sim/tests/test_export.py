@@ -4,12 +4,13 @@ from pathlib import Path
 
 import jax
 import numpy as np
+import pytest
 
 from sim import export, ppo
 from sim.env import OBSERVATION, observation_scales
 from sim.types import BRIG, SLOOP
 
-WEIGHTS = Path(__file__).resolve().parents[1] / "weights" / "brig_helm_v1.json"
+WEIGHTS = Path(__file__).resolve().parents[1] / "weights"
 
 
 def test_round_trip(tmp_path):
@@ -26,10 +27,11 @@ def test_round_trip(tmp_path):
     np.testing.assert_allclose(ppo.deterministic(export.params_of(document), obs), np.asarray(actions), atol=1e-6)
 
 
-def test_shipped_policy_reproduces_its_checks():
+@pytest.mark.parametrize("name", ["brig_helm_v1.json", "brig_helm_v2.json"])
+def test_shipped_policy_reproduces_its_checks(name):
     # The checks are observations met in evaluation and the trained policy's actions on them,
     # written by train.py from the parameters in memory.
-    document = export.load(WEIGHTS)
+    document = export.load(WEIGHTS / name)
     assert document["layer_sizes"] == [len(OBSERVATION), *ppo.HIDDEN, len(ppo.ACTIONS)]
     assert [o["name"] for o in document["observation"]] == list(OBSERVATION)
     np.testing.assert_allclose(

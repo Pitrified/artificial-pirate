@@ -5,7 +5,7 @@ import jax.numpy as jnp
 
 from sim import balls
 from sim.state import N_BALLS, make_state
-from sim.types import BRIG, SLOOP
+from sim.types import BRIG, SLOOP, STARBOARD
 
 
 def fly_through(firer):
@@ -17,6 +17,7 @@ def fly_through(firer):
         jnp.asarray([[-10.0, 1.0, 0.0]]),
         jnp.asarray([[60.0, 0.0, 0.0]]),
         jnp.asarray([firer], dtype=jnp.int32),
+        jnp.asarray([STARBOARD], dtype=jnp.int32),
         jnp.asarray([0.06]),
     )
     # Steps of 2 m: it reaches the brig's side (x = -4.9) in the third step, at y = 0.95, inside
@@ -46,6 +47,7 @@ def test_full_pool_drops_the_shot():
         jnp.ones(n, dtype=bool),
         jnp.zeros((n, 3)),
         jnp.ones((n, 3)),
+        jnp.zeros(n, dtype=jnp.int32),
         jnp.zeros(n, dtype=jnp.int32),
         jnp.full(n, 0.06),
     )

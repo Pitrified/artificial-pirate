@@ -17,8 +17,8 @@ namespace Game.Tests.EditMode
     /// </summary>
     public sealed class LearnedHelmTests
     {
-        private const string WeightsAsset = "Assets/Settings/brig_helm_v1.json";
-        private const string SimulatorWeights = "../Tools/sim/weights/brig_helm_v1.json";
+        private const string WeightsAsset = "Assets/Settings/brig_helm_v2.json";
+        private const string SimulatorWeights = "../Tools/sim/weights/brig_helm_v2.json";
         private const float ActionTolerance = 1e-4f;
         private const float ObservationTolerance = 1e-4f;
         private const float HalfLength = 10f;

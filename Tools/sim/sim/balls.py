@@ -18,7 +18,7 @@ MAX_SECONDS = 6.0
 TINY = 1e-12
 
 
-def launch(balls: Balls, fire, muzzles, velocities, firer, damage):
+def launch(balls: Balls, fire, muzzles, velocities, firer, battery, damage):
     """
     Cannonballs.Launch for every shot of the step, flattened in ship, battery, gun order:
     each takes the next free slot; when none is free the shot is dropped.
@@ -35,6 +35,7 @@ def launch(balls: Balls, fire, muzzles, velocities, firer, damage):
         last=balls.last.at[slot].set(muzzles, mode="drop"),
         age=balls.age.at[slot].set(0.0, mode="drop"),
         firer=balls.firer.at[slot].set(firer, mode="drop"),
+        battery=balls.battery.at[slot].set(battery, mode="drop"),
         damage=balls.damage.at[slot].set(damage, mode="drop"),
         live=balls.live.at[slot].set(True, mode="drop"),
     )

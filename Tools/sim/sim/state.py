@@ -54,6 +54,7 @@ class Balls(NamedTuple):
     last: jnp.ndarray  # (N_BALLS, 3), where the ball was a step ago
     age: jnp.ndarray
     firer: jnp.ndarray
+    battery: jnp.ndarray  # the firer's battery it was fired from
     damage: jnp.ndarray  # the firer's ball damage
     live: jnp.ndarray
 
@@ -66,6 +67,7 @@ class SimState(NamedTuple):
     balls: Balls
     shots: jnp.ndarray  # per ship: balls launched
     hits: jnp.ndarray  # per ship: balls of its that struck another hull
+    battery_hits: jnp.ndarray  # (ships, 4): those hits by the battery that fired them
     dropped: jnp.ndarray  # shots dropped because the pool was full
     time: jnp.ndarray  # seconds simulated
 
@@ -102,6 +104,7 @@ def make_state(types, sides, x, z, yaw_deg) -> SimState:
         last=jnp.zeros((N_BALLS, 3), dtype=jnp.float32),
         age=jnp.zeros(N_BALLS, dtype=jnp.float32),
         firer=jnp.full(N_BALLS, -1, dtype=jnp.int32),
+        battery=jnp.full(N_BALLS, -1, dtype=jnp.int32),
         damage=jnp.zeros(N_BALLS, dtype=jnp.float32),
         live=jnp.zeros(N_BALLS, dtype=bool),
     )
@@ -111,6 +114,7 @@ def make_state(types, sides, x, z, yaw_deg) -> SimState:
         balls=balls,
         shots=jnp.zeros(n, dtype=jnp.int32),
         hits=jnp.zeros(n, dtype=jnp.int32),
+        battery_hits=jnp.zeros((n, N_BATTERIES), dtype=jnp.int32),
         dropped=jnp.zeros((), dtype=jnp.int32),
         time=jnp.zeros((), dtype=jnp.float32),
     )

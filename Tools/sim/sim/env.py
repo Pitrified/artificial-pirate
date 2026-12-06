@@ -3,9 +3,10 @@
 `physics_step` is one step of 1/30 s: helm input, movement, sinking, guns, balls, damage.
 `PirateEnv.step` runs it 3 times per decision, with the learners' actions held and the helmed
 ships steered by CircleHelm every physics step, as the game ticks its helms every frame.
-`PirateEnv.reset` draws random starts. Each learner sees itself and the nearest enemy in its
-own frame (OBSERVATION lists the numbers in order), and is rewarded for the health it takes
-off enemies less the health it loses, with a bonus for each sinking.
+`PirateEnv.reset` draws random starts, and how each helmed ship sails, from its Scenario.
+Each learner sees itself and the nearest enemy in its own frame (OBSERVATION lists the numbers
+in order), and is rewarded for the health it takes off enemies less the health it loses, with a
+bonus for each sinking.
 """
 
 from __future__ import annotations
@@ -31,9 +32,10 @@ def physics_step(key, state: SimState, throttle, steering, dt=DT) -> SimState:
 
     n = ships.x.shape[0]
     firer = jnp.broadcast_to(jnp.arange(n, dtype=jnp.int32)[:, None, None], fire.shape).ravel()
+    battery = jnp.broadcast_to(jnp.arange(fire.shape[1], dtype=jnp.int32)[None, :, None], fire.shape).ravel()
     ball_damage = TYPES.ball_damage[ships.type][firer]
     balls, flies, dropped = balls_mod.launch(
-        state.balls, fire.ravel(), muzzles.reshape(-1, 3), velocities.reshape(-1, 3), firer, ball_damage
+        state.balls, fire.ravel(), muzzles.reshape(-1, 3), velocities.reshape(-1, 3), firer, battery, ball_damage
     )
     balls, struck = balls_mod.fly(balls, ships, dt)
     raw = balls_mod.raw_damage(balls, ships, struck)
@@ -46,6 +48,7 @@ def physics_step(key, state: SimState, throttle, steering, dt=DT) -> SimState:
         balls=balls,
         shots=state.shots + jnp.sum(flies.reshape(n, -1), axis=1, dtype=jnp.int32),
         hits=state.hits.at[scorer].add(1, mode="drop"),
+        battery_hits=state.battery_hits.at[scorer, balls.battery].add(1, mode="drop"),
         dropped=state.dropped + dropped.astype(jnp.int32),
         time=state.time + dt,
     )
@@ -62,23 +65,41 @@ def run_physics(key, state: SimState, throttle, steering, steps: int):
 
 
 class Scenario(NamedTuple):
-    """The ships of an environment and how the helmed ones sail; a helmed ship sails a circle, the others learn."""
+    """
+    The ships of an environment and how the helmed ones sail; the others learn.
+    Each helmed ship draws at reset: a circle of a radius in `radius_m`, a throttle in `throttle`,
+    turning to starboard with the chance `starboard_share`, else to port; and with the chance
+    `straight_share` it sails straight on instead, from the same place and heading.
+    """
 
     types: tuple
     sides: tuple
     helmed: tuple
-    helm_throttle: float
-    helm_to_starboard: bool
+    radius_m: tuple
+    throttle: tuple
+    starboard_share: float
+    straight_share: float
 
 
-# Phase 2's first fight: a learning brig against a sloop on CircleHelm, at the game's throttle
-# and turning to starboard (CircleHelm.cs defaults, kept in Game.unity).
-DUEL = Scenario(types=(BRIG, SLOOP), sides=(0, 1), helmed=(False, True), helm_throttle=0.5, helm_to_starboard=True)
+# The first fight, brig_helm_v1's: a learning brig against a sloop on
+# CircleHelm, at the game's throttle and turning to starboard (CircleHelm.cs defaults, kept in Game.unity).
+DUEL = Scenario(
+    types=(BRIG, SLOOP),
+    sides=(0, 1),
+    helmed=(False, True),
+    radius_m=(45.0, 90.0),
+    throttle=(0.5, 0.5),
+    starboard_share=1.0,
+    straight_share=0.0,
+)
 
-# The starts: each helmed ship on its own circle of a radius in RADIUS_M, its centre within
-# CENTRE_M of the origin on each axis, at a random place on it and heading along it; each
-# learner at a distance in DISTANCE_M from the first helmed ship, on a random bearing and heading.
-RADIUS_M = (45.0, 90.0)
+# The same fight against varied sloops (brig_helm_v2): either way round, wider and tighter
+# circles, slower and faster, and some sailing straight.
+VARIED_DUEL = DUEL._replace(radius_m=(30.0, 120.0), throttle=(0.3, 1.0), starboard_share=0.5, straight_share=0.3)
+
+# The starts: each helmed ship on its own circle, its centre within CENTRE_M of the origin on
+# each axis, at a random place on it and heading along it; each learner at a distance in
+# DISTANCE_M from the first helmed ship, on a random bearing and heading.
 CENTRE_M = 100.0
 DISTANCE_M = (100.0, 200.0)
 
@@ -113,7 +134,7 @@ class NoHelmedShip(ValueError):
 
 
 class EnvState(NamedTuple):
-    """An environment's state: the simulator's, and each ship's circle, drawn at reset."""
+    """An environment's state: the simulator's, and each ship's helm (its circle, or straight on), drawn at reset."""
 
     sim: SimState
     circle: Circle
@@ -213,16 +234,23 @@ class PirateEnv:
         self.anchor = scenario.helmed.index(True)
 
     def reset(self, key):
-        """Random starts: each helmed ship on its circle, heading along it; each learner around the first helmed ship."""
+        """
+        Random starts: each helmed ship on its circle, heading along it (one that sails straight
+        starts there too); each learner around the first helmed ship.
+        """
         s = self.scenario
         n = len(s.types)
         k_centre, k_radius, k_around, k_distance, k_bearing, k_heading = jax.random.split(key, 6)
+        # The helm's other draws from a key of their own, so DUEL's starts are the ones v1 was trained and judged on.
+        k_starboard, k_straight, k_throttle = jax.random.split(jax.random.fold_in(key, 1), 3)
         centre = jax.random.uniform(k_centre, (n, 2), minval=-CENTRE_M, maxval=CENTRE_M)
-        radius = jax.random.uniform(k_radius, (n,), minval=RADIUS_M[0], maxval=RADIUS_M[1])
+        radius = jax.random.uniform(k_radius, (n,), minval=s.radius_m[0], maxval=s.radius_m[1])
         # The place on the circle as the angle atan2(z, x) CircleHelm uses; sailing to starboard
         # (clockwise from above) that angle falls and the bow is at yaw pi - around, else -around.
         around = jax.random.uniform(k_around, (n,), maxval=2.0 * jnp.pi)
-        to_starboard = jnp.full(n, s.helm_to_starboard)
+        to_starboard = jax.random.bernoulli(k_starboard, s.starboard_share, (n,))
+        straight = jax.random.bernoulli(k_straight, s.straight_share, (n,))
+        throttle = jax.random.uniform(k_throttle, (n,), minval=s.throttle[0], maxval=s.throttle[1])
         circle_x = centre[:, 0] + radius * jnp.cos(around)
         circle_z = centre[:, 1] + radius * jnp.sin(around)
         circle_yaw = jnp.where(to_starboard, jnp.pi - around, -around)
@@ -245,7 +273,8 @@ class PirateEnv:
             centre_z=centre[:, 1],
             radius=radius,
             to_starboard=to_starboard,
-            throttle=jnp.full(n, s.helm_throttle, dtype=jnp.float32),
+            throttle=throttle,
+            straight=straight,
         )
         return self.observe(sim), EnvState(sim=sim, circle=helm)
 

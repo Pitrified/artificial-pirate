@@ -1,4 +1,4 @@
-"""CircleHelm.Tick: sail a circle, heading for a point some way ahead along it."""
+"""CircleHelm.Tick: sail a circle, heading for a point some way ahead along it; or sail straight on."""
 
 from __future__ import annotations
 
@@ -16,17 +16,21 @@ HARD_OVER_DEG = 30.0
 
 
 class Circle(NamedTuple):
-    """Each ship's circle, one row per ship: centre (x, z), radius, clockwise from above, throttle."""
+    """
+    Each ship's circle, one row per ship: centre (x, z), radius, clockwise from above, throttle;
+    and whether it sails straight on instead, the rudder amidships and the throttle held.
+    """
 
     centre_x: jnp.ndarray
     centre_z: jnp.ndarray
     radius: jnp.ndarray
     to_starboard: jnp.ndarray
     throttle: jnp.ndarray
+    straight: jnp.ndarray
 
 
 def circle(ships: Ships, helm: Circle):
-    """The throttle and steering CircleHelm sets on each ship."""
+    """The throttle and steering CircleHelm sets on each ship; steering 0 for a ship that sails straight."""
     from_x = ships.x - helm.centre_x
     from_z = ships.z - helm.centre_z
     around = jnp.arctan2(from_z, from_x)
@@ -35,4 +39,4 @@ def circle(ships: Ships, helm: Circle):
     to_z = helm.centre_z + jnp.sin(ahead) * helm.radius - ships.z
     # Vector3.SignedAngle(forward, toAim, up): the heading atan2(x, z) of the aim less the yaw.
     off = jnp.degrees(wrap(jnp.arctan2(to_x, to_z) - ships.yaw))
-    return helm.throttle, jnp.clip(off / HARD_OVER_DEG, -1.0, 1.0)
+    return helm.throttle, jnp.where(helm.straight, 0.0, jnp.clip(off / HARD_OVER_DEG, -1.0, 1.0))

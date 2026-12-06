@@ -15,6 +15,7 @@ from .env import EnvState, PirateEnv
 from .guns import wrap
 from .helms import HARD_OVER_DEG
 from .state import afloat, right
+from .types import PORT, STARBOARD
 
 # The station-keeper's place: abeam of the enemy at this distance, on the side the learner is on.
 STATION_M = 60.0
@@ -58,7 +59,8 @@ def evaluate(env: PirateEnv, act, key, n_envs: int, me: int = 0, enemy: int = 1)
     One episode in each of `n_envs` environments, to its end; `key` fixes the starts and the
     simulator's stream, the policy gets its own key.
     Returns per episode: the return, whether each ship sank, the health each lost, the share of
-    decisions the hulls overlapped, and the decisions it lasted.
+    decisions the hulls overlapped, the decisions it lasted, the learner's hits from each broadside,
+    and how the enemy sailed (straight on, or round to starboard or port).
     """
     agent = env.agents[0]
     step = jax.vmap(env.step_env)
@@ -102,6 +104,22 @@ def evaluate(env: PirateEnv, act, key, n_envs: int, me: int = 0, enemy: int = 1)
         "taken": 1.0 - ships.health[:, me],
         "overlap": totals["overlap"] / totals["decisions"],
         "decisions": totals["decisions"],
+        "hits": state.sim.hits[:, me],
+        "starboard_hits": state.sim.battery_hits[:, me, STARBOARD],
+        "port_hits": state.sim.battery_hits[:, me, PORT],
+        "enemy_straight": state.circle.straight[:, enemy],
+        "enemy_to_starboard": state.circle.to_starboard[:, enemy],
+    }
+
+
+def enemy_kinds(results):
+    """Masks of the episodes by how the enemy sailed: a circle to starboard, to port, or straight on."""
+    straight = results["enemy_straight"]
+    starboard = results["enemy_to_starboard"]
+    return {
+        "starboard circle": ~straight & starboard,
+        "port circle": ~straight & ~starboard,
+        "straight": straight,
     }
 
 
@@ -110,9 +128,17 @@ def _expand(mask, x):
     return mask.reshape(mask.shape + (1,) * (x.ndim - 1))
 
 
-def summary(results):
-    """Means over the episodes; the overlap share is over all decisions together."""
+def summary(results, mask=None):
+    """
+    Means over the episodes, or over those of `mask`; the overlap share is over all decisions
+    together, and each broadside's share of hits over all the learner's hits together.
+    """
+    if mask is None:
+        mask = jnp.ones_like(results["return"], dtype=bool)
+    results = jax.tree.map(lambda r: r[mask], results)
+    hits = jnp.maximum(jnp.sum(results["hits"]), 1)
     return {
+        "episodes": int(mask.sum()),
         "return": float(jnp.mean(results["return"])),
         "enemy_sunk": float(jnp.mean(results["enemy_sunk"])),
         "own_sunk": float(jnp.mean(results["own_sunk"])),
@@ -120,4 +146,6 @@ def summary(results):
         "taken": float(jnp.mean(results["taken"])),
         "overlap": float(jnp.sum(results["overlap"] * results["decisions"]) / jnp.sum(results["decisions"])),
         "decisions": float(jnp.mean(results["decisions"])),
+        "starboard_share": float(jnp.sum(results["starboard_hits"]) / hits),
+        "port_share": float(jnp.sum(results["port_hits"]) / hits),
     }

@@ -14,8 +14,9 @@ namespace Game.Tests.PlayMode
     /// <summary>
     /// The learned brig in the Game scene, which does not have it: the circling pirate brig's <see cref="CircleHelm"/> is swapped for a <see cref="LearnedHelm"/>
     /// on the simulator's weights, and it fights one sloop, then two, each on a <see cref="CircleHelm"/>
-    /// circle, out in open water where no island, fort or other ship is near; the brig starts 150 m from
-    /// the first sloop, as in training. The player's sloop is the first sloop, a copy of it the second.
+    /// circle to starboard; then one circling to port, and one sailing straight on past it (throttle set
+    /// once, rudder amidships, no helm). Out in open water where no island, fort or other ship is near;
+    /// the brig starts 150 m from the first sloop, as in training. The player's sloop is the first sloop, a copy of it the second.
     /// With CAPTURE_SEQUENCE_DIR it runs the fight to its end (CAPTURE_SECONDS, default 120) and writes,
     /// in a folder per fight, frames from above the fight (CAPTURE_FPS, default 2, and CAPTURE_SIZE, as
     /// <see cref="SequenceCaptureTests"/>), <c>fight.csv</c> (a line per second) and <c>summary.txt</c>;
@@ -29,7 +30,7 @@ namespace Game.Tests.PlayMode
         private const float AfterSinkingSeconds = 3f;
         private const float MinSailedMetres = 5f;
         private const int WorldSeed = 7;
-        private const string WeightsFile = "brig_helm_v1.json";
+        private const string WeightsFile = "brig_helm_v2.json";
         private const float SearchRadius = 400f;
         private const float SloopThrottle = 0.5f;
         private const float StartDistance = 150f;
@@ -45,19 +46,40 @@ namespace Game.Tests.PlayMode
         private const float CameraHeight = 260f;
         private const float CameraBack = 110f;
 
-        /// <summary>A sloop's circle about the fight's centre: its offset, radius, and where on it the sloop starts.</summary>
-        private readonly struct Circle
+        // The straight sloop's heading: 15 degrees to port of the bearing to the brig, so it passes
+        // about 150 sin 15 = 39 m off the brig's start, the brig on its starboard side.
+        private const float PassingYawDeg = StartBearingDeg - 15f;
+
+        /// <summary>
+        /// How a sloop sails, about the fight's centre: round a circle (its offset, radius, where on it the sloop
+        /// starts, and which way round), or straight on from the offset on a heading.
+        /// </summary>
+        private readonly struct Sloop
         {
             public readonly Vector2 Offset;
             public readonly float Radius;
             public readonly float StartAroundDeg;
+            public readonly bool ToStarboard;
+            public readonly bool Straight;
+            public readonly float YawDeg;
 
-            public Circle(float x, float z, float radius, float startAroundDeg)
+            private Sloop(float x, float z, float radius, float startAroundDeg, bool toStarboard, bool straight, float yawDeg)
             {
                 Offset = new Vector2(x, z);
                 Radius = radius;
                 StartAroundDeg = startAroundDeg;
+                ToStarboard = toStarboard;
+                Straight = straight;
+                YawDeg = yawDeg;
             }
+
+            /// <summary>Round a circle, heading along it from where it starts: clockwise from above to starboard, the bow at yaw
+            /// 180 less the angle round; otherwise at less the angle round (Tools/sim/sim/env.py reset).</summary>
+            public static Sloop Circling(float x, float z, float radius, float startAroundDeg, bool toStarboard) =>
+                new Sloop(x, z, radius, startAroundDeg, toStarboard, false, toStarboard ? 180f - startAroundDeg : -startAroundDeg);
+
+            /// <summary>Straight on from (x, z), its bow at <paramref name="yawDeg"/>.</summary>
+            public static Sloop SailingStraight(float x, float z, float yawDeg) => new Sloop(x, z, 0f, 0f, false, true, yawDeg);
         }
 
         [SetUp]
@@ -76,12 +98,19 @@ namespace Game.Tests.PlayMode
         public IEnumerator UnityTearDown() => PlayModeTestReset.DestroyPersistentGameManager();
 
         [UnityTest]
-        public IEnumerator LearnedBrig_AgainstOneSloop() => Fight("one_sloop", new Circle(0f, 0f, 45f, 0f));
+        public IEnumerator LearnedBrig_AgainstOneSloop() => Fight("one_sloop", Sloop.Circling(0f, 0f, 45f, 0f, true));
 
         [UnityTest]
-        public IEnumerator LearnedBrig_AgainstTwoSloops() => Fight("two_sloops", new Circle(-60f, 0f, 45f, 0f), new Circle(70f, 50f, 80f, 0f));
+        public IEnumerator LearnedBrig_AgainstTwoSloops() =>
+            Fight("two_sloops", Sloop.Circling(-60f, 0f, 45f, 0f, true), Sloop.Circling(70f, 50f, 80f, 0f, true));
 
-        private IEnumerator Fight(string name, params Circle[] circles)
+        [UnityTest]
+        public IEnumerator LearnedBrig_AgainstASloopCirclingToPort() => Fight("port_circle", Sloop.Circling(0f, 0f, 45f, 0f, false));
+
+        [UnityTest]
+        public IEnumerator LearnedBrig_AgainstASloopSailingStraightPast() => Fight("straight_past", Sloop.SailingStraight(0f, 0f, PassingYawDeg));
+
+        private IEnumerator Fight(string name, params Sloop[] plan)
         {
             Random.InitState(WorldSeed);
             yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
@@ -106,9 +135,9 @@ namespace Game.Tests.PlayMode
             ShipController player = GameManager.Instance.PlayerShip;
             Assert.AreEqual("SO_Ship_Sloop", player.Type.name);
             player.Inject(null); // its CircleHelm, not the (idle) input system
-            var sloops = new ShipController[circles.Length];
+            var sloops = new ShipController[plan.Length];
             sloops[0] = player;
-            for (int i = 1; i < circles.Length; i++)
+            for (int i = 1; i < plan.Length; i++)
             {
                 sloops[i] = Object.Instantiate(player.gameObject).GetComponent<ShipController>();
                 sloops[i].name = $"Sloop{i}";
@@ -116,14 +145,19 @@ namespace Game.Tests.PlayMode
 
             Vector3 centre = OpenWater(brig, sloops);
             Debug.Log($"LearnedHelmCapture {name}: the fight's centre {centre}");
-            for (int i = 0; i < circles.Length; i++)
+            for (int i = 0; i < plan.Length; i++)
             {
-                Circle c = circles[i];
+                Sloop c = plan[i];
                 Vector3 middle = centre + new Vector3(c.Offset.x, 0f, c.Offset.y);
+                if (c.Straight)
+                {
+                    sloops[i].Teleport(middle, c.YawDeg);
+                    sloops[i].SetInput(SloopThrottle, 0f);
+                    continue;
+                }
                 float around = c.StartAroundDeg * Mathf.Deg2Rad;
-                // Round to starboard, clockwise seen from above: the bow at yaw pi - around (Tools/sim/sim/env.py reset).
-                sloops[i].Teleport(middle + new Vector3(Mathf.Cos(around), 0f, Mathf.Sin(around)) * c.Radius, 180f - c.StartAroundDeg);
-                sloops[i].gameObject.AddComponent<CircleHelm>().Configure(sloops[i], middle, c.Radius, true, SloopThrottle);
+                sloops[i].Teleport(middle + new Vector3(Mathf.Cos(around), 0f, Mathf.Sin(around)) * c.Radius, c.YawDeg);
+                sloops[i].gameObject.AddComponent<CircleHelm>().Configure(sloops[i], middle, c.Radius, c.ToStarboard, SloopThrottle);
             }
             float bearing = StartBearingDeg * Mathf.Deg2Rad;
             brig.Teleport(sloops[0].transform.position + new Vector3(Mathf.Sin(bearing), 0f, Mathf.Cos(bearing)) * StartDistance, BrigStartYawDeg);

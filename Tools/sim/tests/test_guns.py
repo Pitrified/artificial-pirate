@@ -9,7 +9,7 @@ import pytest
 
 from sim.env import run_physics
 from sim.state import make_state
-from sim.types import BRIG, SLOOP
+from sim.types import BRIG, PORT, SLOOP, STARBOARD
 
 run = jax.jit(run_physics, static_argnums=4)
 
@@ -62,6 +62,16 @@ def test_volley_then_reload():
 def test_arc_and_range(bearing_deg, distance, fires):
     per_step = brig_shot_steps(brig_and_sloop(bearing_deg, distance), 60)
     assert (per_step.sum() > 0) == fires
+
+
+def test_hits_counted_by_battery():
+    # A sloop 30 m off the brig's port beam, its bow at the brig: only the brig's port side bears,
+    # and at 30 m all its volley strikes (test_hit_rate_near_and_far); each hit is counted on port.
+    final, _ = run(jax.random.key(0), brig_and_sloop(-90.0, 30.0), jnp.zeros(2), jnp.zeros(2), 75)
+    assert int(final.hits[0]) >= 8
+    assert int(final.battery_hits[0, PORT]) == int(final.hits[0])
+    assert int(final.battery_hits[0, STARBOARD]) == 0
+    assert int(final.battery_hits[1].sum()) == int(final.hits[1]) == 0
 
 
 def volley_hit_rate(distance, target_speed, target_steering, seeds=64):

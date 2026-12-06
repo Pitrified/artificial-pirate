@@ -1,10 +1,12 @@
 """
-Phase 2's smoke run: PPO on the brig's helm against a sloop on CircleHelm, several seeds.
+PPO on the brig's helm against a sloop on CircleHelm, several seeds.
 
-Run from this folder with `uv run python train.py [--steps N] [--seeds 0 1 2]`.
-Each seed trains for N environment steps (sim.ppo, one compiled function); then the baselines
-and each seed's deterministic policy play the same EVAL_ENVS starts (sim.evaluate), the learning
-curves go to a PNG, and the seed with the best evaluation return is exported (sim.export).
+Run from this folder with `uv run python train.py [--steps N] [--seeds 0 1 2] [--scenario varied]`.
+Each seed trains for N environment steps (sim.ppo, one compiled function) on the scenario's
+starts; then the baselines, the exported policies given with --compare and each seed's
+deterministic policy play the same EVAL_ENVS starts of every scenario (sim.evaluate), the
+learning curves go to a PNG, and the seed with the best evaluation return on the training
+scenario is exported (sim.export).
 """
 
 from __future__ import annotations
@@ -24,11 +26,13 @@ import matplotlib.pyplot as plt
 
 from sim import evaluate as ev
 from sim import export, ppo
-from sim.env import PirateEnv
+from sim.env import DUEL, VARIED_DUEL, PirateEnv
 from sim.types import BRIG, SLOOP
 
 OUT = Path("/tmp/claude-1000/s/610195619258/scratchpad/sim")
-WEIGHTS = Path(__file__).resolve().parent / "weights" / "brig_helm_v1.json"
+WEIGHTS_DIR = Path(__file__).resolve().parent / "weights"
+# The training scenarios by name: the sloop circling to starboard (v1's), and the varied sloops (v2's).
+SCENARIOS = {"duel": DUEL, "varied": VARIED_DUEL}
 EVAL_ENVS = 1024
 EVAL_KEY = 1000
 CHECKS = 100
@@ -46,6 +50,20 @@ def trained_policy(params):
         return ppo.deterministic(params, obs)
 
     return act
+
+
+def table_rows(results: dict) -> list:
+    """The evaluation table as markdown lines, a row per policy."""
+    lines = [
+        "| policy | return | sloop sunk | brig sunk | dealt | taken | overlap | starboard hits | port hits |",
+        "| ------ | ------ | ---------- | --------- | ----- | ----- | ------- | -------------- | --------- |",
+    ]
+    for name, r in results.items():
+        lines.append(
+            f"| {name} | {r['return']:.3f} | {r['enemy_sunk']:.3f} | {r['own_sunk']:.3f} | {r['dealt']:.3f} "
+            f"| {r['taken']:.3f} | {r['overlap']:.4f} | {r['starboard_share']:.3f} | {r['port_share']:.3f} |"
+        )
+    return lines
 
 
 def check_observations(env: PirateEnv, params, key):
@@ -100,10 +118,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--steps", type=int, default=ppo.Config().total_steps)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    parser.add_argument("--scenario", choices=list(SCENARIOS), default="varied", help="the starts trained on")
+    parser.add_argument("--out", type=Path, default=OUT, help="folder for the curves, the plot and the evaluation")
+    parser.add_argument("--weights", type=Path, default=WEIGHTS_DIR / "brig_helm_v2.json", help="the export")
+    parser.add_argument(
+        "--compare", type=Path, nargs="*", default=[WEIGHTS_DIR / "brig_helm_v1.json"], help="exported policies"
+    )
     parser.add_argument("--no-export", action="store_true")
     args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
 
-    env = PirateEnv()
+    env = PirateEnv(SCENARIOS[args.scenario])
     config = ppo.Config(total_steps=args.steps)
     train, steps = ppo.make_train(config, env)
     steps_per_update = config.num_envs * config.num_steps
@@ -127,26 +152,36 @@ def main():
             f"{np.nanmean(metrics['return'][:tenth]):.3f} / {np.nanmean(metrics['return'][-tenth:]):.3f}; overlap last tenth "
             f"{metrics['overlap'][-tenth:].mean():.4f}; std {metrics['std'][-1]}"
         )
-    np.savez(OUT / "curves.npz", **{f"seed{s}_{k}": v for s, m in curves.items() for k, v in m.items()})
+    np.savez(args.out / "curves.npz", **{f"seed{s}_{k}": v for s, m in curves.items() for k, v in m.items()})
 
     eval_key = jax.random.key(EVAL_KEY)
     rows = {
         "random": ev.random_actions,
         "hold still": ev.hold_still,
         "station-keeper": ev.station_keeper,
-    } | {f"PPO seed {seed}": trained_policy(params) for seed, params in policies.items()}
-    table = {name: ev.summary(ev.evaluate(env, act, eval_key, EVAL_ENVS)) for name, act in rows.items()}
-    print(f"\nevaluation, {EVAL_ENVS} episodes, the same starts")
-    print("| policy | return | sloop sunk | brig sunk | dealt | taken | overlap | decisions |")
-    print("| ------ | ------ | ---------- | --------- | ----- | ----- | ------- | --------- |")
-    for name, r in table.items():
-        print(
-            f"| {name} | {r['return']:.3f} | {r['enemy_sunk']:.3f} | {r['own_sunk']:.3f} | {r['dealt']:.3f} "
-            f"| {r['taken']:.3f} | {r['overlap']:.4f} | {r['decisions']:.0f} |"
-        )
-    (OUT / "eval.json").write_text(json.dumps(table, indent=1))
+    }
+    rows |= {path.stem: trained_policy(export.params_of(export.load(path))) for path in args.compare}
+    rows |= {f"PPO seed {seed}": trained_policy(params) for seed, params in policies.items()}
+    evaluation = {}
+    for scenario_name, scenario in SCENARIOS.items():
+        scenario_env = PirateEnv(scenario)
+        results = {name: ev.evaluate(scenario_env, act, eval_key, EVAL_ENVS) for name, act in rows.items()}
+        table = {name: ev.summary(r) for name, r in results.items()}
+        print(f"\nevaluation on the {scenario_name} starts, {EVAL_ENVS} episodes, the same starts for every policy")
+        print("\n".join(table_rows(table)))
+        evaluation[scenario_name] = table
+        if scenario.straight_share > 0.0 or scenario.starboard_share < 1.0:
+            learned = [name for name in rows if name not in ("random", "hold still", "station-keeper")]
+            for name in learned:
+                kinds = {kind: ev.summary(results[name], mask) for kind, mask in ev.enemy_kinds(results[name]).items()}
+                counts = ", ".join(f"{kind} {r['episodes']}" for kind, r in kinds.items())
+                print(f"\n{name} on the {scenario_name} starts, by how the sloop sails (episodes: {counts})")
+                print("\n".join(table_rows({f"{name}, {kind}": r for kind, r in kinds.items()})))
+                evaluation[f"{scenario_name}: {name} by enemy"] = kinds
+    (args.out / "eval.json").write_text(json.dumps(evaluation, indent=1))
+    table = evaluation[args.scenario]
     baselines = {name: table[name]["return"] for name in ("random", "hold still", "station-keeper")}
-    plot(curves, steps_per_update, OUT / "learning_curve.png", baselines, config.num_envs * env.max_steps)
+    plot(curves, steps_per_update, args.out / "learning_curve.png", baselines, config.num_envs * env.max_steps)
 
     if args.no_export:
         return
@@ -154,12 +189,18 @@ def main():
     params = policies[best]
     obs = check_observations(env, params, jax.random.key(EVAL_KEY + 1))
     actions = ppo.deterministic(params, obs)
-    trained = {"seed": best, "env_steps": steps, "eval_return": table[f"PPO seed {best}"]["return"]}
-    size = export.export(params, WEIGHTS, BRIG, SLOOP, obs, actions, trained)
-    document = export.load(WEIGHTS)
+    trained = {
+        "seed": best,
+        "env_steps": steps,
+        "scenario": args.scenario,
+        "eval_return": table[f"PPO seed {best}"]["return"],
+    }
+    size = export.export(params, args.weights, BRIG, SLOOP, obs, actions, trained)
+    document = export.load(args.weights)
     error = np.abs(export.forward(document, obs) - np.asarray(actions)).max()
     print(
-        f"\nexported seed {best} to {WEIGHTS} ({size:,} bytes); numpy forward against the policy: max error {error:.2e}"
+        f"\nexported seed {best} to {args.weights} ({size:,} bytes); numpy forward against the policy: "
+        f"max error {error:.2e}"
     )
 
 
