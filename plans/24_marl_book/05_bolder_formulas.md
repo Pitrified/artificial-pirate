@@ -35,4 +35,7 @@ Context: [`00_start.md`](00_start.md) Q11.
 - The sample is `dist/formula-weights.epub` (ignored), built by a scratch script outside the repo that reuses `build.py`'s page and CSS: one chapter per variant, four inline and five display formulas each, at the book's 12 pt and 200 dpi.
   Variants: A today (STIX); B DejaVu Sans; C STIX sans; D STIX with strokes grown about 1 px (a 3 px minimum filter); E STIX with grey edges pushed toward black; F DejaVu Sans grown about 1 px.
   Seen side by side on the PC, D and F are clearly heavier, E slightly darker than A, B and C about A's weight in a sans face.
-- Waiting on the user's pick on the Kindle.
+- The user asked for the comparison inside the book and as MOBI: a scratch script copies the built EPUB and inserts a temporary "Formula weights" page after the contents (A to F inline in one sentence, then 4 display formulas six ways each); `ebook-convert` (calibre 9.2.1, installed) makes the MOBI. Neither is committed.
+- calibre's default MOBI output (MOBI 6) re-encodes every formula PNG as JPEG and fixes its size in pixels: a 33 px tall inline formula becomes `height: 16px`, and the baseline offset is lost. That halving is likely a large part of why the formulas read thin on the Kindle, separate from the font.
+  With `--mobi-file-type new` (KF8) the em height and baseline offset survive (`height: 0.99em; vertical-align: -0.25em`); the images are still JPEG. Both MOBIs were sent.
+- Waiting on the user's pick on the Kindle: the variant, and the MOBI type.

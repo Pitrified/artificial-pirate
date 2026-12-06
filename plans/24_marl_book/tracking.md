@@ -39,3 +39,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : reviewed phase 3, no change; `plan.md` became `README.md` (game facts stated without stale numbers, pointing at docs/systems), `LICENSE.md`, licence on the title page and in the OPF (33005e1); the two longest verbatim runs quoted with their pages (chapter 1 p. 49, chapter 4 p. 95).
 - 2026-12-06 : reviewed phase 4, no change; `./build book --refs` writes `marl-for-pirates-refs.epub` with figures as PDF page references and no crops, built without the PDF; the README names both targets.
 - 2026-12-06 : reviewed phase 5, no change; built the formula-weights sample (6 variants) and sent it; the phase waits for the user's pick on the Kindle.
+- 2026-12-06 : phase 5, the comparison as a temporary page in the whole book, converted to MOBI 6 and KF8 and sent; found that calibre's default MOBI 6 halves the formulas' pixel size and drops their baseline offset, KF8 keeps them.
