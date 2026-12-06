@@ -15,8 +15,8 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase                                          | Plan                                                     | Status  |
 | -- | ---------------------------------------------- | -------------------------------------------------------- | ------- |
-| 1  | Import the source unchanged                    | [`01_import.md`](01_import.md)                           | planned |
-| 2  | Build from the repo                            | [`02_build_in_repo.md`](02_build_in_repo.md)             | planned |
+| 1  | Import the source unchanged                    | [`01_import.md`](01_import.md)                           | done    |
+| 2  | Build from the repo                            | [`02_build_in_repo.md`](02_build_in_repo.md)             | done    |
 | 3  | The guide and the licence                      | [`03_guide_and_licence.md`](03_guide_and_licence.md)     | planned |
 | 4  | Two figure targets                             | [`04_figure_targets.md`](04_figure_targets.md)           | planned |
 | 5  | Bolder formulas                                | [`05_bolder_formulas.md`](05_bolder_formulas.md)         | planned |
@@ -34,3 +34,5 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : bootstrapped the folder; read the old book folder (12 chapters, 29,101 words; build.py; plan.md; cache 887 files, 6.5 MB; dist EPUB 3.2 MB), raised Q1 to Q8 in `00_start.md`.
 - 2026-12-06 : folded in Q3, Q4, Q5, Q7, Q8; checked the licence stance (copyright page, a verbatim 8-word overlap scan: 17 short runs in 28,000 words), raised Q9 to Q11; Q1, Q2, Q6 still open.
 - 2026-12-06 : folded in Q1, Q2, Q6 (as recommended), Q9, Q10, Q11; wrote sub-plans 01 to 05, 08 and 09; 06 and 07 wait for the small edits to be named.
+- 2026-12-06 : reviewed phase 1, no change; imported the 15 source files byte for byte (diff -r clean, `build` 100755), `.gitignore` for cache, dist, source; commit 02a851e.
+- 2026-12-06 : reviewed phase 2, no change; the PDF copied into `source/`, `build.py` reads it there with `MissingTextbookError`; fixed `check` not creating `cache/`; the repo EPUB is identical in content to the old one (410 images byte for byte); ruff's 8 style findings are pre-existing, left.

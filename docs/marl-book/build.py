@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent
 CHAPTERS = ROOT / "chapters"
 CACHE = ROOT / "cache"
 DIST = ROOT / "dist"
-PDF = ROOT.parent / "Albrecht, Christianos, Schaefer - Multi-Agent Reinforcement Learning.pdf"
+PDF = ROOT / "source" / "Albrecht, Christianos, Schaefer - Multi-Agent Reinforcement Learning.pdf"
 TITLE = "MARL for Pirates"
 SUBTITLE = "A field guide to multi-agent reinforcement learning, for artificial-pirate"
 AUTHOR = "Claude, from Albrecht, Christianos and Schaefer (MIT Press, 2024)"
@@ -57,6 +57,10 @@ class FormulaError(ValueError):
 
 class FigureError(ValueError):
     """A figure reference whose page or crop box is invalid."""
+
+
+class MissingTextbookError(FigureError):
+    """The textbook PDF that figures are cropped from is not in source/."""
 
 
 def render_formula(tex: str) -> tuple[str, float, float]:
@@ -84,6 +88,8 @@ def render_formula(tex: str) -> tuple[str, float, float]:
 
 def render_figure(page: int, box: tuple[int, int, int, int] | None, out: Path) -> None:
     """Render PDF page `page` at 1400 px wide, cropped to `box` when given."""
+    if not PDF.exists():
+        raise MissingTextbookError(f"figures need the textbook PDF at {PDF}")
     if not 1 <= page <= 395:
         raise FigureError(f"page {page} is outside 1..395")
     cmd = ["pdftoppm", "-png", "-singlefile", "-f", str(page), "-l", str(page),
@@ -226,6 +232,7 @@ def check(path: Path) -> int:
         for n, line in enumerate(text.splitlines(), 1):
             if bad in line and not line.lstrip("> \t").startswith("|"):
                 errors.append(f"line {n}: dash {bad!r} not allowed")
+    CACHE.mkdir(exist_ok=True)
     preview = CACHE / f"preview_{path.stem}.html"
     preview.write_text(page(path.stem, f"<style>{CSS}</style>" + body.replace('src="img/', 'src="')))
     print(f"{path.name}: {words} words, {len(images)} images, {len(errors)} errors; preview {preview}")

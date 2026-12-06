@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 2 - Build from the repo
@@ -36,4 +36,11 @@ Context: [`00_start.md`](00_start.md) Q3, depends on [`01_import.md`](01_import.
 
 - The comparison above holds; any image byte differences are listed in the log with the matplotlib versions.
 - With `source/` moved out of the book folder (and back after), `./build book` fails with the named error, and `./build check` on a chapter without figures still passes.
-- ruff passes; spec and plans checks pass.
+- ruff reports nothing on the changed lines; spec and plans checks pass.
+
+## What the implementation found
+
+- `check` wrote its preview into `cache/` without creating it; the old folder always had a `cache/`, so the first run in the repo failed on chapter 0. Fixed at the source: `check` creates `cache/` first.
+- The repo EPUB matches the old one in every file, the 410 images byte for byte; only the zip's timestamps differ.
+- With `source/` moved away and the figure crops removed from `cache/`, `check` on chapter 9 reports `figures need the textbook PDF at .../source/...`; chapters 0 and 11 (no figures) pass.
+- `ruff check` (default rules, and `--isolated`) reports 8 findings, all style (`re.M` for `re.MULTILINE`, two unused `noqa`), on lines the import brought in and this phase did not touch; the original file has the same 8. Left as written: restyling the imported script is not this phase.

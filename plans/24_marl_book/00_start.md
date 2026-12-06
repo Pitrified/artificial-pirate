@@ -1,5 +1,5 @@
 ---
-status: draft
+status: in progress
 priority: 0
 description: |
   Bring the "MARL for Pirates" study book (markdown chapters and the script that builds them into an EPUB)
