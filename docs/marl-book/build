@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Run build.py with its dependencies supplied by uv (no global install).
+exec uv run -q --with markdown --with matplotlib --with pillow python3 -I "$(dirname "$0")/build.py" "$@"
