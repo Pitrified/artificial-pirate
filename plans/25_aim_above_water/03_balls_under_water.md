@@ -22,6 +22,7 @@ Context: [`00_start.md`](00_start.md) Q1 ("and b") and "Decisions".
 
 - `Ball` gains the distance gone under water (negative or a flag while above); the water check sets it on entry instead of ending the ball, and adds the step's length each step under water.
 - No new event: `HitWater` on entry, `HitHull` if it strikes; `CombatEffects` then shows a splash and splinters, which is what happened.
+- A splash no longer means a lost ball: `AimAboveWaterTests` and `BallLog` count a ball lost when it ends without a hull hit (launched less hits), not on `HitWater`; any other test counting `HitWater` as a miss is checked the same way.
 - The scene's `Cannonballs` keeps the default from the field; no scene edit needed unless the value changes, and then through an editor script.
 
 ## Out of scope

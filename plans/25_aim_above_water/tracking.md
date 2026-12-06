@@ -14,8 +14,8 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase                          | Plan                                          | Status |
 | -- | ------------------------------ | --------------------------------------------- | ------ |
-| 1  | Measure the lost balls         | [`01_measure.md`](01_measure.md)              | planned |
-| 2  | Aim above the water            | [`02_aim_above_water.md`](02_aim_above_water.md) | planned |
+| 1  | Measure the lost balls         | [`01_measure.md`](01_measure.md)              | done |
+| 2  | Aim above the water            | [`02_aim_above_water.md`](02_aim_above_water.md) | done |
 | 3  | Balls under the water          | [`03_balls_under_water.md`](03_balls_under_water.md) | planned |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -26,3 +26,5 @@ Append-only. Newest at the bottom.
 
 - 2026-12-06 : picked up on `feat/25_aim_above_water`; read the aim, wave, settle and ball code; analysis, three approaches and Q1 to Q4 in `00_start.md`; phases 1 and 2 drafted.
 - 2026-12-07 : Q1 to Q4 answered (a and b, b, a, a) and folded in; phase 3 added for the balls under the water; phases planned.
+- 2026-12-07 : phase 1 - `AimAboveWaterTests`: a damaged sloop (0.3) takes 122 and 90 of a whole one's 144 and 135 hits at 40 and 80 m; at firing the aim is above the near-side water in every run, so the loss is the water at arrival; gates edit 378 passed, 2 skipped.
+- 2026-12-07 : phase 2 - aim at the middle of the hull above the near-side water at arrival (`f3235b2`): damaged sloop 144 and 143 of 144 at 40 and 80 m; port-circle capture won in 5 of 5 runs, the brig's volley at the damaged sloop 8 to 9 of 9; combat.md updated; gates pass.
