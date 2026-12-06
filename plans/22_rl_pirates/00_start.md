@@ -258,3 +258,13 @@ Raised 2026-12-05 by the phase 3 review.
   - c. Also in `Game.unity`, on a new third pirate brig beside the existing ones; the specs say so.
   - Recommended: a, because Q13 made the capture the check of this phase and dropped the phone fight, and a captain trained only against a circle should be judged there before players meet it; b is one scene edit later if the captures look right.
   - ANS: a, for now.
+
+Raised 2026-12-06 by phase 4, from the ranked list in `04_fidelity_review.md`.
+
+- Q15: What is the next investment, after phase 3 showed the game and the simulator agree closely and the brig only knows sloops circling to starboard?
+  - a. Opponents first (list item 1): varied sloops in training, then the same captures plus a sloop circling to port and one sailing straight; cheap, and the largest gap seen. As phases 5 and 6 here.
+  - b. a, then terrain (item 2) and putting the brig in `Game.unity` against you, as a new folder.
+  - c. Terrain first (item 2), to get the brig into the real game sooner.
+  - d. Stop here: the experiment answered its question (a captain trained in the simulator works in the game), and the learning work waits for a later folder.
+  - Recommended: b, because item 1 is the gap phase 3 actually showed and costs minutes of training, and terrain is what stands between the brig and the real game scene.
+  - NEW_ANS:
