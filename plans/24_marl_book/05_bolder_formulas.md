@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 5 - Bolder formulas
@@ -49,4 +49,4 @@ Context: [`00_start.md`](00_start.md) Q11.
 - Fourth round: one AZW3, "MARL STIX x sizes [AZW3]", STIX and STIX sans at 1x, 1.15x and 1.3x (A to F): a table of three symbols per cell, then each combination in a sentence and three display formulas.
 - The user chose STIX at 1.15x. `build.py` has `MATH_SCALE = 1.15` (the dpi and the em height both scale; the cache key includes the scale), and `./build book` writes an AZW3 beside the EPUB when `ebook-convert` is installed (c566340).
 - The user's note: at their Kindle font size, chapter 1's Bellman equation for V fills about the whole line; longer ones are shrunk to fit. A width scan against it (rendered widths): 21 of the 119 display formulas are wider, the widest 1.41 times (chapter 7's policy gradient); by chapter 1: 3, 2: 3, 3: 1, 5: 4, 6: 2, 7: 6, 8: 2. The guide now says to split a formula longer than that; the existing 21 are `00_start.md` Q12.
-- Waiting on the user's read of the whole book in AZW3 (the "Done when").
+- The user's read (2026-12-06, up to chapter 4 and beyond): the formulas read well; the wide ones are a little squeezed, accepted.

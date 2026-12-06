@@ -19,7 +19,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 2  | Build from the repo                            | [`02_build_in_repo.md`](02_build_in_repo.md)             | done    |
 | 3  | The guide and the licence                      | [`03_guide_and_licence.md`](03_guide_and_licence.md)     | done    |
 | 4  | Two figure targets                             | [`04_figure_targets.md`](04_figure_targets.md)           | done    |
-| 5  | Bolder formulas                                | [`05_bolder_formulas.md`](05_bolder_formulas.md)         | in progress |
+| 5  | Bolder formulas                                | [`05_bolder_formulas.md`](05_bolder_formulas.md)         | done |
 | 6  | Split the four widest formulas                 | [`06_split_wide_formulas.md`](06_split_wide_formulas.md) | done |
 | 7  | Content tweaks: V's average, the boxed symbol, more watch questions | [`07_content_tweaks.md`](07_content_tweaks.md) | in progress |
 | 8  | Name the book in the repo's docs               | [`08_docs.md`](08_docs.md)                               | draft   |
@@ -51,3 +51,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : Q13 answered a; reviewed phase 7, no change; goal 1 done: chapter 1 states $V^\pi(s') = \sum_{a'} \pi(a' \mid s') Q^\pi(s', a')$ and why, as the textbook does from eq. 2.19 to 2.20 (PDF p. 56).
 - 2026-12-06 : phase 7 goal 3 done: 3 watch questions with answers added to each of chapters 1 to 10 (6 each), by two subagents, reviewed against the chapters; goal 2's symbol test page sent, waiting on the user.
 - 2026-12-06 : phase 7 goal 2: the Kindle lacks only `U+2099` (subscript n) of the 38 characters; chapter 4's one use replaced by an inline formula, the guide notes it. The user has read up to chapter 4.
+- 2026-12-06 : phase 5 done on the user's read (formulas read well, the wide ones slightly squeezed, accepted); phase 7 goal 2 confirmed on the Kindle; goal 4 added: headings kept with the next paragraph by CSS, waiting on the user's read.

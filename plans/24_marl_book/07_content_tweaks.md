@@ -26,6 +26,8 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
    - The guide gets a line listing the characters to avoid.
 3. **More watch questions**: 3 more in each of chapters 1 to 10, 6 each (Q13 a), each with a short answer under `### Answers`, in the chapter's style: a concrete question about the pirates or the theory, not a recall quiz.
 
+4. **Headings kept with their paragraph** (added 2026-12-06 by the user, "if the solution is easy"): some headings fall at the bottom of a Kindle page, split from what follows. The CSS asks the reader not to break a page right after `h1` to `h3`.
+
 ## Plan
 
 - One commit per goal; `./build check` on each chapter touched, `./build book`.
@@ -40,10 +42,12 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
 - Goal 1: the new lines and block are in, checked against the page.
 - Goal 2: the AZW3 rebuilt with the replacements shows no box on the user's Kindle (their read).
 - Goal 3: every chapter in Q13's answer has its new questions and answers.
+- Goal 4: the user sees fewer headings stranded at a page's foot, or says the Kindle ignores the rule (their read).
 - The book check and the spec and plans checks pass.
 
 ## What the implementation found
 
 - Goal 1 (94ef6aa): the textbook makes the same step (PDF p. 56, from eq. 2.19 to 2.20): the inner sum of V's Bellman equation is Q's.
 - Goal 3: written by two subagents in parallel (chapters 1 to 5 and 6 to 10), every new question and answer read against its chapter by the main agent; each answer rests on a statement the chapter already makes (for example chapter 10's CoastRunners and time-out answers repeat its own hedges). Chapters 1 to 10 now have 6 watch questions each; the new text adds no new non-ASCII character.
-- Goal 2: the symbol test page (`dist/kindle-tests/symbol-test-AZW3.azw3`, made by a scratch script from the chapters at HEAD) showed one box of 38: `U+2099` ₙ, used once, in chapter 4's joint policy. That tuple is now an inline formula, and the guide names the character and says to check a new symbol on the Kindle first. Waiting on the user's read of chapter 4 in the rebuilt AZW3.
+- Goal 2: the symbol test page (`dist/kindle-tests/symbol-test-AZW3.azw3`, made by a scratch script from the chapters at HEAD) showed one box of 38: `U+2099` ₙ, used once, in chapter 4's joint policy. That tuple is now an inline formula, and the guide names the character and says to check a new symbol on the Kindle first. The user read chapter 4 in the rebuilt AZW3: the joint policy reads well.
+- Goal 4: `h1, h2, h3 { page-break-after: avoid; break-after: avoid; }` in the CSS. calibre keeps `page-break-after: avoid` in the AZW3 (checked by converting it back to EPUB); the earlier AZW3 had no such rule. Whether the Kindle honours it is the user's read.

@@ -212,6 +212,7 @@ body { font-family: serif; line-height: 1.45; margin: 0 0.4em; }
 h1 { font-size: 1.5em; margin: 1.2em 0 0.6em; page-break-before: always; }
 h2 { font-size: 1.2em; margin: 1.2em 0 0.4em; }
 h3 { font-size: 1.05em; margin: 1em 0 0.3em; }
+h1, h2, h3 { page-break-after: avoid; break-after: avoid; }
 p { margin: 0.4em 0; }
 .eq { text-align: center; margin: 0.6em 0; }
 .eq img { max-width: 100%; }
