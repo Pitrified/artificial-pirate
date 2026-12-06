@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 6 - The lost volley
@@ -37,3 +37,17 @@ The wider study (many starts, firing while turning in general) belongs to `23_le
 - The gates pass if any game file (a test) changed.
 
 ## What the implementation found
+
+Capture in `9968c69` (`BallLog`, a PlayMode case beside the port circle); scratch analysis not committed.
+
+- The capture is not deterministic: five runs gave 1, 8, 8, 5 and 8 hits of 9 on that volley; the first volley starts a frame apart between runs (14.900 or 14.933 s).
+  Probably the frames spent loading the scene shift the waves' phase against the fight; not traced.
+  The run that lost the fight (brig sunk 42.9 s, 15 dealt, 27 taken) had volleys of 9, 1, 4 and 1 of 9.
+- The lost volley, ball by ball: 1 hull hit, 8 into the water 0 to 4 m short of the sloop's near side, the water there standing at +0.02 to +0.65 m.
+  The sloop's hull sat about 1.5 m below the mean sea: in a trough (water -1.7 to -0.35 m at its centre) and settled 0.68 m by damage at health 0.46.
+- The aim is not the gap: the simulator's solve and arc clamp from the same muzzle and sloop state give the game's headings (the first two clamped at the arc's edge in both); the game's elevations match a solve onto the settled, heaved hull, 1.2 to 1.9 degrees lower than the simulator's aim at a hull on the waterline.
+- The game's own balls flown by `sim/balls.py`: 5 of 9 hit with the hull box at the waterline; 8 of 9 with the box moved to the game's hull height and the sea flat there. The waves took the rest.
+- The simulator's own volley from the game's state, 1000 streams: 7 hits in 2, 8 in 209, 9 in 789; 1 or fewer in none (p < 0.001).
+- Verdict: a gap, not chance. The game's aim point is on the hull (`AimPoint`, half the freeboard over the hull), and `WaveRider` moves the hull and its collider with the waves' heave and the damage settle; the simulator has a flat sea and keeps the hull at the waterline (`sim/damage.py` left the settle out as visual, which was wrong for the guns).
+  Systematic: volleys at a whole target land everything in all runs (brig 9/9, sloop 6/6), at damaged targets balls are lost to the water (brig 1, 4, 1 of 9 at sloop health 0.46 to 0.16; sloop 3 and 4 of 6 at brig health 0.17 and 0.06), depending on the wave phase.
+- Not fixed here: the simulator would need the game's wave field and the hull's heave and settle, more than a few lines; and whether the game's guns should aim below the local water at all is a question for the game, `00_start.md` Q18.

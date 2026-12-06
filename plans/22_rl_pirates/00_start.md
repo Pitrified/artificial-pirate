@@ -290,3 +290,10 @@ Raised 2026-12-06 by phase 5's verification (`05_varied_opponents.md`, "What the
   - c. Both: a short replay check now (the state at 21 s only), the rest in folder 23.
   - Recommended: c, because one replay tells whether the simulator is wrong about firing while turning, which every later training run depends on, and costs minutes; the wider study fits folder 23's retraining.
   - ANS: c, 2026-12-06. Phase 6 replays the one volley; the wider study of firing while turning is noted in `23_learned_brig_in_game/00_start.md`.
+- Q18: Phase 6 found why the game lost: a damaged hull settles (up to half its freeboard at zero health) and heaves with the waves, the guns aim at half its freeboard over the hull, so at a damaged ship in a trough they aim below the local water and the balls hit a wave crest (1, 4 and 1 of 9 landed on the brig's volleys at a sloop of health 0.46 to 0.16; whole targets take every ball).
+  It cuts both ways: the player's guns lose balls at a damaged pirate the same way. The simulator has a flat sea and the hull on the waterline, so it trains a brig that never sees this.
+  - a. Treat it as a game bug: a game change, in its own new folder, so the guns aim at the part of the hull above the local water (for example the aim point's height raised to the water at the target plus a margin). The simulator then needs only the hull's height, or nothing, to agree again.
+  - b. Keep the game as it is (a damaged ship low in the water is harder to hit, by design) and give the simulator the game's wave field and the hulls' heave and settle, in `23_learned_brig_in_game` before its retraining.
+  - c. a now, and b's wave field anyway in folder 23 if the comparison still shows a gap after a.
+  - Recommended: a, because a broadside lost into a wave beside a crippled ship reads as a bug to the player and makes damaged ships hard to finish off, and fixing the aim is a small change in one place where modelling the waves in the simulator is a large one; folder 23 rechecks the comparison after it.
+  - NEW_ANS:
