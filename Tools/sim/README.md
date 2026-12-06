@@ -32,7 +32,7 @@ From this folder:
     uv run pytest -q
     uv run python bench.py
     uv run python hit_rate.py [OUT.png]
-    uv run python train.py [--steps N] [--seeds 0 1 2] [--scenario varied|duel] [--out DIR] [--weights FILE] [--compare FILE ...] [--no-export]
+    uv run python train.py [--steps N] [--seeds 0 1 2] [--scenario varied|duel] [--mirror] [--dual-clip C] [--out DIR] [--weights FILE] [--compare FILE ...] [--no-export]
 
 The first `uv run` installs JAX with CUDA 12, about 3 GB.
 `JAX_PLATFORMS=cpu` runs on the CPU.
@@ -51,6 +51,21 @@ The rest is the same in both:
 - Reward per decision: the health the sloop lost less the health the brig lost (each 0 to 1), plus 1 when the sloop starts to sink and less 1 when the brig does.
 - An episode ends when either starts to sink, or after 1200 decisions (120 s).
 - `infos["overlap"]`: whether the two hulls' boxes overlap after the step, by the separating axis test on the boxes on the water (exact for two rectangles). Ships pass through each other in the simulator; this measures how often.
+
+## Mirrored batches
+
+The game is left-right symmetric, but a policy trained on one rollout can lock onto one broadside.
+`train.py --mirror` (`Config.mirror`) appends to every update's batch the mirror image of its rollout: each observation and action mirrored (`env.mirror_observation`, `ppo.mirror_action`), the same rewards, advantages and value targets, the values recomputed at the mirrored observations by the parameters that made the rollout.
+The log-prob is the original sample's: the mirrored action was drawn by the mirror image of the acting policy with that density, so the ratio is the true importance weight.
+Recomputed at the mirrored observation instead, it starts at 1 whatever the policy's asymmetry, and training collapsed to NaN once the std was small.
+Mirrored samples the policy disagrees with can still give a large ratio on a negative advantage, which PPO's clip does not bound; `--dual-clip 3` (`Config.dual_clip`, dual-clip PPO) caps that term at 3 times the advantage.
+Train mirrored runs with both flags: with the mirror alone the return fell over training.
+The batch doubles and each minibatch doubles with it; the return and episode metrics count only the real rollout.
+The mirror of an observation negates the steering and the sines of the enemy's bearing and heading, and swaps the starboard and port reloads and firing flags; of an action, it negates the steering.
+`tests/test_mirror.py` checks that the observation of a mirrored state (x and yaw negated, the batteries swapped) is the mirror of the observation.
+
+The tables of `train.py` give each learned policy's symmetry gap per action component: the mean over every decision of the evaluation of |policy(mirror(obs)) - mirror(policy(obs))|, on the squashed actions.
+A policy that fights equally well from both sides has a gap near 0; the baselines have none.
 
 ## The exported policy
 

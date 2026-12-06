@@ -1,12 +1,14 @@
 """
 PPO on the brig's helm against a sloop on CircleHelm, several seeds.
 
-Run from this folder with `uv run python train.py [--steps N] [--seeds 0 1 2] [--scenario varied]`.
+Run from this folder with `uv run python train.py [--steps N] [--seeds 0 1 2] [--scenario varied] [--mirror]`.
 Each seed trains for N environment steps (sim.ppo, one compiled function) on the scenario's
 starts; then the baselines, the exported policies given with --compare and each seed's
 deterministic policy play the same EVAL_ENVS starts of every scenario (sim.evaluate), the
 learning curves go to a PNG, and the seed with the best evaluation return on the training
 scenario is exported (sim.export).
+With --mirror each update also trains on the left-right mirror image of its rollout, and the tables
+give each learned policy's symmetry gap beside its broadside shares.
 """
 
 from __future__ import annotations
@@ -52,16 +54,37 @@ def trained_policy(params):
     return act
 
 
+def gap(r: dict, action: str) -> str:
+    """A row's symmetry gap in one action component, or a dash for a policy that has none (the baselines)."""
+    return f"{r[f'{action}_gap']:.3f}" if f"{action}_gap" in r else "-"
+
+
+def deterministic_of(params):
+    """The deterministic policy on observations, for the symmetry gap; None for a baseline, which has no params."""
+    return None if params is None else lambda obs: ppo.deterministic(params, obs)
+
+
 def table_rows(results: dict) -> list:
     """The evaluation table as markdown lines, a row per policy."""
-    lines = [
-        "| policy | return | sloop sunk | brig sunk | dealt | taken | overlap | starboard hits | port hits |",
-        "| ------ | ------ | ---------- | --------- | ----- | ----- | ------- | -------------- | --------- |",
-    ]
+    columns = (
+        "policy",
+        "return",
+        "sloop sunk",
+        "brig sunk",
+        "dealt",
+        "taken",
+        "overlap",
+        "starboard hits",
+        "port hits",
+        "throttle gap",
+        "steering gap",
+    )
+    lines = [f"| {' | '.join(columns)} |", f"| {' | '.join('-' * len(c) for c in columns)} |"]
     for name, r in results.items():
         lines.append(
             f"| {name} | {r['return']:.3f} | {r['enemy_sunk']:.3f} | {r['own_sunk']:.3f} | {r['dealt']:.3f} "
-            f"| {r['taken']:.3f} | {r['overlap']:.4f} | {r['starboard_share']:.3f} | {r['port_share']:.3f} |"
+            f"| {r['taken']:.3f} | {r['overlap']:.4f} | {r['starboard_share']:.3f} | {r['port_share']:.3f} "
+            f"| {gap(r, 'throttle')} | {gap(r, 'steering')} |"
         )
     return lines
 
@@ -124,12 +147,14 @@ def main():
     parser.add_argument(
         "--compare", type=Path, nargs="*", default=[WEIGHTS_DIR / "brig_helm_v1.json"], help="exported policies"
     )
+    parser.add_argument("--mirror", action="store_true", help="also train on the mirror image of each rollout")
+    parser.add_argument("--dual-clip", type=float, default=0.0, help="cap a negative advantage's term (dual-clip PPO)")
     parser.add_argument("--no-export", action="store_true")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
     env = PirateEnv(SCENARIOS[args.scenario])
-    config = ppo.Config(total_steps=args.steps)
+    config = ppo.Config(total_steps=args.steps, mirror=args.mirror, dual_clip=args.dual_clip)
     train, steps = ppo.make_train(config, env)
     steps_per_update = config.num_envs * config.num_steps
     print(f"device: {jax.devices()[0]}; {steps:,} env steps per seed; {config}")
@@ -160,18 +185,21 @@ def main():
         "hold still": ev.hold_still,
         "station-keeper": ev.station_keeper,
     }
-    rows |= {path.stem: trained_policy(export.params_of(export.load(path))) for path in args.compare}
-    rows |= {f"PPO seed {seed}": trained_policy(params) for seed, params in policies.items()}
+    learned = {path.stem: export.params_of(export.load(path)) for path in args.compare}
+    learned |= {f"PPO seed {seed}": params for seed, params in policies.items()}
+    rows |= {name: trained_policy(params) for name, params in learned.items()}
     evaluation = {}
     for scenario_name, scenario in SCENARIOS.items():
         scenario_env = PirateEnv(scenario)
-        results = {name: ev.evaluate(scenario_env, act, eval_key, EVAL_ENVS) for name, act in rows.items()}
+        results = {
+            name: ev.evaluate(scenario_env, act, eval_key, EVAL_ENVS, symmetry=deterministic_of(learned.get(name)))
+            for name, act in rows.items()
+        }
         table = {name: ev.summary(r) for name, r in results.items()}
         print(f"\nevaluation on the {scenario_name} starts, {EVAL_ENVS} episodes, the same starts for every policy")
         print("\n".join(table_rows(table)))
         evaluation[scenario_name] = table
         if scenario.straight_share > 0.0 or scenario.starboard_share < 1.0:
-            learned = [name for name in rows if name not in ("random", "hold still", "station-keeper")]
             for name in learned:
                 kinds = {kind: ev.summary(results[name], mask) for kind, mask in ev.enemy_kinds(results[name]).items()}
                 counts = ", ".join(f"{kind} {r['episodes']}" for kind, r in kinds.items())
@@ -194,6 +222,7 @@ def main():
         "env_steps": steps,
         "scenario": args.scenario,
         "eval_return": table[f"PPO seed {best}"]["return"],
+        "mirror": args.mirror,
     }
     size = export.export(params, args.weights, BRIG, SLOOP, obs, actions, trained)
     document = export.load(args.weights)

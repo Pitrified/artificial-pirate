@@ -129,6 +129,17 @@ OBSERVATION = (
 )
 
 
+# The observation of the mirror image of the situation (x and yaw negated, the batteries swapped):
+# the sines of the angles and the steering change sign, and each starboard value trades places with its port one.
+_NEGATED = ("steering", "enemy_bearing_sin", "enemy_heading_sin")
+_SWAPPED = (("starboard_reload", "port_reload"), ("starboard_firing", "port_firing"))
+_MIRROR_INDEX = list(range(len(OBSERVATION)))
+for _starboard, _port in _SWAPPED:
+    _i, _j = OBSERVATION.index(_starboard), OBSERVATION.index(_port)
+    _MIRROR_INDEX[_i], _MIRROR_INDEX[_j] = _j, _i
+_MIRROR_SIGN = tuple(-1.0 if name in _NEGATED else 1.0 for name in OBSERVATION)
+
+
 class NoHelmedShip(ValueError):
     """The scenario has no helmed ship to place the learners around."""
 
@@ -147,6 +158,11 @@ def observation_scales(own_type, enemy_type):
     scales = [TYPES.max_speed[own_type], one, one, reload, one, reload, one, GUNNERY.range]
     scales += [one, one, one, one, TYPES.max_speed[enemy_type], one]
     return jnp.stack([jnp.asarray(s, dtype=jnp.float32) for s in scales])
+
+
+def mirror_observation(obs):
+    """The observation of the left-right mirror image of the same situation; `obs` is (..., len(OBSERVATION))."""
+    return obs[..., jnp.asarray(_MIRROR_INDEX)] * jnp.asarray(_MIRROR_SIGN, dtype=obs.dtype)
 
 
 def nearest_enemy(ships: Ships, i: int):

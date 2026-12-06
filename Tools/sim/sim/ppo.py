@@ -11,6 +11,8 @@ The actor is a Gaussian over an unsquashed action u with a state-independent log
 buffer keeps u and its log-prob, and tanh(u) is applied only at the environment. The ratio is
 then exact for the Gaussian, and the squash is part of the environment as the learner sees it.
 The deterministic policy is tanh(mean).
+With `Config.mirror` each update also trains on the left-right mirror image of its rollout, so
+the batch doubles and the policy is taught to fight from either side.
 """
 
 from __future__ import annotations
@@ -23,10 +25,15 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from .env import PirateEnv
+from .env import PirateEnv, mirror_observation
 
 HIDDEN = (64, 64)
 ACTIONS = ("throttle", "steering")
+
+
+def mirror_action(u):
+    """The action of the left-right mirror image, in ACTIONS order: steering negated; right for u and for tanh(u)."""
+    return u * jnp.where(jnp.arange(len(ACTIONS)) == ACTIONS.index("steering"), -1.0, 1.0)
 
 
 class OneLearnerOnly(ValueError):
@@ -52,6 +59,8 @@ class Config(NamedTuple):
     ent_coef: float = 0.0
     vf_coef: float = 0.5
     max_grad_norm: float = 0.5
+    mirror: bool = False  # also train on the mirror image of each rollout (a doubled batch)
+    dual_clip: float = 0.0  # if > 1, a negative advantage's term is capped at dual_clip times it (dual-clip PPO)
 
 
 class Transition(NamedTuple):
@@ -118,6 +127,7 @@ def make_train(config: Config, env: PirateEnv):
     agent = env.agents[0]
     num_updates = config.total_steps // (config.num_envs * config.num_steps)
     batch = config.num_envs * config.num_steps
+    rows = batch * (2 if config.mirror else 1)  # what the epochs see: the rollout and, if asked, its mirror image
     if batch % config.num_minibatches:
         raise MinibatchesDoNotDivide(f"{config.num_minibatches} minibatches do not divide a batch of {batch}")
     optimiser = optax.chain(optax.clip_by_global_norm(config.max_grad_norm), optax.adam(config.lr, eps=1e-5))
@@ -167,11 +177,26 @@ def make_train(config: Config, env: PirateEnv):
         value_loss = 0.5 * jnp.mean(jnp.maximum((value - targets) ** 2, (clipped - targets) ** 2))
         ratio = jnp.exp(log_prob(mean, params["log_std"], t.action) - t.log_prob)
         a = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
-        actor_loss = -jnp.mean(
-            jnp.minimum(ratio * a, jnp.clip(ratio, 1.0 - config.clip_eps, 1.0 + config.clip_eps) * a)
-        )
+        objective = jnp.minimum(ratio * a, jnp.clip(ratio, 1.0 - config.clip_eps, 1.0 + config.clip_eps) * a)
+        if config.dual_clip > 1.0:
+            objective = jnp.where(a < 0, jnp.maximum(objective, config.dual_clip * a), objective)
+        actor_loss = -jnp.mean(objective)
         total = actor_loss + config.vf_coef * value_loss - config.ent_coef * entropy(params["log_std"])
         return total, (value_loss, actor_loss)
+
+    def mirrored(params, data):
+        """
+        The mirror image of a rollout: the same rewards, advantages and targets, the observations
+        and actions mirrored, the value those `params` give at the mirrored observations.
+        The log-prob stays the original sample's: the mirrored action was drawn by the mirror image
+        of the acting policy with that density, so the ratio is the true importance weight. Recomputed
+        at the mirrored observation it would start at 1 whatever the policy's asymmetry, and the
+        update blew up once the std was small.
+        """
+        t, advantages, targets = data
+        obs = mirror_observation(t.obs)
+        t = t._replace(obs=obs, action=mirror_action(t.action), value=mlp(params["critic"], obs)[..., 0])
+        return t, advantages, targets
 
     def minibatch_step(carry, minibatch):
         params, opt_state = carry
@@ -185,8 +210,8 @@ def make_train(config: Config, env: PirateEnv):
     def epoch(carry, _):
         params, opt_state, data, key = carry
         key, k_perm = jax.random.split(key)
-        flat = jax.tree.map(lambda x: x.reshape(batch, *x.shape[2:]), data)
-        order = jax.random.permutation(k_perm, batch)
+        flat = jax.tree.map(lambda x: x.reshape(rows, *x.shape[2:]), data)
+        order = jax.random.permutation(k_perm, rows)
         minibatches = jax.tree.map(
             lambda x: jnp.take(x, order, axis=0).reshape(config.num_minibatches, -1, *x.shape[1:]), flat
         )
@@ -197,9 +222,12 @@ def make_train(config: Config, env: PirateEnv):
         runner, traj = jax.lax.scan(env_step, runner, None, config.num_steps)
         params, opt_state, env_state, obs, episode_return, key = runner
         advantages, targets = advantages_of(traj, mlp(params["critic"], obs)[:, 0])
+        data = (traj, advantages, targets)
+        if config.mirror:
+            data = jax.tree.map(lambda a, b: jnp.concatenate([a, b], axis=1), data, mirrored(params, data))
         key, k_epochs = jax.random.split(key)
         (params, opt_state, _, _), (_, value_loss, actor_loss) = jax.lax.scan(
-            epoch, (params, opt_state, (traj, advantages, targets), k_epochs), None, config.update_epochs
+            epoch, (params, opt_state, data, k_epochs), None, config.update_epochs
         )
         episodes = jnp.sum(traj.done)
         metrics = {
