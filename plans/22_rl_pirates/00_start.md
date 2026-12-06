@@ -257,4 +257,4 @@ Raised 2026-12-05 by the phase 3 review.
   - b. Also in `Game.unity`, replacing `CircleHelm` on the circling pirate brig; the specs say so.
   - c. Also in `Game.unity`, on a new third pirate brig beside the existing ones; the specs say so.
   - Recommended: a, because Q13 made the capture the check of this phase and dropped the phone fight, and a captain trained only against a circle should be judged there before players meet it; b is one scene edit later if the captures look right.
-  - NEW_ANS:
+  - ANS: a, for now.
