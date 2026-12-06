@@ -117,6 +117,15 @@ namespace Game.Gameplay
         /// <summary>What a battery is firing at, or null.</summary>
         public IGunTarget TargetOf(Battery battery) => _batteries[(int)battery].Target;
 
+        /// <summary>The gunnery its guns follow; null without settings.</summary>
+        internal SO_Gunnery Gunnery => _gunnery;
+
+        /// <summary>A battery's reload left, in seconds, 0 when it is ready (<see cref="LearnedHelm"/> observes it).</summary>
+        internal float ReloadLeft(Battery battery) => Mathf.Max(_batteries[(int)battery].Timer, 0f);
+
+        /// <summary>Whether a battery is firing a volley (<see cref="LearnedHelm"/> observes it).</summary>
+        internal bool IsFiring(Battery battery) => _batteries[(int)battery].Firing;
+
         /// <summary>Raised once per volley as its first gun fires: the battery.</summary>
         public event Action<Battery> VolleyFired;
 

@@ -38,7 +38,7 @@ namespace Game.Tests.PlayMode
     public sealed class SequenceCaptureTests
     {
         private const int WaitFrames = 900;
-        private const float SimulationFps = 30f;
+        internal const float SimulationFps = 30f;
         private const float DefaultSeconds = 4f;
         private const float DefaultCaptureFps = 10f;
         private const float WarmUpSeconds = 0.5f;
@@ -251,7 +251,7 @@ namespace Game.Tests.PlayMode
             }
         }
 
-        private static void WriteFrame(Camera camera, RenderTexture target, Texture2D image, string path)
+        internal static void WriteFrame(Camera camera, RenderTexture target, Texture2D image, string path)
         {
             RenderTexture previous = camera.targetTexture;
             camera.targetTexture = target;
@@ -264,7 +264,7 @@ namespace Game.Tests.PlayMode
             File.WriteAllBytes(path, image.EncodeToPNG());
         }
 
-        private static IEnumerator WaitForState(GameState state)
+        internal static IEnumerator WaitForState(GameState state)
         {
             for (int i = 0; i < WaitFrames; i++)
             {
@@ -277,13 +277,13 @@ namespace Game.Tests.PlayMode
             Assert.Fail($"Timed out waiting for {state}");
         }
 
-        private static float EnvFloat(string name, float fallback)
+        internal static float EnvFloat(string name, float fallback)
         {
             string value = Environment.GetEnvironmentVariable(name);
             return value == null ? fallback : float.Parse(value, CultureInfo.InvariantCulture);
         }
 
-        private static Vector2Int EnvSize(string name, Vector2Int fallback)
+        internal static Vector2Int EnvSize(string name, Vector2Int fallback)
         {
             string value = Environment.GetEnvironmentVariable(name);
             if (value == null)
