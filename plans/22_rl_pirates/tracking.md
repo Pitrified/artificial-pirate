@@ -11,7 +11,7 @@ Analysis and decisions in [`00_start.md`](00_start.md); research in [`00.1_rl_si
 - The code lives in `Tools/sim/`, run with `uv` (Q6).
 - The judge is a policy trained in the simulator and run in the game against scripted sloops, not a trace-by-trace parity test (Q13).
 - The network runs in C# by hand while it is dense layers only; anything more goes through the Inference Engine rather than re-implementing it (Q11).
-- Terrain, forts and the brig in `Game.unity` go to a new folder after phase 5 (Q15).
+- Terrain, forts and the brig in `Game.unity` go to [`23_learned_brig_in_game`](../23_learned_brig_in_game/00_start.md) after phase 5 (Q15).
 
 ## Phases
 
@@ -43,3 +43,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : phase 3 done: `LearnedHelm` and `MlpPolicy` in `6e70070`, the fixes (JsonUtility-friendly export, citations) with this log line. Gates: spec PASS, compile 0 errors 0 warnings, EditMode 376/376, PlayMode 37/37; `uv run pytest` 40 passed. Captures against one and two circling sloops looked at: sloop sunk at 17.2 s in the game and 17.3 s in the simulator from the same start, 17 hits dealt, 0 taken in both; two sloops, 34 dealt, 0 taken. No APK (no scene or build change).
 - 2026-12-06 : phase 4: the ranked list written in `04_fidelity_review.md` (the opponents first, then terrain); Q15 raised for the next investment.
 - 2026-12-06 : Q15 answered b with forts: phase 4 done; phase 5 (varied opponents) written and started; terrain, forts and `Game.unity` to a new folder.
+- 2026-12-06 : spun off `23_learned_brig_in_game` (draft) for terrain, forts and the brig in `Game.unity`; number 23 confirmed by the user.
