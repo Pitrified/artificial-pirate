@@ -220,10 +220,10 @@ $$
 
 which is 1 while the policy has not moved.
 The weight lets PPO reuse one batch for several epochs, and clipping it bounds how far each batch can move the policy.
-The clipped actor loss, in full:
+The clipped actor loss, in full, writing $\rho^t$ for $\rho(s^t,a^t)$ and $\mathit{Adv}^t$ for $\mathit{Adv}(s^t,a^t)$ (the book's equation 8.43 spells both out):
 
 $$
-\mathcal{L}(\phi) = -\min\left( \rho(s^t,a^t)\,\mathit{Adv}(s^t,a^t),\; \mathrm{clip}\left(\rho(s^t,a^t), 1-\epsilon, 1+\epsilon\right) \mathit{Adv}(s^t,a^t) \right)
+\mathcal{L}(\phi) = -\min\left( \rho^t\,\mathit{Adv}^t,\; \mathrm{clip}\left(\rho^t, 1-\epsilon, 1+\epsilon\right) \mathit{Adv}^t \right)
 $$
 
 Here ε is the clip range, not the exploration rate (the book uses the same letter).

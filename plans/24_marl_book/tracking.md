@@ -20,10 +20,11 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 3  | The guide and the licence                      | [`03_guide_and_licence.md`](03_guide_and_licence.md)     | done    |
 | 4  | Two figure targets                             | [`04_figure_targets.md`](04_figure_targets.md)           | done    |
 | 5  | Bolder formulas                                | [`05_bolder_formulas.md`](05_bolder_formulas.md)         | in progress |
+| 6  | Split the four widest formulas                 | [`06_split_wide_formulas.md`](06_split_wide_formulas.md) | done |
 | 8  | Name the book in the repo's docs               | [`08_docs.md`](08_docs.md)                               | draft   |
 | 9  | Delete the old folder                          | [`09_dismiss_old_folder.md`](09_dismiss_old_folder.md)   | draft   |
 
-Numbers 6 and 7 are kept for the small edits still to be named (Q11).
+Number 7 is kept for the small edits still to be named (Q11).
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -44,3 +45,5 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : phase 5, correction to the line above: fonts do matter, size comes first. The KF8-only sample did not open; the only proven format is MOBI 6. Sent the sizes sample and a font-by-size table, each as MOBI 6, joint MOBI 6 + KF8 and AZW3, named by format.
 - 2026-12-06 : phase 5, all six test files open; MOBI 6 dropped (no full-screen tables), AZW3 is the Kindle format; sent one AZW3 with STIX and STIX sans by 1x, 1.15x, 1.3x.
 - 2026-12-06 : phase 5, STIX at 1.15x in `build.py`, AZW3 written by `./build book` (c566340); 21 display formulas are wider than the line on the Kindle, raised as Q12; waiting on the user's read of the whole book.
+- 2026-12-06 : Q12 answered c; phase 6 planned and started: split the four display formulas over 1.2 times the Kindle line.
+- 2026-12-06 : reviewed phase 6, no change; split chapter 6's PPO loss and chapter 7's IDQN loss, policy gradient and COMA advantage, each checked against its page image; none of the 122 display formulas is now over 1.16 times the Kindle line, 18 still over it.

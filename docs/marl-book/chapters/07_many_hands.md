@@ -43,7 +43,13 @@ It is simple and, the book notes, often competitive (PDF p. 252 to 253).
 In IDQN each agent has its own Q-network, target network and replay buffer $\mathcal{D}_i$, and minimises the DQN loss (PDF p. 253):
 
 $$
-\mathcal{L}(\theta_i) = \frac{1}{B} \sum_{(h_i^t, a_i^t, r_i^t, h_i^{t+1}) \in \mathcal{B}} \left( r_i^t + \gamma \max_{a_i \in A_i} Q(h_i^{t+1}, a_i; \bar{\theta}_i) - Q(h_i^t, a_i^t; \theta_i) \right)^2
+\mathcal{L}(\theta_i) = \frac{1}{B} \sum_{(h_i^t, a_i^t, r_i^t, h_i^{t+1}) \in \mathcal{B}} \left( y_i^t - Q(h_i^t, a_i^t; \theta_i) \right)^2
+$$
+
+with the target
+
+$$
+y_i^t = r_i^t + \gamma \max_{a_i \in A_i} Q(h_i^{t+1}, a_i; \bar{\theta}_i)
 $$
 
 where $\bar{\theta}_i$ are the target network's parameters. Algorithm 17 on PDF p. 254 gives the loop.
@@ -78,7 +84,13 @@ On level-based foraging with about 5 × 10⁹ states, IA2C learned to collect al
 An agent's expected return depends on all agents' policies, so the policy gradient for agent i takes its expectation over all of them (PDF p. 260 to 261):
 
 $$
-\nabla_{\phi_i} J(\phi_i) \propto \mathbb{E}_{\hat{h} \sim \mathrm{Pr}(\hat{h} | \pi), a_i \sim \pi_i, a_{-i} \sim \pi_{-i}} \left[ Q_i^{\pi}(\hat{h}, \langle a_i, a_{-i} \rangle) \nabla_{\phi_i} \log \pi_i(a_i | h_i = \sigma_i(\hat{h}); \phi_i) \right]
+\nabla_{\phi_i} J(\phi_i) \propto \mathbb{E} \left[ Q_i^{\pi}(\hat{h}, \langle a_i, a_{-i} \rangle) \nabla_{\phi_i} \log \pi_i(a_i | h_i = \sigma_i(\hat{h}); \phi_i) \right]
+$$
+
+with the expectation taken over
+
+$$
+\hat{h} \sim \mathrm{Pr}(\hat{h} | \pi), \quad a_i \sim \pi_i, \quad a_{-i} \sim \pi_{-i}
 $$
 
 Here ĥ is the full history (states, joint observations, joint rewards), σᵢ(ĥ) extracts agent i's observation history from it, and $a_{-i}$ is the actions of all agents but i.
@@ -141,7 +153,13 @@ There is no clear choice of default action, so the *aristocrat utility* subtract
 COMA (Foerster, Farquhar, et al. 2018) builds this from the centralised action-value critic as a counterfactual baseline (PDF p. 268):
 
 $$
-\mathit{Adv}_i(h_i, z, a) = Q(h_i, z, a; \theta) - \sum_{a'_i \in A_i} \pi(a'_i | h_i; \phi_i) Q(h_i, z, \langle a'_i, a_{-i} \rangle; \theta)
+\mathit{Adv}_i(h_i, z, a) = Q(h_i, z, a; \theta) - b_i(h_i, z, a_{-i})
+$$
+
+where $b_i$ is the counterfactual baseline (the book writes it inline and labels it under the formula):
+
+$$
+b_i(h_i, z, a_{-i}) = \sum_{a'_i \in A_i} \pi(a'_i | h_i; \phi_i) Q(h_i, z, \langle a'_i, a_{-i} \rangle; \theta)
 $$
 
 The others' actions stay fixed; only agent i's own action is swapped out and averaged over.

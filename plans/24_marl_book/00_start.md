@@ -191,4 +191,4 @@ The link is checked in the phase that writes the attribution.
   - b. Leave them: a shrunk formula is still readable, and the tap-to-zoom on images helps.
   - c. Split only those over 1.2 times the line (4 formulas: chapter 6's PPO loss, three in chapter 7).
   - Recommended: c, because those lose a sixth or more of their size and the rest lose little; splitting all 21 is a lot of edits for small gains.
-  - NEW_ANS:
+  - ANS: c. Phase 6, [`06_split_wide_formulas.md`](06_split_wide_formulas.md).
