@@ -43,3 +43,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : phase 5, user: only KF8 opens, fonts look alike, formulas too small; sent a one-page KF8 sample of five sizes (1x to 1.6x).
 - 2026-12-06 : phase 5, correction to the line above: fonts do matter, size comes first. The KF8-only sample did not open; the only proven format is MOBI 6. Sent the sizes sample and a font-by-size table, each as MOBI 6, joint MOBI 6 + KF8 and AZW3, named by format.
 - 2026-12-06 : phase 5, all six test files open; MOBI 6 dropped (no full-screen tables), AZW3 is the Kindle format; sent one AZW3 with STIX and STIX sans by 1x, 1.15x, 1.3x.
+- 2026-12-06 : phase 5, STIX at 1.15x in `build.py`, AZW3 written by `./build book` (c566340); 21 display formulas are wider than the line on the Kindle, raised as Q12; waiting on the user's read of the whole book.

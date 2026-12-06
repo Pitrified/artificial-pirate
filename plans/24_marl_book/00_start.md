@@ -186,3 +186,9 @@ The link is checked in the phase that writes the attribution.
   - b. The rule covers the chapters too: a phase rewrites the numbers there in general terms.
   - Recommended: a, because a worked example needs numbers to work, and a reader can tell a dated example from a rule; list the tweaks you have in mind in the answer.
   - ANS: tweaks: the formula images made bolder, they are very thin and borderline unreadable on the Kindle; plus more small edits, to be named. The second part (the rule on the chapters' numbers) was not answered: taken as a, the recommendation, until said otherwise.
+- Q12: 21 of the book's 119 display formulas are wider than chapter 1's Bellman equation for V, which already fills a line on the Kindle at the user's font size; the Kindle shrinks them to fit, so they read smaller than the rest (the widest, chapter 7's policy gradient, at about 1 / 1.41 of the size).
+  - a. A content phase splits each of the 21 into two or more blocks at an `=` or a `+`, compared with the page image as the guide requires.
+  - b. Leave them: a shrunk formula is still readable, and the tap-to-zoom on images helps.
+  - c. Split only those over 1.2 times the line (4 formulas: chapter 6's PPO loss, three in chapter 7).
+  - Recommended: c, because those lose a sixth or more of their size and the rest lose little; splitting all 21 is a lot of edits for small gains.
+  - NEW_ANS:
