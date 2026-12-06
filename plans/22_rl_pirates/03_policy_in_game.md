@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 3 - The policy in the game
@@ -35,3 +35,17 @@ Context: [`00_start.md`](00_start.md), depends on [`02_helm_smoke_run.md`](02_he
 - The gates pass; the captures are looked at and the check above is written in "What the implementation found".
 - A phone run is not required (Q13).
 
+
+## What the implementation found
+
+- The game matches the simulator closely from the same start, one sloop on a 45 m circle: sloop sinking at 17.2 s in the game against 17.3 s in the simulator (18.05 s mean over 20 random streams), 17 hits dealt and 0 taken in both, the starboard battery with a target in arc 5.6 s in both, nearest approach 56.6 m against 56.7 m.
+  The brig's position relative to the circle at 10 s differs by about 0.2 m.
+- What the brig does: closes at about half throttle, turns hard to port at 7 to 9 s to bring the sloop onto its starboard side, fires at 87 m, holds the sloop at 60 to 90 degrees to starboard 57 to 66 m off, cuts throttle and swings to starboard as the reload ends, fires again at 60 m.
+  It never enters the sloop's arc and takes no hits.
+- Two sloops (45 and 80 m circles): the same move twice, sloop 0 sinking at 17.2 s, sloop 1 (224 m off when the first sank, beyond the training starts) at 42.0 s; 34 hits dealt, 0 taken.
+- It never circled without a target, sat inside a sloop, rammed, or used its port battery: against sloops circling to starboard it only uses starboard. A target that does not circle is untested.
+- The game looks for an enemy within a 400 m radius (the simulator at any range); with none it holds throttle 0 and rudder amidships, which is a choice, not trained behaviour.
+- The first implementation read the weights with a 200-line hand-written JSON reader; the export was changed instead to flat weights and a list of checks, which Unity's `JsonUtility` reads, and the reader deleted.
+- Plan citations had crept into code and docs (also `Tools/sim/README.md` from phase 1, missed in that review); removed, `plans.py check --citations` now passes.
+- The observation is scaled by the game's own values (types' max speeds, gunnery reload and range), not the file's `scale` entries; they agree for brig against sloop.
+- The capture uses the player's sloop and a copy of it on `CircleHelm`; the player's sinking sends the game to GameOver while play continues, which the test tolerates.

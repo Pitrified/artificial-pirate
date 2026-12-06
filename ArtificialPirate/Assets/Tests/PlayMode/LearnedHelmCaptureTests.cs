@@ -12,8 +12,7 @@ namespace Game.Tests.PlayMode
     using Game.Gameplay.World;
 
     /// <summary>
-    /// The learned brig (plans/22_rl_pirates phase 3) in the Game scene, which does not have it
-    /// (Q14): the circling pirate brig's <see cref="CircleHelm"/> is swapped for a <see cref="LearnedHelm"/>
+    /// The learned brig in the Game scene, which does not have it: the circling pirate brig's <see cref="CircleHelm"/> is swapped for a <see cref="LearnedHelm"/>
     /// on the simulator's weights, and it fights one sloop, then two, each on a <see cref="CircleHelm"/>
     /// circle, out in open water where no island, fort or other ship is near; the brig starts 150 m from
     /// the first sloop, as in training. The player's sloop is the first sloop, a copy of it the second.

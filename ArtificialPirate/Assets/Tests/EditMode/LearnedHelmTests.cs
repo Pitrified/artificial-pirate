@@ -60,6 +60,19 @@ namespace Game.Tests.EditMode
             _made.Clear();
         }
 
+        [System.Serializable]
+        private sealed class CheckFile
+        {
+            public Check[] checks;
+        }
+
+        [System.Serializable]
+        private sealed class Check
+        {
+            public float[] observation;
+            public float[] action;
+        }
+
         private static TextAsset Weights() => AssetDatabase.LoadAssetAtPath<TextAsset>(WeightsAsset);
 
         [Test]
@@ -72,26 +85,18 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(2, policy.Outputs);
             Assert.AreEqual(0.1f, policy.DecisionSeconds, 1e-6f);
 
-            var root = (Dictionary<string, object>)JsonReader.Parse(weights.text);
-            var checks = (Dictionary<string, object>)root["checks"];
-            var observations = (List<object>)checks["observations"];
-            var actions = (List<object>)checks["actions"];
-            Assert.AreEqual(100, observations.Count, "the export's 100 checks");
+            CheckFile file = JsonUtility.FromJson<CheckFile>(weights.text);
+            Assert.AreEqual(100, file.checks.Length, "the export's 100 checks");
             var observation = new float[policy.Inputs];
             var action = new float[policy.Outputs];
             float worst = 0f;
-            for (int c = 0; c < observations.Count; c++)
+            for (int c = 0; c < file.checks.Length; c++)
             {
-                var obs = (List<object>)observations[c];
-                for (int i = 0; i < observation.Length; i++)
-                {
-                    observation[i] = (float)(double)obs[i];
-                }
+                System.Array.Copy(file.checks[c].observation, observation, observation.Length);
                 policy.Act(observation, action);
-                var expected = (List<object>)actions[c];
                 for (int o = 0; o < action.Length; o++)
                 {
-                    float want = (float)(double)expected[o];
+                    float want = file.checks[c].action[o];
                     Assert.AreEqual(want, action[o], ActionTolerance, $"check {c}, action {o}");
                     worst = Mathf.Max(worst, Mathf.Abs(want - action[o]));
                 }

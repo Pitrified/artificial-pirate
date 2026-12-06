@@ -4,7 +4,7 @@ namespace Game.Gameplay
     using Game.Systems;
 
     /// <summary>
-    /// Sails its ship as the captain trained in the simulator (Tools/sim, plans/22_rl_pirates): at each
+    /// Sails its ship as the captain trained in the simulator (Tools/sim): at each
     /// decision, every <see cref="MlpPolicy.DecisionSeconds"/> of game time, it observes its own ship and
     /// the nearest afloat ship of another side, of any type, runs the network, and holds the throttle and
     /// steering it gives through <see cref="ShipController.SetInput"/> until the next. The observation is

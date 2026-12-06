@@ -2,7 +2,6 @@
 
 A headless simulator of the game's ships, guns and damage, in JAX, for training learned captains.
 It copies the rules of the C# under `ArtificialPirate/Assets/Scripts/Gameplay/` to about 90%, and reads the numbers from the `SO_Ship_*` and `SO_Gunnery` assets at import.
-The plan is `plans/22_rl_pirates/`.
 
 ## What it has
 
@@ -56,12 +55,13 @@ Fields:
 
 - `observation`: the inputs in order, each `{name, scale}`; the network's input is the raw value divided by `scale`.
 - `layer_sizes`: `[14, 64, 64, 2]`.
-- `layers`: per layer `weights` (rows by input, columns by output) and `biases`; a layer is `y = x W + b`.
+- `layers`: per layer `inputs`, `outputs`, `weights` and `biases`; `weights` is flat, row-major [in][out] (`weights[i * outputs + o]`), and a layer is `y = x W + b`.
+  Unity's `JsonUtility` reads the file, so it has no nested arrays.
 - `activation`: `tanh`, after every layer but the last.
 - `action_squash`: `tanh`, on the last layer's output; `actions` names the two outputs, throttle then steering.
 - `decision_seconds`: 0.1, the time each action is held.
 - `trained`: the seed, the environment steps, and the evaluation return.
-- `checks`: 100 observations met by the trained policy and its actions on them; a reimplementation should match them to 1e-5.
+- `checks`: 100 objects `{observation, action}`, an observation met by the trained policy and its action on it; a reimplementation should match them to 1e-5.
 
 The observation, from the brig's own frame; the enemy is the nearest ship of the other side, afloat ones first.
 Angles are clockwise from above, as Unity's yaw: a bearing with a positive sine is to starboard.

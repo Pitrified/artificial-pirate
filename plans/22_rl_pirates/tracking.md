@@ -18,7 +18,7 @@ Analysis and decisions in [`00_start.md`](00_start.md); research in [`00.1_rl_si
 | -- | ------------------------ | ------------------------------------------------ | ------- |
 | 1  | The simulator core       | [`01_sim_core.md`](01_sim_core.md)               | done    |
 | 2  | PPO smoke run on the helm | [`02_helm_smoke_run.md`](02_helm_smoke_run.md)  | done    |
-| 3  | The policy in the game   | [`03_policy_in_game.md`](03_policy_in_game.md)   | in progress |
+| 3  | The policy in the game   | [`03_policy_in_game.md`](03_policy_in_game.md)   | done    |
 | 4  | The fidelity review      | [`04_fidelity_review.md`](04_fidelity_review.md) | draft   |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -38,3 +38,4 @@ Append-only. Newest at the bottom.
 - 2026-12-05 : phase 2 review against `Tools/sim/`: the observation keeps only the broadsides (the brig has no chasers); libraries named per Q11 (optax, PureJaxRL's PPO file adapted, networks in plain JAX); a time budget and a 1024-episode evaluation added; `reset` gets the random starts.
 - 2026-12-05 : phase 2 done in `9b08ec9`: PPO (PureJaxRL's file adapted, optax), 2048 envs x 16 steps, gamma 0.995, 200M env steps per seed, 3 seeds in about 15 minutes. Eval over 1024 starts, return / sloop sunk / brig sunk: random 0.36 / 21% / 0.7%, hold still 0.34 / 21% / 0.3%, station-keeper -0.04 / 44% / 41%, PPO 1.90 / 100% / 0%. Overlap 0 to 0.2%. Curve looked at; seed 2 dipped to random between 3M and 10M and recovered. Exported seed 1 to `Tools/sim/weights/brig_helm_v1.json`; `uv run pytest` 40 passed.
 - 2026-12-06 : phase 3 review raised Q14 (where the learned brig sails); answered a, for now: capture tests only, `Game.unity` unchanged.
+- 2026-12-06 : phase 3 done: `LearnedHelm` and `MlpPolicy` in `6e70070`, the fixes (JsonUtility-friendly export, citations) with this log line. Gates: spec PASS, compile 0 errors 0 warnings, EditMode 376/376, PlayMode 37/37; `uv run pytest` 40 passed. Captures against one and two circling sloops looked at: sloop sunk at 17.2 s in the game and 17.3 s in the simulator from the same start, 17 hits dealt, 0 taken in both; two sloops, 34 dealt, 0 taken. No APK (no scene or build change).

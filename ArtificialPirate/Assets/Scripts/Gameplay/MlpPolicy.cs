@@ -1,13 +1,13 @@
 namespace Game.Gameplay
 {
     using System;
-    using System.Collections.Generic;
+    using UnityEngine;
 
     /// <summary>
     /// A captain trained in the simulator, as Tools/sim/sim/export.py writes it (format
     /// <c>mlp-policy-v1</c>): dense layers <c>y = x W + b</c>, tanh after each hidden layer and on the
-    /// output, which is the action. Only dense layers and tanh are read (plans/22_rl_pirates Q11: a
-    /// network that needs more goes through Unity's Inference Engine instead). <see cref="Act"/>
+    /// output, which is the action. Only dense layers and tanh are read (a network that needs
+    /// more goes through Unity's Inference Engine instead). <see cref="Act"/>
     /// allocates nothing; its buffers are made when the file is read.
     /// </summary>
     public sealed class MlpPolicy
@@ -118,116 +118,103 @@ namespace Game.Gameplay
             }
         }
 
+        // The file's shape for JsonUtility, which needs public fields named as the keys and no nested
+        // arrays: weights are flat, row-major [in][out]. Keys read but unused here (ship_type, trained, ...) are skipped.
+        [Serializable]
+        private sealed class PolicyFile
+        {
+            public string format;
+            public string activation;
+            public string action_squash;
+            public int[] layer_sizes;
+            public LayerFile[] layers;
+            public ObservationFile[] observation;
+            public float decision_seconds;
+        }
+
+        [Serializable]
+        private sealed class LayerFile
+        {
+            public int inputs;
+            public int outputs;
+            public float[] weights;
+            public float[] biases;
+        }
+
+        [Serializable]
+        private sealed class ObservationFile
+        {
+            public string name;
+        }
+
         private static MlpPolicy Parse(string json)
         {
-            if (!(JsonReader.Parse(json ?? string.Empty) is Dictionary<string, object> root))
+            PolicyFile file;
+            try
+            {
+                file = JsonUtility.FromJson<PolicyFile>(json ?? string.Empty);
+            }
+            catch (ArgumentException e)
+            {
+                throw new FormatException($"the policy is not JSON: {e.Message}");
+            }
+            if (file == null)
             {
                 throw new FormatException("the policy is not a JSON object");
             }
-            Require(root, "format", Format);
-            Require(root, "activation", Tanh);
-            Require(root, "action_squash", Tanh);
+            Require("format", file.format, Format);
+            Require("activation", file.activation, Tanh);
+            Require("action_squash", file.action_squash, Tanh);
 
-            List<object> sizeList = List(root, "layer_sizes");
-            var sizes = new int[sizeList.Count];
-            for (int i = 0; i < sizes.Length; i++)
+            int[] sizes = file.layer_sizes ?? new int[0];
+            LayerFile[] layers = file.layers ?? new LayerFile[0];
+            if (sizes.Length < 2 || layers.Length != sizes.Length - 1)
             {
-                sizes[i] = (int)Number(sizeList[i], "layer_sizes");
+                throw new FormatException($"{layers.Length} layers for {sizes.Length} layer sizes");
             }
-            List<object> layers = List(root, "layers");
-            if (sizes.Length < 2 || layers.Count != sizes.Length - 1)
+            var weights = new float[layers.Length][];
+            var biases = new float[layers.Length][];
+            for (int l = 0; l < layers.Length; l++)
             {
-                throw new FormatException($"{layers.Count} layers for {sizes.Length} layer sizes");
-            }
-            var weights = new float[layers.Count][];
-            var biases = new float[layers.Count][];
-            for (int l = 0; l < layers.Count; l++)
-            {
-                if (!(layers[l] is Dictionary<string, object> layer))
+                LayerFile layer = layers[l];
+                if (layer == null || layer.inputs != sizes[l] || layer.outputs != sizes[l + 1])
                 {
-                    throw new FormatException($"layer {l} is not an object");
+                    throw new FormatException($"layer {l} is not {sizes[l]} inputs by {sizes[l + 1]} outputs");
                 }
-                weights[l] = Matrix(List(layer, "weights"), sizes[l], sizes[l + 1], l);
-                biases[l] = Vector(List(layer, "biases"), sizes[l + 1], $"layer {l} biases");
+                weights[l] = Vector(layer.weights, sizes[l] * sizes[l + 1], $"layer {l} weights");
+                biases[l] = Vector(layer.biases, sizes[l + 1], $"layer {l} biases");
             }
 
-            List<object> observed = List(root, "observation");
-            if (observed.Count != sizes[0])
+            ObservationFile[] observed = file.observation ?? new ObservationFile[0];
+            if (observed.Length != sizes[0])
             {
-                throw new FormatException($"{observed.Count} observations for {sizes[0]} inputs");
+                throw new FormatException($"{observed.Length} observations for {sizes[0]} inputs");
             }
-            var names = new string[observed.Count];
+            var names = new string[observed.Length];
             for (int i = 0; i < names.Length; i++)
             {
-                names[i] = observed[i] is Dictionary<string, object> entry && entry.TryGetValue("name", out object name) ? name as string : null;
+                names[i] = observed[i]?.name;
             }
-            if (!root.TryGetValue("decision_seconds", out object decision))
-            {
-                throw new FormatException("no decision_seconds");
-            }
-            float decisionSeconds = (float)Number(decision, "decision_seconds");
-            if (decisionSeconds <= 0f)
+            if (file.decision_seconds <= 0f)
             {
                 throw new FormatException("decision_seconds is not positive");
             }
-            return new MlpPolicy(sizes, weights, biases, names, decisionSeconds);
+            return new MlpPolicy(sizes, weights, biases, names, file.decision_seconds);
         }
 
-        /// <summary>A layer's weights, rows by input and columns by output, flattened row after row.</summary>
-        private static float[] Matrix(List<object> rows, int inputs, int outputs, int layer)
+        private static float[] Vector(float[] items, int count, string what)
         {
-            if (rows.Count != inputs)
+            int found = items?.Length ?? 0;
+            if (found != count)
             {
-                throw new FormatException($"layer {layer} has {rows.Count} rows of weights for {inputs} inputs");
+                throw new FormatException($"{what} has {found} numbers, not {count}");
             }
-            var flat = new float[inputs * outputs];
-            for (int i = 0; i < inputs; i++)
-            {
-                if (!(rows[i] is List<object> row))
-                {
-                    throw new FormatException($"layer {layer} weights row {i} is not an array");
-                }
-                float[] values = Vector(row, outputs, $"layer {layer} weights row {i}");
-                System.Array.Copy(values, 0, flat, i * outputs, outputs);
-            }
-            return flat;
+            return items;
         }
 
-        private static float[] Vector(List<object> items, int count, string what)
+        private static void Require(string key, string value, string expected)
         {
-            if (items.Count != count)
-            {
-                throw new FormatException($"{what} has {items.Count} numbers, not {count}");
-            }
-            var values = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                values[i] = (float)Number(items[i], what);
-            }
-            return values;
-        }
-
-        private static List<object> List(Dictionary<string, object> parent, string key)
-        {
-            if (!parent.TryGetValue(key, out object value) || !(value is List<object> list))
-            {
-                throw new FormatException($"no array {key}");
-            }
-            return list;
-        }
-
-        private static double Number(object value, string what)
-        {
-            if (!(value is double number))
-            {
-                throw new FormatException($"{what} holds something other than a number");
-            }
-            return number;
-        }
-
-        private static void Require(Dictionary<string, object> root, string key, string expected)
-        {
-            if (!root.TryGetValue(key, out object value) || !(value is string text) || text != expected)
+            if (value != expected)
             {
                 throw new FormatException($"{key} is not {expected}, the only one read (dense layers and tanh)");
             }

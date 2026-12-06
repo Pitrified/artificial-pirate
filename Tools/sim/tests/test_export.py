@@ -35,6 +35,6 @@ def test_shipped_policy_reproduces_its_checks():
     np.testing.assert_allclose(
         [o["scale"] for o in document["observation"]], np.asarray(observation_scales(BRIG, SLOOP)), rtol=1e-7
     )
-    obs = np.asarray(document["checks"]["observations"])
+    obs = np.asarray([c["observation"] for c in document["checks"]])
     assert obs.shape == (100, len(OBSERVATION))
-    np.testing.assert_allclose(export.forward(document, obs), document["checks"]["actions"], atol=1e-5)
+    np.testing.assert_allclose(export.forward(document, obs), [c["action"] for c in document["checks"]], atol=1e-5)

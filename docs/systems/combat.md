@@ -78,11 +78,11 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 
 ## The learned helm (`LearnedHelm`, `MlpPolicy`)
 
-- **Not in the game yet.** `LearnedHelm` steers a ship as the brig trained in the simulator (`Tools/sim`, `plans/22_rl_pirates`) does.
+- **Not in the game yet.** `LearnedHelm` steers a ship as the brig trained in the simulator (`Tools/sim`) does.
   No ship in `Game.unity` has one: it sails only in `LearnedHelmCaptureTests`, on the scene's circling brig with its `CircleHelm` taken off.
 - **The weights.** `Assets/Settings/brig_helm_v1.json`, a copy of `Tools/sim/weights/brig_helm_v1.json` (its format is in `Tools/sim/README.md`, "The exported policy"), set on the helm as a `TextAsset`.
-  `MlpPolicy` reads it with `JsonReader` (`JsonUtility` does not read nested arrays) and runs it by hand: dense layers of 14, 64, 64 and 2, tanh after each, no allocation per decision.
-  It reads dense layers and tanh only; a network that needs more goes through Unity's Inference Engine instead (plan 22, Q11).
+  `MlpPolicy` reads it with `JsonUtility` and runs it by hand: dense layers of 14, 64, 64 and 2, tanh after each, no allocation per decision.
+  It reads dense layers and tanh only; a network that needs more goes through Unity's Inference Engine instead.
 - **A decision** every 0.1 s of game time (the file's `decision_seconds`), summed from the frame steps: it observes, runs the network, and holds the throttle and steering it gives through `SetInput` until the next.
 - **The observation**, 14 numbers in the simulator's order (`OBSERVATION` in `Tools/sim/sim/env.py`).
   Its own ship: speed over the type's top speed, smoothed steering, health; for starboard then port, the reload left over the reload time (0 when ready) and 1 while a volley fires.
