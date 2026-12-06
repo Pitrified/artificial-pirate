@@ -86,6 +86,8 @@ Small tweaks to the book's content come after step 3, one phase each (Q8, Q11).
 - A `LICENSE.md` in the book's folder states CC BY-NC-SA 4.0 for our text, with the textbook's citation and licence; the title page and the EPUB metadata say the same (Q10).
 - The first content tweak makes the formula images bolder: they are too thin to read on the Kindle. More small edits follow when named (Q11).
   The chapters keep their game numbers, checked against `docs/systems/`; the no-stale-numbers rule covers the guide (Q11, taken as a).
+- 2026-12-06, from the user: the old budget of about 22,000 words is removed as a rule. The book is about 29,000 words (`wc -w`) and may grow as content is added; the present level of summary and explanation is right, and wordiness is kept down as usual.
+- The small edits Q11 left open, named by the user on 2026-12-06: explain the step from V to its average over actions in chapter 1; find the symbol the Kindle shows as a box with four digits; more watch questions at the end of the chapters. Phase 7, [`07_content_tweaks.md`](07_content_tweaks.md).
 
 ## Licence
 
@@ -192,3 +194,9 @@ The link is checked in the phase that writes the attribution.
   - c. Split only those over 1.2 times the line (4 formulas: chapter 6's PPO loss, three in chapter 7).
   - Recommended: c, because those lose a sixth or more of their size and the rest lose little; splitting all 21 is a lot of edits for small gains.
   - ANS: c. Phase 6, [`06_split_wide_formulas.md`](06_split_wide_formulas.md).
+- Q13: How many watch questions per chapter? Chapters 1 to 10 have 3 each (with answers); chapters 0 and 11 have none.
+  - a. Add 3 to each of chapters 1 to 10 (6 each), leaving 0 and 11 without.
+  - b. Add 2 (5 each).
+  - c. Add 3 to chapters 1 to 10, and give chapter 11 a closing set of 5 that span the book.
+  - Recommended: a, because 6 per chapter is enough to cover its main sections without filler; chapter 0 has no content to question and chapter 11 is a reference sheet.
+  - NEW_ANS:

@@ -1,0 +1,43 @@
+---
+status: planned
+---
+
+# Phase 7 - Content tweaks
+
+## Overview
+
+Three small edits the user named after reading the book on the Kindle.
+There is no word budget any more; each addition is as long as it needs to be and no longer.
+Context: [`00_start.md`](00_start.md) Q11, Q13.
+
+## Goals
+
+1. **The step to a Bellman equation in Q alone** (chapter 1, line 170, "Replacing $V^\pi(s')$ by its average over actions").
+   The text jumps from $Q^\pi$ written with $V^\pi(s')$ to $Q^\pi$ alone. Add a couple of lines and one formula block:
+   the value of a state is the policy-weighted average of its action values, $V^\pi(s') = \sum_{a' \in A} \pi(a' \mid s') Q^\pi(s', a')$,
+   because from $s'$ the agent picks $a'$ with probability $\pi(a' \mid s')$ and then earns $Q^\pi(s', a')$ in expectation; substituting it gives the equation that follows.
+   Check against the textbook's page (PDF p. 54 to 56) and say there if the book derives it the same way.
+2. **The symbol shown as a box with four digits.** A Kindle draws a character its font lacks as a box with the code point in hex.
+   The chapters use 39 distinct non-ASCII characters. The code points made of digits only, so the likeliest: subscripts and superscripts `U+2099` ₙ, `U+2081` ₁, `U+2076` ⁶, `U+2079` ⁹;
+   `U+0304` (a combining macron, chapter 1 line 34, in "S̄ ⊂ S"); `U+2286` ⊆, `U+2282` ⊂, `U+2032` ′, `U+2248` ≈, `U+2208` ∈, `U+2212` −, `U+2192` →.
+   (`U+1D62` ᵢ and `U+1D57` ᵗ are as rare but have letters in their codes.)
+   - A one-page AZW3 lists all 39, each with its code point and name in ASCII; the user marks those drawn as boxes.
+   - Each one that fails is replaced where it occurs: by an inline formula (`$\bar{S} \subset S$`, `$x_n$`), or by plain text where that reads as well.
+   - The guide gets a line listing the characters to avoid.
+3. **More watch questions** at the end of the chapters, as many as Q13 settles, each with a short answer under `### Answers`, in the chapter's style: a concrete question about the pirates or the theory, not a recall quiz.
+
+## Plan
+
+- One commit per goal; `./build check` on each chapter touched, `./build book`.
+- Goal 2 waits on the user's read of the test page; goals 1 and 3 do not.
+
+## Out of scope
+
+- Other content changes; the 18 display formulas slightly wider than the Kindle line (Q12 c).
+
+## Done when
+
+- Goal 1: the new lines and block are in, checked against the page.
+- Goal 2: the AZW3 rebuilt with the replacements shows no box on the user's Kindle (their read).
+- Goal 3: every chapter in Q13's answer has its new questions and answers.
+- The book check and the spec and plans checks pass.
