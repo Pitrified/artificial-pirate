@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 4 - The fidelity review
@@ -40,3 +40,7 @@ So the simulator is not what limits the captain yet; what it was trained against
 
 - The ranked list is in this file and the user has chosen.
 
+
+## What the implementation found
+
+- Chosen (`00_start.md` Q15): b with forts. Item 1, the opponents, is phase 5 here; items 2 and 5, terrain and forts, with the brig in `Game.unity`, go to a new folder.

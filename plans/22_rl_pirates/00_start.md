@@ -267,4 +267,4 @@ Raised 2026-12-06 by phase 4, from the ranked list in `04_fidelity_review.md`.
   - c. Terrain first (item 2), to get the brig into the real game sooner.
   - d. Stop here: the experiment answered its question (a captain trained in the simulator works in the game), and the learning work waits for a later folder.
   - Recommended: b, because item 1 is the gap phase 3 actually showed and costs minutes of training, and terrain is what stands between the brig and the real game scene.
-  - NEW_ANS:
+  - ANS: b, and forts as well: varied opponents as phase 5 here; terrain, forts and the brig in `Game.unity` in a new folder.
