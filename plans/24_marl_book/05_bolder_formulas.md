@@ -38,4 +38,7 @@ Context: [`00_start.md`](00_start.md) Q11.
 - The user asked for the comparison inside the book and as MOBI: a scratch script copies the built EPUB and inserts a temporary "Formula weights" page after the contents (A to F inline in one sentence, then 4 display formulas six ways each); `ebook-convert` (calibre 9.2.1, installed) makes the MOBI. Neither is committed.
 - calibre's default MOBI output (MOBI 6) re-encodes every formula PNG as JPEG and fixes its size in pixels: a 33 px tall inline formula becomes `height: 16px`, and the baseline offset is lost. That halving is likely a large part of why the formulas read thin on the Kindle, separate from the font.
   With `--mobi-file-type new` (KF8) the em height and baseline offset survive (`height: 0.99em; vertical-align: -0.25em`); the images are still JPEG. Both MOBIs were sent.
-- Waiting on the user's pick on the Kindle: the variant, and the MOBI type.
+- The user's read: only the KF8 MOBI opened; the six fonts look alike; the formulas are simply too small.
+  So the fix is size, not weight, and the MOBI is KF8 (`--mobi-file-type new`).
+- Second sample: one page only (250 KB), titled "MARL formula sizes (KF8)", STIX at 1, 1.15, 1.3, 1.45 and 1.6 times the text's em, each rendered at that many times the dpi so it stays sharp.
+- Waiting on the user's pick of a size.
