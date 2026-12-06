@@ -95,6 +95,7 @@ Use these names so the chapters read as one book:
 - **Formulas.** A display formula goes on its own lines between `$$` and `$$`, one equation per block (no `aligned` environments; split a derivation into several blocks).
   The renderer is matplotlib mathtext: `\sum`, `\frac`, `\mathcal`, `\mathbb`, `\arg\max`, `\mathrm`, `\text`, `\left[ \right]`, hats and primes work.
   Inline formulas go between single `$`; use plain Unicode (π, γ, α, ∈) for a single symbol in running text.
+  The Kindle's font lacks the subscript n (`U+2099`, shown as a box with its code): write an index as an inline formula, `$\pi_n$`. A symbol not yet in the book is checked on the Kindle before it is relied on.
   Formulas are drawn 1.15 times the text's size (`MATH_SCALE` in `build.py`): at the text's own size they read too small on a Kindle.
   Width: on a Kindle at reading size, chapter 1's Bellman equation for $V^{\pi}(s)$ fills about the whole line. A longer display formula is shrunk to fit; split it into several blocks rather than write a longer one.
 - **Figures.** At most two or three per chapter, only where a picture explains better than words.

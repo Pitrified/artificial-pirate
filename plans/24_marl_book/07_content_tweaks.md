@@ -46,4 +46,4 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
 
 - Goal 1 (94ef6aa): the textbook makes the same step (PDF p. 56, from eq. 2.19 to 2.20): the inner sum of V's Bellman equation is Q's.
 - Goal 3: written by two subagents in parallel (chapters 1 to 5 and 6 to 10), every new question and answer read against its chapter by the main agent; each answer rests on a statement the chapter already makes (for example chapter 10's CoastRunners and time-out answers repeat its own hedges). Chapters 1 to 10 now have 6 watch questions each; the new text adds no new non-ASCII character.
-- Goal 2: the symbol test page (`dist/kindle-tests/symbol-test-AZW3.azw3`, made by a scratch script from the chapters at HEAD) was sent; waiting on the user's read.
+- Goal 2: the symbol test page (`dist/kindle-tests/symbol-test-AZW3.azw3`, made by a scratch script from the chapters at HEAD) showed one box of 38: `U+2099` ₙ, used once, in chapter 4's joint policy. That tuple is now an inline formula, and the guide names the character and says to check a new symbol on the Kindle first. Waiting on the user's read of chapter 4 in the rebuilt AZW3.

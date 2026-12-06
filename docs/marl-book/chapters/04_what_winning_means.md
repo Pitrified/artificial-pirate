@@ -6,7 +6,7 @@ Every MARL algorithm later is built to reach one of them, so choosing the concep
 
 ## Joint policy and expected return
 
-A solution is a joint policy π = (π₁, ..., πₙ), one policy per agent, judged by the expected return $U_i(\pi)$ it gives each agent i.
+A solution is a joint policy $\pi = (\pi_1, \ldots, \pi_n)$, one policy per agent, judged by the expected return $U_i(\pi)$ it gives each agent i.
 The book defines $U_i$ once, for the POSG, so every concept below applies to all the models of chapter 3.
 Sum the discounted return of every full history $\hat{h}^t$, weighted by its probability under the joint policy:
 
