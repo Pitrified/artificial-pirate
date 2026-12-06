@@ -26,7 +26,7 @@ Run from this folder:
 
 - `./build check chapters/NN_slug.md`: renders that chapter's formulas and figures, counts words, flags dashes; must report 0 errors. It writes a preview to `cache/preview_NN_slug.html`.
 - `./build figure PAGE x0,y0,x1,y1 /some/path.png`: renders a crop of a PDF page to preview it.
-- `./build book`: the whole EPUB with the figure crops embedded, `dist/marl-for-pirates.epub`. The reading copy: on a Kindle, an embedded figure is far easier than a page reference. Needs the PDF in `source/`.
+- `./build book`: the whole EPUB with the figure crops embedded, `dist/marl-for-pirates.epub`, and beside it an AZW3 for the Kindle when calibre's `ebook-convert` is installed (MOBI 6 cannot open a table full screen). The reading copy: on a Kindle, an embedded figure is far easier than a page reference. Needs the PDF in `source/`.
 - `./build book --refs`: the same book with each figure as its caption and "(figure on book PDF p. N)", `dist/marl-for-pirates-refs.epub`. Needs no PDF, and holds nothing from the textbook but short quotations: this is the one that may be published (see [LICENSE.md](LICENSE.md)).
 
 The textbook PDF: PDF page = printed book page + 29. Always cite **PDF pages** ("PDF p. 118"), never printed page numbers.
@@ -95,6 +95,8 @@ Use these names so the chapters read as one book:
 - **Formulas.** A display formula goes on its own lines between `$$` and `$$`, one equation per block (no `aligned` environments; split a derivation into several blocks).
   The renderer is matplotlib mathtext: `\sum`, `\frac`, `\mathcal`, `\mathbb`, `\arg\max`, `\mathrm`, `\text`, `\left[ \right]`, hats and primes work.
   Inline formulas go between single `$`; use plain Unicode (π, γ, α, ∈) for a single symbol in running text.
+  Formulas are drawn 1.15 times the text's size (`MATH_SCALE` in `build.py`): at the text's own size they read too small on a Kindle.
+  Width: on a Kindle at reading size, chapter 1's Bellman equation for $V^{\pi}(s)$ fills about the whole line. A longer display formula is shrunk to fit; split it into several blocks rather than write a longer one.
 - **Figures.** At most two or three per chapter, only where a picture explains better than words.
   Crop them from the PDF: `![caption](pdf:N:x0,y0,x1,y1)`, pixels of the 1400 by 2100 render of PDF page N. Preview every crop with `./build figure` and look at it.
   Otherwise point to the PDF: "(figure on PDF p. 152)".

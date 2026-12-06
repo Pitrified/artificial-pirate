@@ -3,7 +3,7 @@
 Run through ./build (uv supplies markdown and matplotlib):
     ./build check chapters/03_games.md    render one chapter's maths and figures, report failures
     ./build figure 118 160,300,1240,900 out.png   preview a crop of a PDF page (1400 px wide render)
-    ./build book                          build dist/marl-for-pirates.epub, print word counts
+    ./build book                          build dist/marl-for-pirates.epub (and .azw3 with calibre), print word counts
     ./build book --refs                   build dist/marl-for-pirates-refs.epub: figures as PDF page references, no PDF needed
 
 Chapter syntax beyond plain markdown:
@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import html
 import re
+import shutil
 import subprocess
 import sys
 import uuid
@@ -46,6 +47,8 @@ SOURCE = ("Summarises Albrecht, Christianos and Schäfer, Multi-Agent Reinforcem
 
 MATH_DPI = 200
 MATH_PT = 12
+# Formulas are drawn this many times the text's size, at as many times the dpi: at 1x they read too small on a Kindle.
+MATH_SCALE = 1.15
 RENDER_WIDTH = 1400
 
 DISPLAY_RE = re.compile(r"^\$\$\s*\n?(.+?)\n?\s*\$\$\s*$", re.M | re.S)
@@ -70,14 +73,14 @@ class MissingTextbookError(FigureError):
 
 def render_formula(tex: str) -> tuple[str, float, float]:
     """Render `tex` to a cached PNG; return its name, height and depth in em."""
-    key = hashlib.sha1(tex.encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{MATH_SCALE}:{tex}".encode()).hexdigest()[:16]
     out = CACHE / f"m_{key}.png"
     meta = CACHE / f"m_{key}.txt"
     if not out.exists() or not meta.exists():
         CACHE.mkdir(exist_ok=True)
         try:
             depth = mathtext.math_to_image(
-                f"${tex}$", out, prop=FontProperties(size=MATH_PT), dpi=MATH_DPI, format="png"
+                f"${tex}$", out, prop=FontProperties(size=MATH_PT), dpi=MATH_DPI * MATH_SCALE, format="png"
             )
         except Exception as exc:  # mathtext raises ValueError and friends with a parse message
             out.unlink(missing_ok=True)
@@ -86,7 +89,7 @@ def render_formula(tex: str) -> tuple[str, float, float]:
 
         height_px = Image.open(out).size[1]
         px_per_em = MATH_DPI * MATH_PT / 72
-        meta.write_text(f"{height_px / px_per_em:.3f} {depth * MATH_DPI / 72 / px_per_em:.3f}")
+        meta.write_text(f"{height_px / px_per_em:.3f} {depth * MATH_DPI * MATH_SCALE / 72 / px_per_em:.3f}")
     height_em, depth_em = (float(v) for v in meta.read_text().split())
     return out.name, height_em, depth_em
 
@@ -332,7 +335,18 @@ def book(refs: bool = False) -> int:
         for im in images:
             zf.write(CACHE / im, f"OEBPS/img/{im}")
     print(f"wrote {out} ({out.stat().st_size // 1024} KiB, {len(parts)} chapters, {len(images)} images)")
+    write_azw3(out)
     return 0
+
+
+def write_azw3(epub: Path) -> None:
+    """Convert `epub` to AZW3 beside it for the Kindle, with calibre's ebook-convert when installed."""
+    if shutil.which("ebook-convert") is None:
+        print("no AZW3: ebook-convert (calibre) is not installed")
+        return
+    out = epub.with_suffix(".azw3")
+    subprocess.run(["ebook-convert", str(epub), str(out)], check=True, capture_output=True)
+    print(f"wrote {out} ({out.stat().st_size // 1024} KiB)")
 
 
 def main() -> int:
