@@ -1,0 +1,36 @@
+# implementation tracking
+
+Bring the "MARL for Pirates" study book from the untracked folder `~/Documents/books/marl-pirates` into the repo, make it build from there, and dismiss the old folder.
+Analysis and decisions in [`00_start.md`](00_start.md).
+
+## Key decisions
+
+- The book lives in `docs/marl-book/`; `cache/`, `dist/` and `source/` (the textbook PDF) are ignored by a `.gitignore` there (`00_start.md` Q1, Q2, Q3).
+- Our text is CC BY-NC-SA 4.0, stated in `LICENSE.md` in the book's folder; the book is free and never in the app; the EPUB is not published for now (Q5, Q9, Q10).
+- Two build targets: figures embedded (the Kindle reading copy, default) and referenced (fit to publish) (Q9).
+- Gates: spec check, plans check, the book's own check and build; no Unity gates, as nothing under `ArtificialPirate/` changes (Q6).
+- The old folder is deleted last, after the repo copy is committed and verified (Q7).
+
+## Phases
+
+| #  | Phase                                          | Plan                                                     | Status  |
+| -- | ---------------------------------------------- | -------------------------------------------------------- | ------- |
+| 1  | Import the source unchanged                    | [`01_import.md`](01_import.md)                           | planned |
+| 2  | Build from the repo                            | [`02_build_in_repo.md`](02_build_in_repo.md)             | planned |
+| 3  | The guide and the licence                      | [`03_guide_and_licence.md`](03_guide_and_licence.md)     | planned |
+| 4  | Two figure targets                             | [`04_figure_targets.md`](04_figure_targets.md)           | planned |
+| 5  | Bolder formulas                                | [`05_bolder_formulas.md`](05_bolder_formulas.md)         | planned |
+| 8  | Name the book in the repo's docs               | [`08_docs.md`](08_docs.md)                               | draft   |
+| 9  | Delete the old folder                          | [`09_dismiss_old_folder.md`](09_dismiss_old_folder.md)   | draft   |
+
+Numbers 6 and 7 are kept for the small edits still to be named (Q11).
+
+Status values: draft / planned / in progress / done / superseded / discarded.
+
+## Log
+
+Append-only. Newest at the bottom.
+
+- 2026-12-06 : bootstrapped the folder; read the old book folder (12 chapters, 29,101 words; build.py; plan.md; cache 887 files, 6.5 MB; dist EPUB 3.2 MB), raised Q1 to Q8 in `00_start.md`.
+- 2026-12-06 : folded in Q3, Q4, Q5, Q7, Q8; checked the licence stance (copyright page, a verbatim 8-word overlap scan: 17 short runs in 28,000 words), raised Q9 to Q11; Q1, Q2, Q6 still open.
+- 2026-12-06 : folded in Q1, Q2, Q6 (as recommended), Q9, Q10, Q11; wrote sub-plans 01 to 05, 08 and 09; 06 and 07 wait for the small edits to be named.
