@@ -45,4 +45,6 @@ Context: [`00_start.md`](00_start.md) Q11.
 - Third round, in `dist/kindle-tests/` (ignored), the format in both the file name and the title the Kindle shows:
   the sizes sample and a new font table (rows: STIX, STIX sans, DejaVu Sans, DejaVu Serif, Computer Modern, STIX thickened; columns: 1x, 1.3x, 1.6x; three symbols between letters in each cell),
   each as MOBI 6 (`--mobi-file-type old`), joint MOBI 6 + KF8 (`both`, checked: a BOUNDARY record) and AZW3.
-- Waiting on: which formats open, then the size, then the font.
+- The user's read of the third round: all six files open (the earlier failure is not explained). MOBI 6 does not let a table be tapped open full screen, so it is dropped; AZW3 and joint read the same. The book's Kindle format is AZW3.
+- Fourth round: one AZW3, "MARL STIX x sizes [AZW3]", STIX and STIX sans at 1x, 1.15x and 1.3x (A to F): a table of three symbols per cell, then each combination in a sentence and three display formulas.
+- Waiting on the user's pick of one combination.
