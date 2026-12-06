@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 3 - The guide and the licence
@@ -34,3 +34,9 @@ Context: [`00_start.md`](00_start.md) Q4, Q5, Q10, the "Licence" section; depend
 
 - The guide holds no per-ship speed, turn rate, gun count or other tuning number; grep for `m/s` and `°/s` in `README.md` finds none.
 - The built EPUB's title page and OPF show the licence; the book check and the spec and plans checks pass.
+
+## What the implementation found
+
+- The authors' site <https://www.marl-book.com> offers the complete PDF free at `/download/` and states CC BY-NC-ND 4.0, © MIT Press; the citation uses it.
+- Chapter 4's sentence said "every finite two-agent zero-sum normal-form game"; the textbook (PDF p. 95) has no "finite". The quotation now follows the textbook word for word.
+- `LICENSE.md` covers the text only. A first draft put `build.py` under CC BY-NC-SA too; dropped, since CC advises against its licences for code and no one decided a code licence. The script is unlicensed (all rights reserved), as is the rest of the repo.

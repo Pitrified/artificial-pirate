@@ -7,7 +7,7 @@ The example throughout is the helm: one learned captain steering one brig agains
 ## The agent and its sea
 
 The book defines the field in one sentence (PDF p. 49):
-reinforcement learning (RL) algorithms learn solutions for sequential decision processes via repeated interaction with an environment.
+"Reinforcement learning (RL) algorithms learn solutions for sequential decision processes via repeated interaction with an environment."
 
 A *sequential decision process* has an agent that acts over many time steps.
 At each step the agent receives an observation, chooses an action, and the environment changes its state and sends back a scalar reward.

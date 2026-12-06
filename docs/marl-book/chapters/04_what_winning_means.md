@@ -55,7 +55,7 @@ $$
 The first line is what i can guarantee against any opponent (its maxmin value); the second is the least that j can force on i (its minmax value).
 In a minimax solution they are equal, and each policy is a best response to the other.
 
-Every finite two-agent zero-sum normal-form game has a minimax solution (von Neumann and Morgenstern 1944), and so does every such stochastic game with finite episodes or discounted returns (Shapley 1953).
+"Every two-agent zero-sum normal-form game has a minimax solution (von Neumann and Morgenstern 1944)" (PDF p. 95), and so does every such stochastic game with finite episodes or discounted returns (Shapley 1953).
 All minimax solutions of a game give the same return, the value of the game.
 In Rock-Paper-Scissors the unique solution is uniform play, value 0, and it still scores exactly 0 against a player who always throws Rock.
 A minimax policy guarantees the value; it is not built to exploit a weak opponent.
