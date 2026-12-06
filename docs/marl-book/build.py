@@ -39,7 +39,7 @@ DIST = ROOT / "dist"
 PDF = ROOT / "source" / "Albrecht, Christianos, Schaefer - Multi-Agent Reinforcement Learning.pdf"
 TITLE = "MARL for Pirates"
 # Bumped by hand before building a copy to read; shown in the file name, the title and the title page.
-VERSION = "0.0.2"
+VERSION = "0.0.1"
 SUBTITLE = "A field guide to multi-agent reinforcement learning, for artificial-pirate"
 AUTHOR = "Claude, from Albrecht, Christianos and Schaefer (MIT Press, 2024)"
 RIGHTS = "Text: CC BY-NC-SA 4.0. Free; not part of the artificial-pirate app."
@@ -209,23 +209,12 @@ def heading_ids(body: str) -> tuple[str, list[tuple[int, str, str]]]:
     return body, heads
 
 
-
-def keep_with_next(body: str) -> str:
-    """Wrap each h2/h3 and the block after it in one block that readers are asked not to split.
-
-    The Kindle ignores page-break-after: avoid on a heading alone, so a heading could end a page.
-    """
-    nxt = r"<p>.*?</p>|<ol>.*?</ol>|<ul>.*?</ul>|<blockquote>.*?</blockquote>|<table>.*?</table>|<figure>.*?</figure>|<div class=\"eq\">.*?</div>"
-    return re.sub(rf"(<h([23])\b[^>]*>(?:(?!</h\2>).)*</h\2>)\s*({nxt})", r'<div class="keep">\1\3</div>', body, flags=re.DOTALL)
-
-
 CSS = """
 body { font-family: serif; line-height: 1.45; margin: 0 0.4em; }
 h1 { font-size: 1.5em; margin: 1.2em 0 0.6em; page-break-before: always; }
 h2 { font-size: 1.2em; margin: 1.2em 0 0.4em; }
 h3 { font-size: 1.05em; margin: 1em 0 0.3em; }
 h1, h2, h3 { page-break-after: avoid; break-after: avoid; }
-.keep { page-break-inside: avoid; break-inside: avoid; }
 p { margin: 0.4em 0; }
 .eq { text-align: center; margin: 0.6em 0; }
 .eq img { max-width: 100%; }
@@ -281,7 +270,6 @@ def book(refs: bool = False) -> int:
         text = ch.read_text(encoding="utf-8")
         body, images = to_xhtml(text, errors, refs)
         body, heads = heading_ids(body)
-        body = keep_with_next(body)
         name = f"c{n:02d}.xhtml"
         title = heads[0][2] if heads else ch.stem
         parts.append((name, title, body))

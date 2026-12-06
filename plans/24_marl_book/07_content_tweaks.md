@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 7 - Content tweaks
@@ -42,7 +42,7 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
 - Goal 1: the new lines and block are in, checked against the page.
 - Goal 2: the AZW3 rebuilt with the replacements shows no box on the user's Kindle (their read).
 - Goal 3: every chapter in Q13's answer has its new questions and answers.
-- Goal 4: the user sees fewer headings stranded at a page's foot, or says the Kindle ignores the rule (their read).
+- Goal 4: the user sees fewer headings stranded at a page's foot, or says the Kindle ignores the rule (their read). Closed the second way.
 - The book check and the spec and plans checks pass.
 
 ## What the implementation found
@@ -55,3 +55,5 @@ Context: [`00_start.md`](00_start.md) Q11, Q13.
 - Second read of goal 4, on 0.0.1: headings still split from their text (chapter 4's "Minimax"). The Kindle ignores `page-break-after: avoid` on a heading.
   0.0.2 wraps each `h2`/`h3` and the block after it (a paragraph, list, box, table, figure or display formula) in a `div.keep` with `page-break-inside: avoid`; 140 of the 142 headings are wrapped, the other two are followed by another heading. calibre keeps the class and the rule in the AZW3.
   A first version of the pattern let a heading's match run past its own closing tag and wrapped whole sections; caught by counting headings per block, fixed before the build was handed over.
+- Third read of goal 4, on 0.0.2: still split. The user chose to stop: `build.py` is back to its 0.0.1 state (the one-line `page-break-after: avoid` rule on headings stays; the `div.keep` wrapping is removed), `VERSION` 0.0.1, the copy on the Kindle.
+  Not tried: sending the EPUB through Send to Kindle, where Amazon's own conversion may honour the rule (an untested reading of how Kindle typesetting works).
