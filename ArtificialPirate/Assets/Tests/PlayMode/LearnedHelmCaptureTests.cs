@@ -9,6 +9,7 @@ namespace Game.Tests.PlayMode
     using UnityEngine.TestTools;
     using Game.Core;
     using Game.Gameplay;
+    using Game.Gameplay.Water;
     using Game.Gameplay.World;
 
     /// <summary>
@@ -20,7 +21,9 @@ namespace Game.Tests.PlayMode
     /// With CAPTURE_SEQUENCE_DIR it runs the fight to its end (CAPTURE_SECONDS, default 120) and writes,
     /// in a folder per fight, frames from above the fight (CAPTURE_FPS, default 2, and CAPTURE_SIZE, as
     /// <see cref="SequenceCaptureTests"/>), <c>fight.csv</c> (a line per second) and <c>summary.txt</c>;
-    /// without it, a short fight checks that the brig sails at a sloop it sees.
+    /// without it, a short fight checks that the brig sails at a sloop it sees. The port circle is also run ball by ball
+    /// (<see cref="BallLog"/>): <c>balls.csv</c>, <c>volleys.csv</c>, <c>frames.csv</c> (every frame from
+    /// 20 to 28 s) and <c>fight_fine.csv</c> (the fight log at the decision rate over the same window).
     /// Run alone with <c>-testFilter Game.Tests.PlayMode.LearnedHelmCaptureTests</c>.
     /// </summary>
     public sealed class LearnedHelmCaptureTests
@@ -45,6 +48,10 @@ namespace Game.Tests.PlayMode
         private static readonly float[] SearchRings = { 800f, 1200f, 1600f, 2000f, 2500f, 3000f };
         private const float CameraHeight = 260f;
         private const float CameraBack = 110f;
+        // The ball-by-ball run's window of fine logs, around the port circle's second port volley (about 24 s).
+        private const float FineFrom = 20f;
+        private const float FineTo = 28f;
+        private const int FineLineFrames = 3;
 
         // The straight sloop's heading: 15 degrees to port of the bearing to the brig, so it passes
         // about 150 sin 15 = 39 m off the brig's start, the brig on its starboard side.
@@ -110,7 +117,13 @@ namespace Game.Tests.PlayMode
         [UnityTest]
         public IEnumerator LearnedBrig_AgainstASloopSailingStraightPast() => Fight("straight_past", Sloop.SailingStraight(0f, 0f, PassingYawDeg));
 
-        private IEnumerator Fight(string name, params Sloop[] plan)
+        [UnityTest]
+        public IEnumerator LearnedBrig_AgainstASloopCirclingToPort_BallByBall() =>
+            Fight("port_circle_balls", true, Sloop.Circling(0f, 0f, 45f, 0f, false));
+
+        private IEnumerator Fight(string name, params Sloop[] plan) => Fight(name, false, plan);
+
+        private IEnumerator Fight(string name, bool logBalls, params Sloop[] plan)
         {
             Random.InitState(WorldSeed);
             yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
@@ -170,6 +183,13 @@ namespace Game.Tests.PlayMode
             bool capturing = !string.IsNullOrEmpty(dir);
             float seconds = capturing ? SequenceCaptureTests.EnvFloat("CAPTURE_SECONDS", FightSeconds) : GateSeconds;
             var log = new FightLog(brig, helm, sloops);
+            BallLog balls = null;
+            FightLog fine = null;
+            if (logBalls)
+            {
+                balls = new BallLog(Object.FindAnyObjectByType<Cannonballs>(), brig, helm, sloops[0], Object.FindAnyObjectByType<WaterSurface>(), FineFrom, FineTo);
+                fine = new FightLog(brig, helm, sloops);
+            }
             Camera camera = null;
             RenderTexture target = null;
             Texture2D image = null;
@@ -196,6 +216,15 @@ namespace Game.Tests.PlayMode
             {
                 yield return null;
                 log.Step(Time.deltaTime);
+                if (balls != null)
+                {
+                    balls.Step(Time.deltaTime);
+                    fine.Step(Time.deltaTime);
+                    if (fine.Time >= FineFrom && fine.Time <= FineTo && i % FineLineFrames == 0)
+                    {
+                        fine.Line();
+                    }
+                }
                 if (i % perSecond == 0)
                 {
                     log.Line();
@@ -220,10 +249,23 @@ namespace Game.Tests.PlayMode
             {
                 File.WriteAllText(Path.Combine(dir, "fight.csv"), log.Csv);
                 File.WriteAllText(Path.Combine(dir, "summary.txt"), $"centre {centre}\n{summary}\n");
+                if (balls != null)
+                {
+                    balls.Finish();
+                    File.WriteAllText(Path.Combine(dir, "balls.csv"), balls.Balls);
+                    File.WriteAllText(Path.Combine(dir, "volleys.csv"), balls.Volleys);
+                    File.WriteAllText(Path.Combine(dir, "frames.csv"), balls.Frames);
+                    File.WriteAllText(Path.Combine(dir, "fight_fine.csv"), fine.Csv);
+                }
                 Debug.Log($"LearnedHelmCapture {name}: {written} frames -> {dir}");
                 target.Release();
             }
             Assert.IsTrue(log.SawEnemy, "the learned helm saw a sloop");
+            if (balls != null)
+            {
+                Debug.Log($"LearnedHelmCapture {name}: the brig fired {balls.BrigBalls} balls, {balls.BrigHullHits} on a hull");
+                Assert.IsEmpty(balls.Unmatched, "every ball's end matched to a flying ball");
+            }
             Assert.That(Vector3.Distance(brigStart, brig.transform.position), Is.GreaterThan(MinSailedMetres), "the learned brig sailed");
         }
 
