@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 4 - Two figure targets
@@ -24,3 +24,10 @@ Context: [`00_start.md`](00_start.md) Q9; depends on [`03_guide_and_licence.md`]
 
 - Both EPUBs build; the refs EPUB holds no `f_*.png` (listed from the zip) and builds with `source/` moved away.
 - The book check and the spec and plans checks pass.
+
+## What the implementation found
+
+- The book uses 17 distinct crops (19 figure references across 9 chapters): the embedded EPUB holds 410 images, the refs EPUB 393, none of them `f_*.png`.
+- The refs EPUB built with `source/` moved away and the crops cleared from `cache/`.
+- The refs EPUB gets its own identifier (`uuid5` of `marl-for-pirates-refs`), so a reader's library does not take the two for one book.
+- ruff: the same 8 pre-existing style findings, none on the changed lines.

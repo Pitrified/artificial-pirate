@@ -18,7 +18,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 1  | Import the source unchanged                    | [`01_import.md`](01_import.md)                           | done    |
 | 2  | Build from the repo                            | [`02_build_in_repo.md`](02_build_in_repo.md)             | done    |
 | 3  | The guide and the licence                      | [`03_guide_and_licence.md`](03_guide_and_licence.md)     | done    |
-| 4  | Two figure targets                             | [`04_figure_targets.md`](04_figure_targets.md)           | planned |
+| 4  | Two figure targets                             | [`04_figure_targets.md`](04_figure_targets.md)           | done    |
 | 5  | Bolder formulas                                | [`05_bolder_formulas.md`](05_bolder_formulas.md)         | planned |
 | 8  | Name the book in the repo's docs               | [`08_docs.md`](08_docs.md)                               | draft   |
 | 9  | Delete the old folder                          | [`09_dismiss_old_folder.md`](09_dismiss_old_folder.md)   | draft   |
@@ -37,3 +37,4 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : reviewed phase 1, no change; imported the 15 source files byte for byte (diff -r clean, `build` 100755), `.gitignore` for cache, dist, source; commit 02a851e.
 - 2026-12-06 : reviewed phase 2, no change; the PDF copied into `source/`, `build.py` reads it there with `MissingTextbookError`; fixed `check` not creating `cache/`; the repo EPUB is identical in content to the old one (410 images byte for byte); ruff's 8 style findings are pre-existing, left.
 - 2026-12-06 : reviewed phase 3, no change; `plan.md` became `README.md` (game facts stated without stale numbers, pointing at docs/systems), `LICENSE.md`, licence on the title page and in the OPF (33005e1); the two longest verbatim runs quoted with their pages (chapter 1 p. 49, chapter 4 p. 95).
+- 2026-12-06 : reviewed phase 4, no change; `./build book --refs` writes `marl-for-pirates-refs.epub` with figures as PDF page references and no crops, built without the PDF; the README names both targets.

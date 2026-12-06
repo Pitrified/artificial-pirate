@@ -4,6 +4,7 @@ Run through ./build (uv supplies markdown and matplotlib):
     ./build check chapters/03_games.md    render one chapter's maths and figures, report failures
     ./build figure 118 160,300,1240,900 out.png   preview a crop of a PDF page (1400 px wide render)
     ./build book                          build dist/marl-for-pirates.epub, print word counts
+    ./build book --refs                   build dist/marl-for-pirates-refs.epub: figures as PDF page references, no PDF needed
 
 Chapter syntax beyond plain markdown:
     $$ ... $$            display formula, on its own lines (matplotlib mathtext, a LaTeX subset)
@@ -110,8 +111,11 @@ def figure_name(page: int, box) -> str:
     return f"f_{page}_{'_'.join(map(str, box))}.png" if box else f"f_{page}.png"
 
 
-def to_xhtml(md_text: str, errors: list[str]) -> tuple[str, list[str]]:
-    """Markdown with formulas and figures -> XHTML body; returns body and image names."""
+def to_xhtml(md_text: str, errors: list[str], refs: bool = False) -> tuple[str, list[str]]:
+    """Markdown with formulas and figures -> XHTML body; returns body and image names.
+
+    With `refs`, a figure becomes its caption and a PDF page reference instead of a crop.
+    """
     images: list[str] = []
     slots: dict[str, str] = {}
 
@@ -147,6 +151,10 @@ def to_xhtml(md_text: str, errors: list[str]) -> tuple[str, list[str]]:
 
     def figure(m: re.Match) -> str:
         caption, page = m.group(1), int(m.group(2))
+        if refs:
+            return "\n\n" + slot(
+                f"<p class=\"figref\"><i>{html.escape(caption)}</i> (figure on book PDF p. {page})</p>"
+            ) + "\n\n"
         box = tuple(int(m.group(i)) for i in range(3, 7)) if m.group(3) else None
         name = figure_name(page, box)
         out = CACHE / name
@@ -214,6 +222,7 @@ th, td { border: 1px solid #888; padding: 0.2em 0.4em; vertical-align: top; }
 code, pre { font-family: monospace; font-size: 0.85em; }
 pre { white-space: pre-wrap; }
 .err { color: #a00; }
+.figref { text-align: center; margin: 0.8em 0; font-size: 0.9em; }
 .title { text-align: center; margin-top: 30%; }
 """
 
@@ -245,13 +254,13 @@ def check(path: Path) -> int:
     return 1 if errors else 0
 
 
-def book() -> int:
+def book(refs: bool = False) -> int:
     chapters = sorted(CHAPTERS.glob("*.md"))
     errors: list[str] = []
     parts, nav_items, all_images, total = [], [], [], 0
     for n, ch in enumerate(chapters, 1):
         text = ch.read_text(encoding="utf-8")
-        body, images = to_xhtml(text, errors)
+        body, images = to_xhtml(text, errors, refs)
         body, heads = heading_ids(body)
         name = f"c{n:02d}.xhtml"
         title = heads[0][2] if heads else ch.stem
@@ -292,7 +301,7 @@ def book() -> int:
                  for i, im in enumerate(images)]
     spine = ['<itemref idref="title"/>', '<itemref idref="nav"/>']
     spine += [f'<itemref idref="c{i:02d}"/>' for i in range(1, len(parts) + 1)]
-    book_id = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, 'marl-for-pirates')}"
+    book_id = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, 'marl-for-pirates-refs' if refs else 'marl-for-pirates')}"
     opf = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bid">'
@@ -309,7 +318,7 @@ def book() -> int:
         "</rootfiles></container>"
     )
     DIST.mkdir(exist_ok=True)
-    out = DIST / "marl-for-pirates.epub"
+    out = DIST / ("marl-for-pirates-refs.epub" if refs else "marl-for-pirates.epub")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         # mimetype first and stored: readers find it by byte offset.
         zf.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
@@ -336,6 +345,8 @@ def main() -> int:
         return 0
     if len(sys.argv) == 2 and sys.argv[1] == "book":
         return book()
+    if len(sys.argv) == 3 and sys.argv[1:] == ["book", "--refs"]:
+        return book(refs=True)
     print(__doc__)
     return 2
 
