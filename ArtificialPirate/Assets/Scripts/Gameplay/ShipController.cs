@@ -58,6 +58,12 @@ namespace Game.Gameplay
         /// <summary>The hull's damage; null for a ship that takes none.</summary>
         public ShipDamage Damage => _damage;
 
+        /// <summary>The speed along the bow, in m/s, negative astern (<see cref="LearnedHelm"/> observes it).</summary>
+        internal float Speed => _currentSpeed;
+
+        /// <summary>The smoothed steering the ship turns by, -1 to 1 (<see cref="LearnedHelm"/> observes it).</summary>
+        internal float Steering => _smoothedSteering;
+
         /// <summary>
         /// Wires the input source. Called by the scene wiring script after the Game scene loads.
         /// </summary>

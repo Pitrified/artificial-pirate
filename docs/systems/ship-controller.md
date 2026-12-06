@@ -47,8 +47,17 @@ The player's ship is the one `GameSceneWiring` wires to the input and `GameManag
 | `MaxSpeed`       | 8 m/s   |                                             |
 | `Acceleration`   | 4 m/s²  | Approach `MaxSpeed` from current speed      |
 | `ReverseFactor`  | 0.3     | Multiplier on `MaxSpeed` for negative throttle |
-| `YawRateDeg`     | 60 °/s  | At full steering input; the sloop has 30    |
+| `YawRateDeg`     | 60 °/s  | At full steering input                      |
 | `SteeringResponseLerp` | 6 | Per-second smoothing of steering input    |
+
+The defaults are the field initialisers; every ship's asset sets its own handling:
+
+| Type    | `MaxSpeed` | `Acceleration` | `YawRateDeg` |
+| ------- | ---------- | -------------- | ------------ |
+| sloop   | 8 m/s      | 4 m/s²         | 30 °/s       |
+| brig    | 7 m/s      | 2 m/s²         | 20 °/s       |
+| frigate | 7.5 m/s    | 1.6 m/s²       | 15 °/s       |
+| giant   | 6.5 m/s    | 1 m/s²         | 9 °/s        |
 
 ---
 

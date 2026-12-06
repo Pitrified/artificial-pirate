@@ -1,0 +1,266 @@
+namespace Game.Tests.EditMode
+{
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Reflection;
+    using NUnit.Framework;
+    using UnityEditor;
+    using UnityEngine;
+    using Game.Gameplay;
+
+    /// <summary>
+    /// <see cref="MlpPolicy"/> and <see cref="LearnedHelm"/>: the C# forward pass gives the actions the
+    /// simulator exported with the weights (its <c>checks</c>); a file that needs more than dense layers
+    /// and tanh is refused; the game's copy of the weights is the simulator's; and the helm observes a
+    /// hand-placed pair of ships as Tools/sim/sim/env.py's <c>observe_ship</c> does, ships built in code
+    /// far from anything a scene left loaded.
+    /// </summary>
+    public sealed class LearnedHelmTests
+    {
+        private const string WeightsAsset = "Assets/Settings/brig_helm_v2.json";
+        private const string SimulatorWeights = "../Tools/sim/weights/brig_helm_v2.json";
+        private const float ActionTolerance = 1e-4f;
+        private const float ObservationTolerance = 1e-4f;
+        private const float HalfLength = 10f;
+        private const float HalfBeam = 3f;
+        private const float Draft = 2f;
+        private const float Freeboard = 2f;
+        private const float Range = 90f;
+        private const float Arc = 20f;
+        private const float MuzzleSpeed = 60f;
+        private const float Gap = 0.1f;
+        private const float Reload = 5f;
+        private const float Look = 0.25f;
+        private const float SearchRadius = 400f;
+        private static readonly Vector3 Far = new Vector3(5000f, 0f, -5000f);
+
+        // The enemy 30 m to the right (+x) and 40 m ahead (+z) of the own ship: 50 m off, on a heading
+        // of atan2(30, 40) = 36.87 degrees from +z.
+        private static readonly Vector3 EnemyOffset = new Vector3(30f, 0f, 40f);
+        private const float EnemyDirectionDeg = 36.869898f;
+
+        private readonly List<Object> _made = new List<Object>();
+        private SO_Gunnery _gunnery;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _gunnery = ScriptableObject.CreateInstance<SO_Gunnery>();
+            _gunnery.Set(Range, Arc, MuzzleSpeed, 0f, Gap, Reload, Look);
+            _made.Add(_gunnery);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (Object made in _made)
+            {
+                Object.DestroyImmediate(made);
+            }
+            _made.Clear();
+        }
+
+        [System.Serializable]
+        private sealed class CheckFile
+        {
+            public Check[] checks;
+        }
+
+        [System.Serializable]
+        private sealed class Check
+        {
+            public float[] observation;
+            public float[] action;
+        }
+
+        private static TextAsset Weights() => AssetDatabase.LoadAssetAtPath<TextAsset>(WeightsAsset);
+
+        [Test]
+        public void Policy_GivesTheSimulatorsActions_OnItsHundredChecks()
+        {
+            TextAsset weights = Weights();
+            Assert.IsNotNull(weights, $"the weights at {WeightsAsset}");
+            Assert.IsTrue(MlpPolicy.TryParse(weights.text, out MlpPolicy policy, out string error), error);
+            Assert.AreEqual(LearnedHelm.ObservationSize, policy.Inputs);
+            Assert.AreEqual(2, policy.Outputs);
+            Assert.AreEqual(0.1f, policy.DecisionSeconds, 1e-6f);
+
+            CheckFile file = JsonUtility.FromJson<CheckFile>(weights.text);
+            Assert.AreEqual(100, file.checks.Length, "the export's 100 checks");
+            var observation = new float[policy.Inputs];
+            var action = new float[policy.Outputs];
+            float worst = 0f;
+            for (int c = 0; c < file.checks.Length; c++)
+            {
+                System.Array.Copy(file.checks[c].observation, observation, observation.Length);
+                policy.Act(observation, action);
+                for (int o = 0; o < action.Length; o++)
+                {
+                    float want = file.checks[c].action[o];
+                    Assert.AreEqual(want, action[o], ActionTolerance, $"check {c}, action {o}");
+                    worst = Mathf.Max(worst, Mathf.Abs(want - action[o]));
+                }
+            }
+            Debug.Log($"LearnedHelmTests: the 100 checks match to {worst:E2}");
+        }
+
+        [Test]
+        public void Policy_ReadsTheObservationNamesTheHelmBuilds()
+        {
+            Assert.IsTrue(MlpPolicy.TryParse(Weights().text, out MlpPolicy policy, out string error), error);
+            for (int i = 0; i < LearnedHelm.ObservationSize; i++)
+            {
+                Assert.AreEqual(LearnedHelm.ObservationNames[i], policy.ObservationName(i), $"observation {i}");
+            }
+        }
+
+        [Test]
+        public void Policy_RefusesAnotherActivation()
+        {
+            string relu = Weights().text.Replace("\"activation\":\"tanh\"", "\"activation\":\"relu\"");
+            Assert.IsFalse(MlpPolicy.TryParse(relu, out MlpPolicy policy, out string error));
+            Assert.IsNull(policy);
+            StringAssert.Contains("activation", error);
+            Assert.IsFalse(MlpPolicy.TryParse("{\"format\":", out _, out _), "malformed JSON");
+        }
+
+        [Test]
+        public void Weights_AreTheSimulatorsExport()
+        {
+            string simulator = Path.GetFullPath(Path.Combine(Application.dataPath, "..", SimulatorWeights));
+            Assert.IsTrue(File.Exists(simulator), simulator);
+            Assert.AreEqual(File.ReadAllText(simulator), Weights().text, "Assets/Settings holds a copy of Tools/sim/weights");
+        }
+
+        private (ShipController ship, Broadside guns) Ship(string name, ShipSide side)
+        {
+            var type = ScriptableObject.CreateInstance<SO_ShipType>();
+            type.SetHull(HalfLength, HalfBeam, Draft, Freeboard);
+            type.SetGuns(new[] { new Vector3(HalfBeam - 0.2f, 1f, -4f), new Vector3(HalfBeam - 0.2f, 1f, 0f), new Vector3(HalfBeam - 0.2f, 1f, 4f) },
+                0.05f, 1f);
+            _made.Add(type);
+            var root = new GameObject(name);
+            _made.Add(root);
+            root.transform.position = Far;
+            var hull = new GameObject("Hull");
+            hull.layer = LayerMask.NameToLayer("Ship");
+            hull.transform.SetParent(root.transform, false);
+            BoxCollider box = hull.AddComponent<BoxCollider>();
+            box.size = new Vector3(2f * HalfBeam, Draft + Freeboard, 2f * HalfLength);
+            HullContact contact = root.AddComponent<HullContact>();
+            contact.Configure(type, box, 1 << LayerMask.NameToLayer("Ship"), 0.5f);
+            ShipDamage damage = root.AddComponent<ShipDamage>();
+            damage.Configure(contact);
+            Broadside guns = root.AddComponent<Broadside>();
+            guns.Configure(side, _gunnery, contact, damage, null, 3);
+            ShipController ship = root.AddComponent<ShipController>();
+            typeof(ShipController).GetField("_type", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(ship, type);
+            return (ship, guns);
+        }
+
+        private static void Place(Component ship, Vector3 offset, float yawDeg) =>
+            ship.transform.SetPositionAndRotation(Far + offset, Quaternion.Euler(0f, yawDeg, 0f));
+
+        private LearnedHelm Helm(ShipController ship, Broadside guns)
+        {
+            LearnedHelm helm = ship.gameObject.AddComponent<LearnedHelm>();
+            helm.Configure(ship, guns, Weights(), SearchRadius);
+            Assert.IsTrue(helm.Ready, "the weights read");
+            return helm;
+        }
+
+        private static void AssertObservation(float[] expected, float[] actual)
+        {
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.AreEqual(expected[i], actual[i], ObservationTolerance, LearnedHelm.ObservationNames[i]);
+            }
+        }
+
+        [Test]
+        public void Observe_AtRest_TheEnemyAheadToStarboard()
+        {
+            // Both at rest, whole and loaded. The own ship heads +z (yaw 0), the enemy +x (yaw 90).
+            // Default type: max speed 8 m/s; gunnery: range 90 m, reload 5 s.
+            // range 50 / 90 = 0.555556; bearing 36.87 - 0 degrees: sin 0.6, cos 0.8 (to starboard);
+            // heading 90 - 0 degrees: sin 1, cos 0.
+            (ShipController own, Broadside ownGuns) = Ship("Own", ShipSide.Pirates);
+            (ShipController enemy, _) = Ship("Enemy", ShipSide.Player);
+            Place(own, Vector3.zero, 0f);
+            Place(enemy, EnemyOffset, 90f);
+            Physics.SyncTransforms();
+            LearnedHelm helm = Helm(own, ownGuns);
+
+            Assert.IsTrue(helm.FindEnemy(), "the enemy is within the search radius");
+            helm.Observe();
+
+            AssertObservation(new[] { 0f, 0f, 1f, 0f, 0f, 0f, 0f, 50f / 90f, 0.6f, 0.8f, 1f, 0f, 0f, 1f }, helm.Observation);
+        }
+
+        [Test]
+        public void Observe_UnderWay_TheEnemyOnThePortBeam_ThePortSideFiring()
+        {
+            // The own ship ahead at throttle 1 and steering 0.5 for 0.1 s: speed MoveTowards(0, 8, 4 * 0.1) = 0.4 m/s,
+            // 0.4 / 8 = 0.05; steering Lerp(0, 0.5, 6 * 0.1) = 0.3. The enemy astern at throttle -1 for 0.1 s:
+            // MoveTowards(0, -8 * 0.3, 0.4) = -0.4 m/s, -0.05. Placed after: the own ship at yaw 36.87 + 90,
+            // so the enemy (at 36.87 from +z) bears -90, dead on the port beam: sin -1, cos 0; the enemy at
+            // yaw 90, heading 90 - 126.87 = -36.87: sin -0.6, cos 0.8. Range 50 / 90.
+            // Own hull hit for 0.1: health 0.9; the enemy's for 0.25: 0.75.
+            // One gun step of 0.01 s: the port side sees the enemy in its arc and starts a volley, its first
+            // gun fires and its timer is the gap, 0.1 s: reload 0.1 / 5 = 0.02, firing 1. Starboard has no
+            // target; its timer, -0.01, reads 0.
+            // The same pair in the simulator (two sloops, max speed 8) gives the same 14 numbers to 1e-6:
+            // [0.05, 0.3, 0.9, 0, 0, 0.02, 1, 0.555556, -1, 0, -0.6, 0.8, -0.05, 0.75].
+            (ShipController own, Broadside ownGuns) = Ship("Own", ShipSide.Pirates);
+            (ShipController enemy, Broadside enemyGuns) = Ship("Enemy", ShipSide.Player);
+            Place(own, Vector3.zero, 0f);
+            Place(enemy, EnemyOffset, 90f);
+            own.SetInput(1f, 0.5f);
+            own.Tick(0.1f);
+            enemy.SetInput(-1f, 0f);
+            enemy.Tick(0.1f);
+            Place(own, Vector3.zero, EnemyDirectionDeg + 90f);
+            Place(enemy, EnemyOffset, 90f);
+            own.GetComponent<ShipDamage>().Hit(own.transform.position, 0.1f);
+            enemyGuns.GetComponent<ShipDamage>().Hit(enemy.transform.position, 0.25f);
+            Physics.SyncTransforms();
+            ownGuns.Tick(0.01f);
+            Assert.IsTrue(ownGuns.IsFiring(Battery.Port), "the port side fires");
+
+            LearnedHelm helm = Helm(own, ownGuns);
+            Assert.IsTrue(helm.FindEnemy());
+            helm.Observe();
+
+            AssertObservation(new[] { 0.05f, 0.3f, 0.9f, 0f, 0f, 0.02f, 1f, 50f / 90f, -1f, 0f, -0.6f, 0.8f, -0.05f, 0.75f }, helm.Observation);
+        }
+
+        [Test]
+        public void Decide_SteersByTheNetwork_AndHoldsStillWithNoEnemy()
+        {
+            (ShipController own, Broadside ownGuns) = Ship("Own", ShipSide.Pirates);
+            (ShipController enemy, Broadside enemyGuns) = Ship("Enemy", ShipSide.Player);
+            Place(own, Vector3.zero, 0f);
+            Place(enemy, EnemyOffset, 90f);
+            Physics.SyncTransforms();
+            LearnedHelm helm = Helm(own, ownGuns);
+            Assert.IsTrue(MlpPolicy.TryParse(Weights().text, out MlpPolicy policy, out _));
+
+            helm.Tick(1f / 30f);
+            var action = new float[2];
+            policy.Act(helm.Observation, action);
+            Assert.AreSame(enemyGuns, helm.Enemy);
+            Assert.AreEqual(action[0], helm.Throttle, 1e-6f);
+            Assert.AreEqual(action[1], helm.Steering, 1e-6f);
+
+            // The enemy on the same side: none to fight, so throttle 0 and the rudder amidships.
+            enemyGuns.Configure(ShipSide.Pirates, _gunnery, enemy.GetComponent<HullContact>(), enemy.GetComponent<ShipDamage>(), null, 3);
+            for (int i = 0; i < 3; i++)
+            {
+                helm.Tick(1f / 30f);
+            }
+            Assert.IsNull(helm.Enemy);
+            Assert.AreEqual(0f, helm.Throttle);
+            Assert.AreEqual(0f, helm.Steering);
+        }
+    }
+}
