@@ -26,8 +26,9 @@ Run from this folder:
 
 - `./build check chapters/NN_slug.md`: renders that chapter's formulas and figures, counts words, flags dashes; must report 0 errors. It writes a preview to `cache/preview_NN_slug.html`.
 - `./build figure PAGE x0,y0,x1,y1 /some/path.png`: renders a crop of a PDF page to preview it.
-- `./build book`: the whole EPUB with the figure crops embedded, `dist/marl-for-pirates.epub`, and beside it an AZW3 for the Kindle when calibre's `ebook-convert` is installed (MOBI 6 cannot open a table full screen). The reading copy: on a Kindle, an embedded figure is far easier than a page reference. Needs the PDF in `source/`.
-- `./build book --refs`: the same book with each figure as its caption and "(figure on book PDF p. N)", `dist/marl-for-pirates-refs.epub`. Needs no PDF, and holds nothing from the textbook but short quotations: this is the one that may be published (see [LICENSE.md](LICENSE.md)).
+- `./build book`: the whole EPUB with the figure crops embedded, `dist/marl-for-pirates-<version>.epub`, and beside it an AZW3 for the Kindle when calibre's `ebook-convert` is installed (MOBI 6 cannot open a table full screen). The reading copy: on a Kindle, an embedded figure is far easier than a page reference. Needs the PDF in `source/`.
+- `./build book --refs`: the same book with each figure as its caption and "(figure on book PDF p. N)", `dist/marl-for-pirates-refs-<version>.epub`. Needs no PDF, and holds nothing from the textbook but short quotations: this is the one that may be published (see [LICENSE.md](LICENSE.md)).
+- `<version>` is `VERSION` in `build.py`, a plain number such as `0.0.1`. It is in the file name, the title the reader shows and the title page, so the copy on a device says which build it is. Bump it before building a copy to read.
 
 The textbook PDF: PDF page = printed book page + 29. Always cite **PDF pages** ("PDF p. 118"), never printed page numbers.
 Text: `pdftotext -layout -f N -l M "source/<pdf>" -`. Formulas come out scrambled in text, so look at the page as an image before writing a formula down:

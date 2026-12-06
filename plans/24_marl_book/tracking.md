@@ -52,3 +52,5 @@ Append-only. Newest at the bottom.
 - 2026-12-06 : phase 7 goal 3 done: 3 watch questions with answers added to each of chapters 1 to 10 (6 each), by two subagents, reviewed against the chapters; goal 2's symbol test page sent, waiting on the user.
 - 2026-12-06 : phase 7 goal 2: the Kindle lacks only `U+2099` (subscript n) of the 38 characters; chapter 4's one use replaced by an inline formula, the guide notes it. The user has read up to chapter 4.
 - 2026-12-06 : phase 5 done on the user's read (formulas read well, the wide ones slightly squeezed, accepted); phase 7 goal 2 confirmed on the Kindle; goal 4 added: headings kept with the next paragraph by CSS, waiting on the user's read.
+- 2026-12-06 : phase 7 goal 4 read as not working, with the file on the Kindle unknown; the build now stamps the commit (`hash+dirty`) in the file name, title, title page and identifier; goal 4 to be read again on a stamped build.
+- 2026-12-06 : correction to the line above: the version is a readable `VERSION = "0.0.1"` in `build.py`, not the commit hash (the user's call); the AZW3 is titled "MARL for Pirates 0.0.1".

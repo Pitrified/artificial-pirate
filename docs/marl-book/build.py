@@ -3,8 +3,8 @@
 Run through ./build (uv supplies markdown and matplotlib):
     ./build check chapters/03_games.md    render one chapter's maths and figures, report failures
     ./build figure 118 160,300,1240,900 out.png   preview a crop of a PDF page (1400 px wide render)
-    ./build book                          build dist/marl-for-pirates.epub (and .azw3 with calibre), print word counts
-    ./build book --refs                   build dist/marl-for-pirates-refs.epub: figures as PDF page references, no PDF needed
+    ./build book                          build dist/marl-for-pirates-<version>.epub (and .azw3 with calibre), print word counts
+    ./build book --refs                   build dist/marl-for-pirates-refs-<version>.epub: figures as PDF page references, no PDF needed
 
 Chapter syntax beyond plain markdown:
     $$ ... $$            display formula, on its own lines (matplotlib mathtext, a LaTeX subset)
@@ -38,6 +38,8 @@ CACHE = ROOT / "cache"
 DIST = ROOT / "dist"
 PDF = ROOT / "source" / "Albrecht, Christianos, Schaefer - Multi-Agent Reinforcement Learning.pdf"
 TITLE = "MARL for Pirates"
+# Bumped by hand before building a copy to read; shown in the file name, the title and the title page.
+VERSION = "0.0.1"
 SUBTITLE = "A field guide to multi-agent reinforcement learning, for artificial-pirate"
 AUTHOR = "Claude, from Albrecht, Christianos and Schaefer (MIT Press, 2024)"
 RIGHTS = "Text: CC BY-NC-SA 4.0. Free; not part of the artificial-pirate app."
@@ -259,6 +261,8 @@ def check(path: Path) -> int:
 
 
 def book(refs: bool = False) -> int:
+    book_title = f"{TITLE} {VERSION}"
+    stem = f"marl-for-pirates{'-refs' if refs else ''}-{VERSION}"
     chapters = sorted(CHAPTERS.glob("*.md"))
     errors: list[str] = []
     parts, nav_items, all_images, total = [], [], [], 0
@@ -293,6 +297,7 @@ def book(refs: bool = False) -> int:
 
     title_body = (f'<div class="title"><h1 style="page-break-before:auto">{TITLE}</h1>'
                   f"<p>{html.escape(SUBTITLE)}</p><p><i>{html.escape(AUTHOR)}</i></p>"
+                  f"<p>Version {VERSION}{' (figures as page references)' if refs else ''}</p>"
                   f"<p><small>{html.escape(RIGHTS)}</small></p><p><small>{html.escape(SOURCE)}</small></p></div>")
     nav = page("Contents", f'<nav epub:type="toc" id="toc"><h1>Contents</h1>{nav_html()}</nav>')
     images = sorted(set(all_images))
@@ -305,12 +310,12 @@ def book(refs: bool = False) -> int:
                  for i, im in enumerate(images)]
     spine = ['<itemref idref="title"/>', '<itemref idref="nav"/>']
     spine += [f'<itemref idref="c{i:02d}"/>' for i in range(1, len(parts) + 1)]
-    book_id = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, 'marl-for-pirates-refs' if refs else 'marl-for-pirates')}"
+    book_id = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, stem)}"
     opf = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bid">'
         '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-        f'<dc:identifier id="bid">{book_id}</dc:identifier><dc:title>{TITLE}</dc:title>'
+        f'<dc:identifier id="bid">{book_id}</dc:identifier><dc:title>{html.escape(book_title)}</dc:title>'
         f"<dc:creator>{html.escape(AUTHOR)}</dc:creator><dc:language>en</dc:language>"
         f"<dc:rights>{html.escape(RIGHTS)}</dc:rights><dc:source>{html.escape(SOURCE)}</dc:source>"
         '<meta property="dcterms:modified">2026-12-05T00:00:00Z</meta>'
@@ -322,7 +327,7 @@ def book(refs: bool = False) -> int:
         "</rootfiles></container>"
     )
     DIST.mkdir(exist_ok=True)
-    out = DIST / ("marl-for-pirates-refs.epub" if refs else "marl-for-pirates.epub")
+    out = DIST / f"{stem}.epub"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         # mimetype first and stored: readers find it by byte offset.
         zf.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
@@ -330,7 +335,7 @@ def book(refs: bool = False) -> int:
         zf.writestr("OEBPS/content.opf", opf)
         zf.writestr("OEBPS/style.css", CSS)
         zf.writestr("OEBPS/nav.xhtml", nav)
-        zf.writestr("OEBPS/title.xhtml", page(TITLE, title_body))
+        zf.writestr("OEBPS/title.xhtml", page(book_title, title_body))
         for name, title, body in parts:
             zf.writestr(f"OEBPS/{name}", page(title, body))
         for im in images:
