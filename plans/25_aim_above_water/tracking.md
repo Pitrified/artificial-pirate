@@ -1,0 +1,28 @@
+# implementation tracking
+
+The guns aim at half the freeboard over the target's hull, which waves heave and damage settles, so broadsides at a damaged ship in a trough go into the water beside it.
+This folder measures the loss in a test and moves the aim onto the part of the hull above the water.
+Analysis and decisions in [`00_start.md`](00_start.md).
+
+## Key decisions
+
+- The aim goes to the middle of the hull above the water at the near side, the water read at the ball's arrival; at the rail when a crest hides the hull (`00_start.md` Q1 a, Q2 b, Q3 a).
+- Balls go on under the water for a short reach and can still strike a hull (Q1 "and b"), as a phase of its own after the aim.
+- Pass: the damaged target takes at least 90% of the whole one's hits over 16 wave phases, no phase losing more than half (Q4 a).
+
+## Phases
+
+| #  | Phase                          | Plan                                          | Status |
+| -- | ------------------------------ | --------------------------------------------- | ------ |
+| 1  | Measure the lost balls         | [`01_measure.md`](01_measure.md)              | planned |
+| 2  | Aim above the water            | [`02_aim_above_water.md`](02_aim_above_water.md) | planned |
+| 3  | Balls under the water          | [`03_balls_under_water.md`](03_balls_under_water.md) | planned |
+
+Status values: draft / planned / in progress / done / superseded / discarded.
+
+## Log
+
+Append-only. Newest at the bottom.
+
+- 2026-12-06 : picked up on `feat/25_aim_above_water`; read the aim, wave, settle and ball code; analysis, three approaches and Q1 to Q4 in `00_start.md`; phases 1 and 2 drafted.
+- 2026-12-07 : Q1 to Q4 answered (a and b, b, a, a) and folded in; phase 3 added for the balls under the water; phases planned.
