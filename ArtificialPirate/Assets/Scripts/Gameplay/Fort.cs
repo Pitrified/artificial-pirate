@@ -10,7 +10,7 @@ namespace Game.Gameplay
     /// arc about its own +Z (out to sea), and while it has one fires, every gun gap, its next loaded gun
     /// whose own arc (about the way it points at rest) holds the target, each gun reloading on its own;
     /// a gun never fires or turns across the fort. A shot is aimed, led and scattered as a ship's
-    /// (<see cref="Broadside.Solve"/>), from the barrel's mouth through the scene's <see cref="Cannonballs"/>;
+    /// (<see cref="Broadside.AimAndSolve"/>), from the barrel's mouth through the scene's <see cref="Cannonballs"/>;
     /// the barrels that bear turn toward the target, the others ease back, and they recoil as a ship's do
     /// (<see cref="GunBarrels"/>).
     /// It is a target itself, by its box collider on the Fort layer: each ball takes its firer's ball
@@ -91,10 +91,12 @@ namespace Game.Gameplay
         public Vector3 Velocity => Vector3.zero;
 
         /// <summary>The middle of its body at the aim height, in the world.</summary>
-        public Vector3 Centre => AimPoint(0f);
+        public Vector3 Centre => AcrossBody(0f);
 
-        /// <summary>A point across its body at the aim height, <paramref name="along"/> of its half width off the middle.</summary>
-        public Vector3 AimPoint(float along)
+        /// <summary>A point across its body at the aim height, <paramref name="along"/> of its half width off the middle; <paramref name="gun"/> and <paramref name="arrival"/> do not move it.</summary>
+        public Vector3 AimPoint(float along, Vector3 gun, float arrival) => AcrossBody(along);
+
+        private Vector3 AcrossBody(float along)
         {
             Vector3 centre = _body != null ? _body.center : Vector3.zero;
             float halfWidth = _body != null ? _body.size.x * 0.5f : 0f;
@@ -315,8 +317,8 @@ namespace Game.Gameplay
             {
                 _laid.Recoil(gun, _recoil);
             }
-            Vector3 aim = _target.AimPoint(Broadside.Spread(_random, _gunnery.AimAlongLength));
-            if (!Broadside.Solve(muzzle, aim, _target.Velocity, _gunnery.MuzzleSpeed, out Vector3 velocity))
+            if (!Broadside.AimAndSolve(_target, Broadside.Spread(_random, _gunnery.AimAlongLength), muzzle, _gunnery.MuzzleSpeed,
+                    out Vector3 velocity, out Vector3 aim))
             {
                 return;
             }

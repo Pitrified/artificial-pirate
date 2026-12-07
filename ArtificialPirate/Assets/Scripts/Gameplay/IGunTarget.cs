@@ -27,8 +27,13 @@ namespace Game.Gameplay
         /// <summary>The point the barrels aim at, in the world.</summary>
         Vector3 Centre { get; }
 
-        /// <summary>A point to aim a ball at, <paramref name="along"/> of its half length (or half width) off its centre, -1 to 1.</summary>
-        Vector3 AimPoint(float along);
+        /// <summary>
+        /// A point to aim a ball at, <paramref name="along"/> of its half length (or half width) off its centre, -1 to 1,
+        /// for a ball fired from <paramref name="gun"/> that arrives <paramref name="arrival"/> seconds from now.
+        /// A ship aims at the middle of the hull that shows above the water at its side toward the gun, the water
+        /// read at the arrival; a fort ignores the gun and the arrival.
+        /// </summary>
+        Vector3 AimPoint(float along, Vector3 gun, float arrival);
 
         /// <summary>The point a health bar stands over, in the world.</summary>
         Vector3 BarPoint { get; }

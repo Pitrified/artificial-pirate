@@ -29,6 +29,7 @@ Read `22_rl_pirates/00_start.md` (the rules read from the game's code, "Contact 
 - Forts: static, the `Fort` timers and arcs, as the simulator's batteries; whether the brig observes them.
 - The brig in `Game.unity`: on which pirate ship, and what the game spec and `docs/systems/combat.md` then say; this plan changes what the game is, so it updates `docs/functional-specs.md` by its last phase.
 - Firing while turning fast: from `22_rl_pirates/00_start.md` Q17, the game and the simulator side by side for volleys fired from a brig in a hard swing, over many starts, after `25_aim_above_water` keeps the guns' aim above the water (phase 6 of `22_rl_pirates` traced its one volley to the waves and the damage settle, which the simulator leaves out).
+  After `25_aim_above_water` the game aims at the hull above the water read at the ball's arrival, and its balls go on 2 m under the water and can still strike a hull; the simulator keeps a flat sea, hulls on the waterline and balls that end at the surface. Its phase 2 put the port-circle capture inside the simulator's spread (sloop sunk 26.0 to 26.7 s against 25.7 to 33.7 s); whether the simulator needs any of it is for this folder's comparison.
 - Probably also: ship contact and ramming, since the player will close in, and the enemy's type in the observation.
 
 ## Open questions

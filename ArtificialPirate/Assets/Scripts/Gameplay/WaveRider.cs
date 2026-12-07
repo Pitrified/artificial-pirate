@@ -36,6 +36,9 @@ namespace Game.Gameplay
         private float _rollDeg;
         private bool _started;
 
+        /// <summary>The water the hull rides, which <see cref="Broadside"/> reads to aim above it; null when unset.</summary>
+        internal WaterSurface Water => _water;
+
         /// <summary>The hull's world height, pitch and roll (degrees) as eased so far, for tests.</summary>
         internal Vector3 HeavePitchRoll => new Vector3(_heave, _pitchDeg, _rollDeg);
 

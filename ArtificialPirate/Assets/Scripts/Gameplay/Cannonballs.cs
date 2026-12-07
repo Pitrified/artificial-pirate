@@ -11,8 +11,10 @@ namespace Game.Gameplay
     /// from. A ball flies on its arc under gravity, with no physics body; each step a ray from where it
     /// was to where it is finds the first collider on the target layers (ships' hulls, forts) that is
     /// not its firer's own, and the <see cref="IGunTarget"/> it belongs to takes the firer's ball damage
-    /// at the point struck. A ball that reaches the ground (the world's height) or the water ends there,
-    /// a splash on the water. Each end is raised as an event, for the effects.
+    /// at the point struck. A ball that reaches the ground (the world's height) ends there. A ball that
+    /// meets the water splashes once and goes on along its arc, hidden, and can still strike a hull below
+    /// the surface; it ends on a hull or after going a set reach under the water. Each strike and splash
+    /// is raised as an event, for the effects.
     /// See docs/systems/combat.md.
     /// </summary>
     public sealed class Cannonballs : MonoBehaviour
@@ -39,6 +41,10 @@ namespace Game.Gameplay
         [Tooltip("A ball still flying after this long is dropped (s).")]
         [SerializeField] private float _maxSeconds = 6f;
 
+        [Tooltip("How far a ball goes on under the water after its splash before it ends (m), along its path; "
+            + "it can strike a hull on the way.")]
+        [SerializeField] private float _underwaterReach = 2f;
+
         [Tooltip("The splash's ring: its radius (m) and depth (m).")]
         [SerializeField] private float _splashRadius = 1.2f;
         [SerializeField] private float _splashDepth = 0.35f;
@@ -61,6 +67,8 @@ namespace Game.Gameplay
             public Vector3 Last;
             public float Age;
             public bool Live;
+            public bool Wet;
+            public float Reach;
         }
 
         /// <summary>A ball was fired: the muzzle and its direction.</summary>
@@ -69,7 +77,7 @@ namespace Game.Gameplay
         /// <summary>A ball struck a hull: the point and the hull's outward normal there.</summary>
         public event Action<Vector3, Vector3> HitHull;
 
-        /// <summary>A ball fell into the water: the point on the surface.</summary>
+        /// <summary>A ball met the water, once: the point on the surface. It goes on under it and may still strike a hull.</summary>
         public event Action<Vector3> HitWater;
 
         /// <summary>A ball struck the ground: the point.</summary>
@@ -146,6 +154,8 @@ namespace Game.Gameplay
                 ball.Last = muzzle;
                 ball.Age = 0f;
                 ball.Live = true;
+                ball.Wet = false;
+                ball.Reach = 0f;
                 Show(ref ball, muzzle);
                 Launched?.Invoke(muzzle, velocity.normalized);
                 return true;
@@ -183,7 +193,7 @@ namespace Game.Gameplay
         {
             ball.Age += dt;
             Vector3 now = ball.Start + ball.Velocity * ball.Age + 0.5f * ball.Age * ball.Age * Physics.gravity;
-            if (StrikeHull(ref ball, now) || StrikeGround(ref ball, now) || StrikeWater(ref ball, now))
+            if (StrikeHull(ref ball, now) || StrikeGround(ref ball, now) || GoUnderWater(ref ball, now))
             {
                 return;
             }
@@ -193,7 +203,10 @@ namespace Game.Gameplay
                 return;
             }
             ball.Last = now;
-            Show(ref ball, now);
+            if (!ball.Wet)
+            {
+                Show(ref ball, now);
+            }
         }
 
         private bool StrikeHull(ref Ball ball, Vector3 now)
@@ -247,11 +260,25 @@ namespace Game.Gameplay
             return true;
         }
 
-        private bool StrikeWater(ref Ball ball, Vector3 now)
+        /// <summary>
+        /// Splashes the ball on its first step under the water and hides it; after that adds each step's
+        /// path to its reach under water, and ends it past <see cref="_underwaterReach"/>.
+        /// </summary>
+        private bool GoUnderWater(ref Ball ball, Vector3 now)
         {
             if (_water == null)
             {
                 return false;
+            }
+            if (ball.Wet)
+            {
+                ball.Reach += (now - ball.Last).magnitude;
+                if (ball.Reach < _underwaterReach)
+                {
+                    return false;
+                }
+                End(ref ball);
+                return true;
             }
             float surface = _water.HeightAt(now);
             if (now.y > surface)
@@ -264,9 +291,13 @@ namespace Game.Gameplay
                 _ripples.AddImpulse(point, _splashRadius, -_splashDepth);
                 _ripples.AddFoam(point, _foamRadius, _foamAmount);
             }
+            ball.Wet = true;
+            if (ball.View != null)
+            {
+                ball.View.gameObject.SetActive(false);
+            }
             HitWater?.Invoke(point);
-            End(ref ball);
-            return true;
+            return false;
         }
 
         private static void Show(ref Ball ball, Vector3 position)

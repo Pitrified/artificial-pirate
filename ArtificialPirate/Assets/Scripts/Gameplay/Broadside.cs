@@ -2,6 +2,7 @@ namespace Game.Gameplay
 {
     using System;
     using UnityEngine;
+    using Game.Gameplay.Water;
 
     /// <summary>
     /// A ship's guns, fired on their own: each <see cref="Battery"/> (the broadsides, and the bow
@@ -11,7 +12,9 @@ namespace Game.Gameplay
     /// a volley at it, one gun after another along each row of guns, the rows together, then reloads.
     /// The ship is itself a target, its <see cref="ShipDamage"/> taking a ball's damage over its type's strength.
     /// Each ball is aimed at a point along the target, led by the target's velocity, on the
-    /// low arc at the muzzle speed, kept within the arc and scattered more the farther it flies;
+    /// low arc at the muzzle speed, kept within the arc and scattered more the farther it flies.
+    /// A ship is aimed at the middle of the hull that shows above the water at its side toward the
+    /// gun, the water read where the ball will arrive (<see cref="AimPoint"/>, <see cref="AimAndSolve"/>).
     /// <see cref="Cannonballs"/> flies it. The guns are the type's (<see cref="SO_ShipType.Gun"/>). A
     /// ship whose barrels are set turns each toward its battery's target within the arc and raises it
     /// to the shot, fires from its mouth, and runs it in on firing and out again over the reload; with
@@ -67,6 +70,8 @@ namespace Game.Gameplay
         private Vector3 _velocity;
         private float _lookTimer;
         private GunBarrels _laid = new GunBarrels(null);
+        private WaveRider _rider;
+        private bool _riderLooked;
 
         /// <summary>The side this ship fights on.</summary>
         public ShipSide Side => _side;
@@ -96,8 +101,45 @@ namespace Game.Gameplay
         /// <summary>The hull amidships at half its freeboard, in the world.</summary>
         public Vector3 Centre => Hull.TransformPoint(new Vector3(0f, Type.Freeboard * 0.5f, 0f));
 
-        /// <summary>A point along the hull at half its freeboard, <paramref name="along"/> of its half length off amidships.</summary>
-        public Vector3 AimPoint(float along) => Hull.TransformPoint(new Vector3(0f, Type.Freeboard * 0.5f, along * Type.HalfLength));
+        /// <summary>
+        /// A point along the hull, <paramref name="along"/> of its half length off amidships, at the middle between
+        /// its rail and the higher of its waterline and the water at its side toward <paramref name="gun"/> (the water
+        /// read <paramref name="arrival"/> seconds ahead); at the rail when the water stands above it. A hull whole on a
+        /// flat sea gives half its freeboard; with no <see cref="WaveRider"/> or water it is always that.
+        /// </summary>
+        public Vector3 AimPoint(float along, Vector3 gun, float arrival)
+        {
+            Transform hull = Hull;
+            float z = along * Type.HalfLength;
+            Vector3 aim = hull.TransformPoint(new Vector3(0f, Type.Freeboard * 0.5f, z));
+            WaterSurface water = Water;
+            if (water == null)
+            {
+                return aim;
+            }
+            float rail = hull.TransformPoint(new Vector3(0f, Type.Freeboard, z)).y;
+            float waterline = hull.TransformPoint(new Vector3(0f, 0f, z)).y;
+            float side = Vector3.Dot(hull.right, Flat(gun - hull.position)) < 0f ? -1f : 1f;
+            Vector3 near = hull.TransformPoint(new Vector3(side * Type.HalfBeam, 0f, z));
+            float surface = water.Waves.HeightAt(near.x, near.z, water.Now + arrival);
+            float low = Mathf.Max(waterline, surface);
+            aim.y = low >= rail ? rail : (low + rail) * 0.5f;
+            return aim;
+        }
+
+        /// <summary>The water the ship rides, from the <see cref="WaveRider"/> on its object (looked for once); null without one.</summary>
+        private WaterSurface Water
+        {
+            get
+            {
+                if (!_riderLooked)
+                {
+                    _rider = GetComponent<WaveRider>();
+                    _riderLooked = true;
+                }
+                return _rider != null ? _rider.Water : null;
+            }
+        }
 
         /// <summary>The rail amidships (its type's freeboard), in the world.</summary>
         public Vector3 BarPoint => Hull.TransformPoint(new Vector3(0f, Type.Freeboard, 0f));
@@ -397,8 +439,7 @@ namespace Game.Gameplay
             {
                 _laid.Recoil(barrel, _recoil);
             }
-            Vector3 aim = target.AimPoint(Spread(_random, _gunnery.AimAlongLength));
-            if (!Solve(muzzle, aim, target.Velocity, _gunnery.MuzzleSpeed, out Vector3 velocity))
+            if (!AimAndSolve(target, Spread(_random, _gunnery.AimAlongLength), muzzle, _gunnery.MuzzleSpeed, out Vector3 velocity, out Vector3 aim))
             {
                 return;
             }
@@ -415,19 +456,41 @@ namespace Game.Gameplay
         /// <paramref name="from"/> onto <paramref name="to"/>, moving at <paramref name="targetVelocity"/>,
         /// on the low arc under gravity; false when out of reach.
         /// </summary>
-        internal static bool Solve(Vector3 from, Vector3 to, Vector3 targetVelocity, float speed, out Vector3 velocity)
+        internal static bool Solve(Vector3 from, Vector3 to, Vector3 targetVelocity, float speed, out Vector3 velocity) =>
+            Solve(from, to, targetVelocity, speed, out velocity, out _);
+
+        /// <summary><see cref="Solve(Vector3, Vector3, Vector3, float, out Vector3)"/>, also giving the last lead iteration's flight <paramref name="time"/> in seconds.</summary>
+        internal static bool Solve(Vector3 from, Vector3 to, Vector3 targetVelocity, float speed, out Vector3 velocity, out float time)
         {
             velocity = Vector3.zero;
+            time = 0f;
             Vector3 lead = to;
             for (int i = 0; i <= LeadIterations; i++)
             {
-                if (!SolveStill(from, lead, speed, out velocity, out float time))
+                if (!SolveStill(from, lead, speed, out velocity, out time))
                 {
                     return false;
                 }
                 lead = to + targetVelocity * time;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Aims a ball fired from <paramref name="muzzle"/> at <paramref name="target"/>, <paramref name="along"/> of its half length
+        /// off its centre: solves for the flight time at the point as aimed for an arrival now, then aims again for that arrival (a ship's
+        /// aim follows the water ahead) and solves again. Gives the velocity and the aim used, whose distance the scatter scales with;
+        /// false when out of reach. Per ball.
+        /// </summary>
+        internal static bool AimAndSolve(IGunTarget target, float along, Vector3 muzzle, float speed, out Vector3 velocity, out Vector3 aim)
+        {
+            aim = target.AimPoint(along, muzzle, 0f);
+            if (!Solve(muzzle, aim, target.Velocity, speed, out velocity, out float time))
+            {
+                return false;
+            }
+            aim = target.AimPoint(along, muzzle, time);
+            return Solve(muzzle, aim, target.Velocity, speed, out velocity);
         }
 
         private static bool SolveStill(Vector3 from, Vector3 to, float speed, out Vector3 velocity, out float time)
