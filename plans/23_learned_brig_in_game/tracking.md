@@ -1,0 +1,32 @@
+# implementation tracking
+
+The learned brig captain from `22_rl_pirates` goes into `Game.unity` against the player.
+First the simulator gains the game's terrain, grounding and forts and a sloop that comes for the brig, the brig is retrained on them (v3), checked in the game beside the simulator, and then put on the sailing brig.
+Analysis and decisions in [`00_start.md`](00_start.md).
+
+## Key decisions
+
+- The simulator reads the game's ground: `HeightAt` and `PierAt` exported on grids by a batch method beside `WorldSurvey`, regenerated from a committed seed list, the grids gitignored (`00_start.md` Q3 a, Q4 a).
+- The brig sees land through 8 rays to 120 m and the nearest friendly fort within 240 m (Q5 a, Q6 a).
+- Training: `VARIED_DUEL`'s sloops plus the station-keeper sloop that comes for the brig; the sloop is the only enemy type (Q7 a, Q10 a).
+- No firing-while-turning phase, no ship contact in the simulator; the captures compare with the simulator and report the closest approach (Q8 a, Q9 a).
+- In the game: the sailing brig, on its circle until an enemy comes within 150 m or it is hit, back after 10 s with no enemy within 300 m; only v3 in `Assets/Settings` (Q1 a, Q2 b, Q11 a).
+
+## Phases
+
+| #  | Phase                          | Plan                                          | Status |
+| -- | ------------------------------ | --------------------------------------------- | ------ |
+| 1  | Terrain in the simulator       | [`01_terrain.md`](01_terrain.md)              | planned |
+| 2  | Forts in the simulator         | [`02_forts.md`](02_forts.md)                  | planned |
+| 3  | Train v3                       | [`03_train_v3.md`](03_train_v3.md)            | planned |
+| 4  | The helm in the game           | [`04_helm_in_game.md`](04_helm_in_game.md)    | planned |
+| 5  | The brig in `Game.unity`       | [`05_in_game_scene.md`](05_in_game_scene.md)  | planned |
+
+Status values: draft / planned / in progress / done / superseded / discarded.
+
+## Log
+
+Append-only. Newest at the bottom.
+
+- 2026-12-07 : picked up on `feat/23_learned_brig_in_game`; read the pirates in `Game.unity`, `LearnedHelm`, `HullContact`, `Fort`, the world generator and the simulator; analysis and Q1 to Q11 in `00_start.md`.
+- 2026-12-09 : Q1 to Q11 answered, all as recommended, and folded in; five phases planned.

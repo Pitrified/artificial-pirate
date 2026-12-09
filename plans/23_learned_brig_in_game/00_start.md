@@ -1,5 +1,5 @@
 ---
-status: draft
+status: planned
 priority: 0
 description: |
   Put the learned brig captain into the real game scene against the player. The simulator gains
@@ -32,6 +32,156 @@ Read `22_rl_pirates/00_start.md` (the rules read from the game's code, "Contact 
   After `25_aim_above_water` the game aims at the hull above the water read at the ball's arrival, and its balls go on 2 m under the water and can still strike a hull; the simulator keeps a flat sea, hulls on the waterline and balls that end at the surface. Its phase 2 put the port-circle capture inside the simulator's spread (sloop sunk 26.0 to 26.7 s against 25.7 to 33.7 s); whether the simulator needs any of it is for this folder's comparison.
 - Probably also: ship contact and ramming, since the player will close in, and the enemy's type in the observation.
 
+## Analysis
+
+Picked up 2026-12-07 on `feat/23_learned_brig_in_game`.
+
+### The game as it is
+
+- **The pirates** are hand-placed in `Game.unity`, each kept by a `ShipRespawn` (back 60 s after sinking, once the player is 300 m from its place): the giant at anchor at (-150, 200), a brig at anchor at (-35, 70) with no `ShipController`, and the sailing brig, which starts at (115, -70) on a `CircleHelm` circle of radius 45 m round (70, -70), throttle 0.5, to starboard.
+  There is no spawner and no other helm: `CircleHelm` is the only one, and it neither looks for a target nor avoids land.
+- **The player** starts in the sloop at (0, 55) (in development builds the brig, frigate or giant can be chosen), so the sailing brig is about 160 m off at the start, inside the start clearing (340 m round the origin with no island but the small start island at the origin).
+- **`LearnedHelm`** steers through `ShipController.SetInput`, as `CircleHelm` does, every 0.1 s: 14 numbers (itself, both broadsides, the nearest afloat enemy ship within `_searchRadius` 400 m), dense 14-64-64-2 with tanh, `brig_helm_v2.json`.
+  With no enemy it holds throttle 0 and the rudder amidships. It sees no land and no fort.
+  It sails only in `LearnedHelmCaptureTests`, in open water.
+- **Grounding** (`HullContact.Aground`): the point half a length ahead along the velocity (astern going astern), aground where `HeightAt > -draft` or on a pier; the step is undone, the speed set to 0, and the leading end takes a ram at that speed (`(v^2 - 1.5^2) / 14^2` over the hull strength).
+  A ship that keeps steering into a shore turns on the spot and can get off.
+- **Forts** stand by about half the settled islands, always by the fixed settled island 350 to 440 m upwind of the origin; they fight on `Pirates`, the brig's side.
+  So for the brig a fort is an ally that fires at the player (120 m, 90 degrees either side of its facing, six guns one every 1.7 s, each reloading 10 s), never a threat; a ship's guns fire at forts of another side, so the player's do at forts, and the brig's never.
+- **The world** is `WorldGenerator(seed)`, cells of 400 m, regions of 3 x 3 cells, island radii 30 to 110 m (settled 120 to 180 m), seabed -20 m, shelf 25 m. `Game.Editor.WorldSurvey` already samples it in batch mode (a PNG, a JSON of gaps); it is the place for an export.
+
+### The simulator as it is
+
+- Sloop and brig on a flat open sea, ships passing through each other, `CircleHelm` (either way round, or straight on) for the sloop, PPO with mirrored batches for the brig.
+- Training: 200M steps in about 7 minutes a seed on this GPU; the curves settle by 10 to 20M.
+- Evaluation over 1024 starts: return, sink rates, damage dealt and taken, overlap, battery shares, symmetry gap; baselines random, hold still, station-keeper (`evaluate.station_keeper`, which steers for a point 60 m abeam of the enemy).
+
+### Firing while turning
+
+The Q17 study is mostly answered already: after `25_aim_above_water` the port-circle capture won 5 of 5 runs, inside the simulator's spread, and the brig's volley fired in the hard swing landed 8 or 9 of 9 (1 to 8 before).
+What the simulator still leaves out (waves, settle, balls under water) now makes hits in the game, if anything, a little more likely than in the simulator, not less.
+Proposed: no phase of its own; every capture in this folder is compared with the simulator from the same start, as in `22_rl_pirates`, and a gap found there is chased then (Q8).
+
+## The proposal
+
+### Terrain in the simulator
+
+- **The game's own ground, exported.** A batch method beside `WorldSurvey` writes `HeightAt` and `PierAt` on a grid over square patches of real worlds: per patch the seed, the origin, the cell size and the heights, plus the forts in it (origin and facing) and a few hundred check points with the exact `HeightAt` for the simulator's test.
+  The simulator samples the grid (bilinear for the height, nearest for the pier) where the game calls the functions. One height function stays the rule: the simulator reads the game's, it does not port it (Q3).
+- **The patches.** Proposed: 2 km squares at 4 m, 500 x 500 heights as float16 (about 0.5 MB each), about 32 patches over several seeds, half centred on the origin of a world (the start clearing, the start island, the fixed settled island and its fort, which is where the brig is met), half on random water in archipelagos and settled regions.
+  Regenerated from the seeds by the batch method, so the grids are gitignored and the method and the seed list are what is committed (Q4).
+- **Grounding** as `HullContact`: the leading point tested against the grid and the piers, the step undone, speed 0, the ram damage. It applies to every ship, the sloop too.
+- **Starts** on water: the sloop's circle and the brig's place drawn as now, rejected and redrawn (a fixed number of tries, masked as JAX needs) where a hull would be aground; in the origin patches the brig starts near the circling brig's place in the game.
+- **Seeing the land.** Proposed: 8 rays from the ship's origin, every 45 degrees from the bow, each the distance to the first ground shallower than the own draft (or a pier) out to `LAND_RAY_M` (proposed 120 m), over that length; sampled every 4 m in both the simulator and the game (Q5).
+  Symmetric about the bow, so the mirror swaps each ray with its mirror image and the mirrored batches keep working.
+- **The scripted opponents** run into land: `CircleHelm` does in the game too. A sloop stopped against a shore is a target that does not move; acceptable for training, and circles are drawn in water where they can.
+
+### Forts in the simulator
+
+- Static batteries on the brig's side, from the patch's fort list: the `Fort` rules (range, arc, a gun's own arc, one gun every 1.7 s, 10 s reload, aim at the target's aim point, the scatter), their balls through the simulator's ball code at the sloop.
+  A fort is never a target in training (the sloop's guns would fire at it in the game; that is copied too, so the sloop spends volleys on it, as the player does).
+- **Seeing the fort.** Proposed: the nearest fort that can fight within a range: its range, the sine and cosine of its bearing, and 1 when there is one (Q6). The brig might then learn to draw the player under a fort's guns; whether it does is a finding, not a requirement.
+
+### The opponents
+
+The player chases and keeps the brig on the beam; no training opponent does.
+Proposed: a third kind of sloop in the mix, the station-keeper of `evaluate.py` as its helm (it steers for a point 60 m abeam of the brig), so the brig meets an enemy that comes for it (Q7).
+Self-play (the sloop learning too) is the larger step and belongs to a later folder.
+
+### The brig in the game
+
+- `LearnedHelm` gains the rays and the fort, read the same way; the weights become `brig_helm_v3.json`.
+- **Which ship**: the sailing brig, whose `CircleHelm` is replaced (Q1).
+- **When it fights**: proposed, the circle until an enemy comes within an engage range or the brig is hit, then the learned helm; back to its circle when no enemy is within a leave range for some seconds (Q2). With the learned helm only, the brig comes for the player from the first second of every game, 160 m off.
+- `docs/functional-specs.md` (the pirates' line, "In the game", "Next": "ships that choose where to sail and chase" is partly met) and `docs/systems/combat.md` ("Ships at sea", "The learned helm") change in the last phase.
+
+### What the plan does not change
+
+- The game's guns, balls, aim, damage, grounding and forts: the simulator copies them.
+- Ship against ship contact in the simulator (Q9), the frigate and the giant, the enemy's type in the observation (Q10).
+- The anchored brig and the giant.
+
+## Decisions
+
+Q1 to Q11 answered 2026-12-09, all as recommended. So:
+
+- The sailing brig gets the learned helm; it keeps its circle while no enemy is near (engage at 150 m or when hit, back to the circle after 10 s with no enemy within 300 m).
+- Terrain: the game's own `HeightAt` and `PierAt` exported on grids by a batch method beside `WorldSurvey`, the grids gitignored and regenerated from a committed seed list.
+- The brig sees land through 8 rays to 120 m, and the nearest friendly fort within 240 m (4 inputs).
+- Training adds the station-keeper sloop to `VARIED_DUEL`'s circles and straight sloops; the sloop only, as the enemy type.
+- No phase for firing while turning; no ship contact in the simulator (the captures report the closest approach); only v3 in `Assets/Settings` once it is in the game.
+
+## Phases
+
+In [`tracking.md`](tracking.md):
+
+1. Terrain in the simulator: the export from the game, the grid, grounding, starts on water, the rays; tests against the export's check points; throughput.
+2. Forts in the simulator: from the export's list, the `Fort` rules; tests against `FortTests`' numbers; the fort in the observation.
+3. Train v3: terrain, forts and the station-keeper in the mix; evaluated against v2 in open sea (it should not be worse there) and in the patches (groundings, sink rates); exported.
+4. The helm in the game: `LearnedHelm` reads the rays and the fort, v3; EditMode tests on the export's checks; captures in the real terrain (by the start island, by the fixed settled island's fort, chasing toward an island) beside the simulator from the same start.
+5. In `Game.unity`: the sailing brig on the learned helm as Q1 and Q2 say, its respawned copies too; `ShipsAtSeaTests`; the spec and `combat.md`; a `dev` APK for a fight on your phone.
+
 ## Open questions
 
-To be raised when the folder is picked up.
+- Q1: Which ship in `Game.unity` gets the learned helm?
+  - a. The sailing brig: its `CircleHelm` is replaced (or kept for the idle circle, Q2); its respawned copies come back with it.
+  - b. The brig at anchor: it gains a `ShipController` and the helm, the sailing brig stays on its circle.
+  - c. A new third brig.
+  - Recommended: a, because it is the ship the captures already put the helm on, and two hunting pirates at the start would be a different game.
+  - ANS: as recommended (2026-12-09).
+- Q2: When does the learned brig fight?
+  - a. Always: it comes for the nearest enemy within 400 m, the player from the first second of a game (160 m off); with none it holds still.
+  - b. On its circle until an enemy comes within an engage range (proposed 150 m) or it is hit, then the learned helm; back on its circle when no enemy has been within a leave range (proposed 300 m) for 10 s.
+  - c. As b, and once it has engaged it hunts the player to any distance until one of them sinks.
+  - Recommended: b, because the player then chooses the fight, as with the circling brig now, and a brig coming back to its circle does not chase the player into the archipelagos where the terrain is least like its training.
+  - ANS: as recommended (2026-12-09).
+- Q3: How does the simulator get the terrain?
+  - a. A grid exported from the game's `HeightAt` and `PierAt` by a batch method beside `WorldSurvey`.
+  - b. `WorldGenerator` ported to Python/JAX: any seed, any place, but a second copy of a few hundred lines of generator to keep in step.
+  - c. Islands of its own (random ellipses): cheap, but not the game's shapes, shelves and piers.
+  - Recommended: a, because the game keeps one height function and the simulator reads it, and the patches cover where the brig is met.
+  - ANS: as recommended (2026-12-09).
+- Q4: The exported grids: commit them or regenerate them?
+  - a. Gitignored, regenerated from the committed seed list by the batch method (a Unity run of a minute or two), with a check of their check points before training.
+  - b. Committed (about 16 MB at the proposed size), so training needs no Unity.
+  - Recommended: a, because they are derived data and would grow the repo on each regeneration; the batch method is already the way `WorldSurvey` works.
+  - ANS: as recommended (2026-12-09).
+- Q5: How does the brig see the land?
+  - a. 8 rays every 45 degrees from the bow, each the distance to ground shallower than its draft or a pier out to 120 m, sampled every 4 m.
+  - b. 16 rays: finer, twice the cost in the game's helm (still about 500 `HeightAt` calls a decision).
+  - c. A small grid of depths around the ship as inputs (for example 9 x 9): more input, and the dense network has to learn the geometry from it.
+  - Recommended: a, because rays are the usual compact form, mirror cleanly, and keep the network dense (`22_rl_pirates/00_start.md` Q11); b if the captures show it grazing shores between rays.
+  - ANS: as recommended (2026-12-09).
+- Q6: Does the brig see forts?
+  - a. Yes: the nearest fort that can fight within 240 m, its range, bearing sine and cosine, and a flag; so it can learn to fight under a fort's guns.
+  - b. No: forts are in the simulator and fire at the sloop, but the brig is not told where they are.
+  - Recommended: a, because a fort is an ally whose fire decides fights near villages, and four inputs are cheap; whether the brig uses them is a finding.
+  - ANS: as recommended (2026-12-09).
+- Q7: The opponents in training.
+  - a. `VARIED_DUEL`'s circles and straight sloops, plus a share (proposed 0.4) of sloops steered by the station-keeper, which comes for the brig.
+  - b. As now, circles and straight sloops only.
+  - c. Self-play: the sloop learns too (two learners), now.
+  - Recommended: a, because the player comes for the brig and no opponent does now, and the station-keeper is already written; c is the later folder's.
+  - ANS: as recommended (2026-12-09).
+- Q8: The firing-while-turning study from `22_rl_pirates/00_start.md` Q17.
+  - a. No phase of its own: the captures in phase 4 are compared with the simulator from the same start, and a gap seen there is chased then.
+  - b. A phase of volleys fired in hard swings over many starts, game against simulator, first.
+  - Recommended: a, because after `25_aim_above_water` the volley in question lands 8 or 9 of 9 and the capture sits inside the simulator's spread.
+  - ANS: as recommended (2026-12-09).
+- Q9: Ship against ship contact and ramming in the simulator.
+  - a. Not in this folder: the captures report how close the ships come and any contact; it is raised if the brig or the station-keeper sloop is seen sitting inside a hull.
+  - b. In this folder, before the training: 2D boxes, the push-out, the mass split and the ram damage of `HullContact`.
+  - Recommended: a, because the station-keeper holds 60 m and v1 came no closer than 56 m in its captures (v2 was not measured); b costs a phase and the player's rams are untested either way until a person plays it.
+  - ANS: as recommended (2026-12-09).
+- Q10: The player's ship type.
+  The player sails the sloop; development builds can choose the brig, frigate or giant, and the brig only ever trained against sloops (the observation scales the enemy's speed by its type's top speed, so it runs, but untrained).
+  - a. Train and judge against the sloop only; other types noted as untested in `combat.md`.
+  - b. Add the brig as an opponent type and a one-hot of the enemy's type in the observation now; frigate and giant later.
+  - Recommended: a, because the sloop is what every player meets, and the type is its own item on the fidelity list.
+  - ANS: as recommended (2026-12-09).
+- Q11: The older weights in the game.
+  `brig_helm_v1.json` and `v2` are in `Assets/Settings`; v1 is used by nothing.
+  - a. Only v3 in `Assets/Settings` once it is in the game; v1 and v2 stay in `Tools/sim/weights` for comparison.
+  - b. Keep all three in the game's settings.
+  - Recommended: a, because the game ships what it uses, and the simulator's folder is where comparisons run.
+  - ANS: as recommended (2026-12-09).
