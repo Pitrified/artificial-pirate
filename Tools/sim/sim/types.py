@@ -99,6 +99,8 @@ class ShipTable(NamedTuple):
     mast_breaking_hit: jnp.ndarray
     ball_damage: jnp.ndarray
     hull_strength: jnp.ndarray
+    harmless_speed: jnp.ndarray  # m/s: a blow on the hull at or below it does no harm
+    sinking_speed: jnp.ndarray  # m/s: a blow at it takes the whole health
     masts: jnp.ndarray
     # (types, 4 batteries, guns): muzzles in the hull's space, padded with zeros.
     guns: jnp.ndarray
@@ -160,6 +162,8 @@ def load_types() -> ShipTable:
         "mast_breaking_hit": "_mastBreakingHit",
         "ball_damage": "_ballDamage",
         "hull_strength": "_hullStrength",
+        "harmless_speed": "_harmlessSpeed",
+        "sinking_speed": "_sinkingSpeed",
     }
     values: dict[str, list] = {key: [] for key in scalars}
     masts = []

@@ -69,6 +69,7 @@ class SimState(NamedTuple):
     hits: jnp.ndarray  # per ship: balls of its that struck another hull
     battery_hits: jnp.ndarray  # (ships, 4): those hits by the battery that fired them
     dropped: jnp.ndarray  # shots dropped because the pool was full
+    groundings: jnp.ndarray  # per ship: the steps it ran aground (each a blow, harmful or not)
     time: jnp.ndarray  # seconds simulated
 
 
@@ -116,6 +117,7 @@ def make_state(types, sides, x, z, yaw_deg) -> SimState:
         hits=jnp.zeros(n, dtype=jnp.int32),
         battery_hits=jnp.zeros((n, N_BATTERIES), dtype=jnp.int32),
         dropped=jnp.zeros((), dtype=jnp.int32),
+        groundings=jnp.zeros(n, dtype=jnp.int32),
         time=jnp.zeros((), dtype=jnp.float32),
     )
 

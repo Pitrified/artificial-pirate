@@ -24,6 +24,10 @@ from .types import TYPE_NAMES
 FORMAT = "mlp-policy-v1"
 
 
+class ObservationMismatch(ValueError):
+    """An exported policy's observation is not the first part of the simulator's."""
+
+
 def as_floats(a) -> list:
     """An array as nested lists of floats, at the 9 significant digits that keep a float32 exact."""
     return np.vectorize(lambda v: float(f"{v:.9g}"), otypes=[object])(np.asarray(a, dtype=np.float32)).tolist()
@@ -82,6 +86,18 @@ def forward(document: dict, obs) -> np.ndarray:
         if i < len(layers) - 1:
             x = np.tanh(x)
     return np.tanh(x)
+
+
+def observation_length(document: dict) -> int:
+    """
+    How many numbers of the observation the exported policy reads: its first ones, as the
+    observation only grows at its end (v1 and v2 read the 14 from before the land rays).
+    ObservationMismatch when the document's names are not the start of OBSERVATION.
+    """
+    names = [o["name"] for o in document["observation"]]
+    if names != list(OBSERVATION[: len(names)]):
+        raise ObservationMismatch(f"the policy reads {names}, not the start of the observation {list(OBSERVATION)}")
+    return len(names)
 
 
 def params_of(document: dict) -> dict:

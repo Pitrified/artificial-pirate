@@ -1,12 +1,13 @@
 """The physics step, and an environment in the JaxMARL style around it.
 
-`physics_step` is one step of 1/30 s: helm input, movement, sinking, guns, balls, damage.
+`physics_step` is one step of 1/30 s: helm input, movement, grounding, sinking, guns, balls, damage.
 `PirateEnv.step` runs it 3 times per decision, with the learners' actions held and the helmed
 ships steered by CircleHelm every physics step, as the game ticks its helms every frame.
-`PirateEnv.reset` draws random starts, and how each helmed ship sails, from its Scenario.
-Each learner sees itself and the nearest enemy in its own frame (OBSERVATION lists the numbers
-in order), and is rewarded for the health it takes off enemies less the health it loses, with a
-bonus for each sinking.
+`PirateEnv.reset` draws random starts, and how each helmed ship sails, from its Scenario; on a
+scenario with terrain it draws a patch of the game's ground and starts every ship on water.
+Each learner sees itself, the nearest enemy and the land round it in its own frame (OBSERVATION
+lists the numbers in order), and is rewarded for the health it takes off enemies less the health
+it loses, with a bonus for each sinking.
 """
 
 from __future__ import annotations
@@ -18,19 +19,28 @@ import jax.numpy as jnp
 
 from . import balls as balls_mod
 from . import damage, guns, movement
+from . import terrain as terrain_mod
 from .helms import Circle, circle
 from .state import DT, PHYSICS_PER_DECISION, Ships, SimState, afloat, forward, make_state, right
+from .terrain import LAND_RAYS, NO_PATCH, Terrain
 from .types import BRIG, GUNNERY, PORT, SLOOP, STARBOARD, TYPES
 
 
-def physics_step(key, state: SimState, throttle, steering, dt=DT) -> SimState:
-    """One physics step of every ship and ball, with each ship's throttle and steering."""
+def physics_step(key, state: SimState, throttle, steering, dt=DT, terrain: Terrain | None = None, patch=NO_PATCH):
+    """
+    One physics step of every ship and ball, with each ship's throttle and steering; on `patch` of
+    `terrain` the ships run aground (no terrain: none ever does).
+    The grounding's mast draws take `fold_in(key, 2)`, so the steps without terrain keep their stream.
+    """
     key_guns, key_masts = jax.random.split(key)
+    n = state.ships.x.shape[0]
     ships = movement.move(state.ships, throttle, steering, dt)
+    aground = jnp.zeros(n, dtype=bool)
+    if terrain is not None:
+        ships, aground = terrain_mod.ground(jax.random.fold_in(key, 2), state.ships, ships, terrain, patch)
     ships = damage.tick(ships, dt)
     ships, batteries, fire, muzzles, velocities = guns.tick(key_guns, ships, state.batteries, dt)
 
-    n = ships.x.shape[0]
     firer = jnp.broadcast_to(jnp.arange(n, dtype=jnp.int32)[:, None, None], fire.shape).ravel()
     battery = jnp.broadcast_to(jnp.arange(fire.shape[1], dtype=jnp.int32)[None, :, None], fire.shape).ravel()
     ball_damage = TYPES.ball_damage[ships.type][firer]
@@ -50,15 +60,16 @@ def physics_step(key, state: SimState, throttle, steering, dt=DT) -> SimState:
         hits=state.hits.at[scorer].add(1, mode="drop"),
         battery_hits=state.battery_hits.at[scorer, balls.battery].add(1, mode="drop"),
         dropped=state.dropped + dropped.astype(jnp.int32),
+        groundings=state.groundings + aground.astype(jnp.int32),
         time=state.time + dt,
     )
 
 
-def run_physics(key, state: SimState, throttle, steering, steps: int):
+def run_physics(key, state: SimState, throttle, steering, steps: int, terrain: Terrain | None = None, patch=NO_PATCH):
     """`steps` physics steps with the inputs held; returns the last state and the per-step shot and hit counts."""
 
     def body(carry, k):
-        carry = physics_step(k, carry, throttle, steering)
+        carry = physics_step(k, carry, throttle, steering, terrain=terrain, patch=patch)
         return carry, (carry.shots, carry.hits)
 
     return jax.lax.scan(body, state, jax.random.split(key, steps))
@@ -70,6 +81,8 @@ class Scenario(NamedTuple):
     Each helmed ship draws at reset: a circle of a radius in `radius_m`, a throttle in `throttle`,
     turning to starboard with the chance `starboard_share`, else to port; and with the chance
     `straight_share` it sails straight on instead, from the same place and heading.
+    Each circle's centre is within `centre_m` of the patch's centre on each axis (of the origin on
+    the open sea). With `terrain` each environment draws a patch of the game's ground at reset.
     """
 
     types: tuple
@@ -79,6 +92,8 @@ class Scenario(NamedTuple):
     throttle: tuple
     starboard_share: float
     straight_share: float
+    terrain: bool
+    centre_m: float
 
 
 # The first fight, brig_helm_v1's: a learning brig against a sloop on
@@ -91,17 +106,27 @@ DUEL = Scenario(
     throttle=(0.5, 0.5),
     starboard_share=1.0,
     straight_share=0.0,
+    terrain=False,
+    centre_m=100.0,
 )
 
 # The same fight against varied sloops (brig_helm_v2): either way round, wider and tighter
 # circles, slower and faster, and some sailing straight.
 VARIED_DUEL = DUEL._replace(radius_m=(30.0, 120.0), throttle=(0.3, 1.0), starboard_share=0.5, straight_share=0.3)
 
-# The starts: each helmed ship on its own circle, its centre within CENTRE_M of the origin on
-# each axis, at a random place on it and heading along it; each learner at a distance in
-# DISTANCE_M from the first helmed ship, on a random bearing and heading.
-CENTRE_M = 100.0
+# The varied duel among the game's islands: the circles' centres spread wider, so the starts reach the land.
+TERRAIN_DUEL = VARIED_DUEL._replace(terrain=True, centre_m=400.0)
+
+# The starts: each helmed ship on its own circle, its centre within the scenario's centre_m of
+# the patch's centre on each axis, at a random place on it and heading along it; each learner at
+# a distance in DISTANCE_M from the first helmed ship, on a random bearing and heading.
 DISTANCE_M = (100.0, 200.0)
+# On terrain, START_CANDIDATES starts are drawn and the first on water kept: each helmed ship's
+# place and CIRCLE_CHECKS points round its circle, each learner's origin and hull corners, all
+# deeper than the ship's draft plus START_DEPTH_M and off the piers.
+START_CANDIDATES = 16
+CIRCLE_CHECKS = 16
+START_DEPTH_M = 2.0
 
 # The reward for each ship that starts to sink: + for an enemy, - for the learner itself.
 SINK_BONUS = 1.0
@@ -126,13 +151,19 @@ OBSERVATION = (
     "enemy_heading_cos",
     "enemy_speed",  # m/s / the enemy type's max speed
     "enemy_health",
+    # The land rays, the first along the bow, then every 45 degrees clockwise: the distance to
+    # the first ground shallower than the own draft, or a pier, over terrain.LAND_RAY_M; 1 when clear.
+    *(f"land_{k}" for k in range(LAND_RAYS)),
 )
 
 
 # The observation of the mirror image of the situation (x and yaw negated, the batteries swapped):
-# the sines of the angles and the steering change sign, and each starboard value trades places with its port one.
+# the sines of the angles and the steering change sign, each starboard value trades places with its
+# port one, and each land ray with its mirror image (ray k with ray LAND_RAYS - k; the bow's and the stern's stay).
 _NEGATED = ("steering", "enemy_bearing_sin", "enemy_heading_sin")
-_SWAPPED = (("starboard_reload", "port_reload"), ("starboard_firing", "port_firing"))
+_SWAPPED = (("starboard_reload", "port_reload"), ("starboard_firing", "port_firing")) + tuple(
+    (f"land_{k}", f"land_{LAND_RAYS - k}") for k in range(1, (LAND_RAYS + 1) // 2)
+)
 _MIRROR_INDEX = list(range(len(OBSERVATION)))
 for _starboard, _port in _SWAPPED:
     _i, _j = OBSERVATION.index(_starboard), OBSERVATION.index(_port)
@@ -145,10 +176,15 @@ class NoHelmedShip(ValueError):
 
 
 class EnvState(NamedTuple):
-    """An environment's state: the simulator's, and each ship's helm (its circle, or straight on), drawn at reset."""
+    """
+    An environment's state: the simulator's, each ship's helm (its circle, or straight on), and
+    the patch of ground (NO_PATCH on the open sea), drawn at reset.
+    """
 
     sim: SimState
     circle: Circle
+    patch: jnp.ndarray
+    no_water_start: jnp.ndarray  # no start candidate was on water: the first was kept
 
 
 def observation_scales(own_type, enemy_type):
@@ -157,6 +193,7 @@ def observation_scales(own_type, enemy_type):
     reload = GUNNERY.reload_seconds
     scales = [TYPES.max_speed[own_type], one, one, reload, one, reload, one, GUNNERY.range]
     scales += [one, one, one, one, TYPES.max_speed[enemy_type], one]
+    scales += [one] * LAND_RAYS
     return jnp.stack([jnp.asarray(s, dtype=jnp.float32) for s in scales])
 
 
@@ -173,8 +210,8 @@ def nearest_enemy(ships: Ships, i: int):
     return jnp.argmin(jnp.where(ships.side != ships.side[i], distance, jnp.inf))
 
 
-def observe_ship(state: SimState, i: int):
-    """Ship `i`'s observation: itself and the nearest enemy, in OBSERVATION order, scaled."""
+def observe_ship(state: SimState, i: int, terrain: Terrain | None = None, patch=NO_PATCH):
+    """Ship `i`'s observation: itself, the nearest enemy and the land of `patch`, in OBSERVATION order, scaled."""
     ships = state.ships
     j = nearest_enemy(ships, i)
     dx = ships.x[j] - ships.x[i]
@@ -183,7 +220,11 @@ def observe_ship(state: SimState, i: int):
     heading = ships.yaw[j] - ships.yaw[i]
     reload = jnp.maximum(state.batteries.timer[i], 0.0)
     firing = state.batteries.firing[i].astype(jnp.float32)
-    raw = jnp.stack(
+    if terrain is None:
+        land = jnp.ones(LAND_RAYS, dtype=jnp.float32)
+    else:
+        land = terrain_mod.land_rays(terrain, patch, ships.x[i], ships.z[i], ships.yaw[i], TYPES.draft[ships.type[i]])
+    fight = jnp.stack(
         [
             ships.speed[i],
             ships.steering[i],
@@ -201,6 +242,7 @@ def observe_ship(state: SimState, i: int):
             ships.health[j],
         ]
     )
+    raw = jnp.concatenate([fight, land])
     return raw / observation_scales(ships.type[i], ships.type[j])
 
 
@@ -236,14 +278,19 @@ class PirateEnv:
     `step(key, state, actions) -> (obs, state, rewards, dones, infos)`, dicts by agent name,
     `dones["__all__"]` for the episode, and a reset in place when it ends.
     An agent's action is (throttle, steering), each in [-1, 1].
-    `infos["overlap"]` is whether any two hulls overlap after the step (ships pass through each other here).
+    `infos["overlap"]` is whether any two hulls overlap after the step (ships pass through each other here);
+    `infos["no_water_start"]` whether the episode started where no candidate start was on water.
+    A scenario with terrain sails on `terrain`, by default every patch of the export's folder.
     """
 
-    def __init__(self, scenario: Scenario = DUEL, max_steps: int = 1200):
+    def __init__(self, scenario: Scenario = DUEL, max_steps: int = 1200, terrain: Terrain | None = None):
         if True not in scenario.helmed:
             raise NoHelmedShip(f"scenario {scenario} helms no ship")
         self.scenario = scenario
         self.max_steps = max_steps
+        self.terrain = None
+        if scenario.terrain:
+            self.terrain = terrain if terrain is not None else terrain_mod.load()
         self.agents = [f"ship_{i}" for i, helmed in enumerate(scenario.helmed) if not helmed]
         self.agent_ships = [i for i, helmed in enumerate(scenario.helmed) if not helmed]
         self.helmed = jnp.asarray(scenario.helmed, dtype=bool)
@@ -253,13 +300,37 @@ class PirateEnv:
         """
         Random starts: each helmed ship on its circle, heading along it (one that sails straight
         starts there too); each learner around the first helmed ship.
+        On terrain, a patch drawn and START_CANDIDATES starts round its centre, the first on water kept
+        (the first of all when none is); these draws take `fold_in(key, 2)`.
+        """
+        if self.terrain is None:
+            x, z, yaw_deg, helm = self.draw_start(key, jnp.zeros(2, dtype=jnp.float32))
+            patch = jnp.asarray(NO_PATCH, dtype=jnp.int32)
+            no_water = jnp.asarray(False)
+        else:
+            k_patch, k_starts = jax.random.split(jax.random.fold_in(key, 2))
+            patch = jax.random.randint(k_patch, (), 0, self.terrain.heights.shape[0], dtype=jnp.int32)
+            keys = jax.random.split(k_starts, START_CANDIDATES)
+            starts = jax.vmap(self.draw_start, in_axes=(0, None))(keys, self.terrain.centre[patch])
+            fits = jax.vmap(self.on_water, in_axes=(0, 0, 0, 0, None))(*starts, patch)
+            starts = jax.tree.map(lambda a: a[jnp.argmax(fits)], starts)
+            x, z, yaw_deg, helm = starts
+            no_water = ~jnp.any(fits)
+
+        s = self.scenario
+        sim = make_state(s.types, s.sides, x, z, yaw_deg)
+        return self.observe(sim, patch), EnvState(sim=sim, circle=helm, patch=patch, no_water_start=no_water)
+
+    def draw_start(self, key, centre):
+        """
+        One random start round `centre` (x, z): each ship's place and yaw in degrees, and the helms.
         """
         s = self.scenario
         n = len(s.types)
         k_centre, k_radius, k_around, k_distance, k_bearing, k_heading = jax.random.split(key, 6)
         # The helm's other draws from a key of their own, so DUEL's starts are the ones v1 was trained and judged on.
         k_starboard, k_straight, k_throttle = jax.random.split(jax.random.fold_in(key, 1), 3)
-        centre = jax.random.uniform(k_centre, (n, 2), minval=-CENTRE_M, maxval=CENTRE_M)
+        centre = centre + jax.random.uniform(k_centre, (n, 2), minval=-s.centre_m, maxval=s.centre_m)
         radius = jax.random.uniform(k_radius, (n,), minval=s.radius_m[0], maxval=s.radius_m[1])
         # The place on the circle as the angle atan2(z, x) CircleHelm uses; sailing to starboard
         # (clockwise from above) that angle falls and the bow is at yaw pi - around, else -around.
@@ -277,13 +348,9 @@ class PirateEnv:
         free_x = circle_x[self.anchor] + jnp.sin(bearing) * distance
         free_z = circle_z[self.anchor] + jnp.cos(bearing) * distance
 
-        sim = make_state(
-            s.types,
-            s.sides,
-            jnp.where(self.helmed, circle_x, free_x),
-            jnp.where(self.helmed, circle_z, free_z),
-            jnp.degrees(jnp.where(self.helmed, circle_yaw, heading)),
-        )
+        x = jnp.where(self.helmed, circle_x, free_x)
+        z = jnp.where(self.helmed, circle_z, free_z)
+        yaw_deg = jnp.degrees(jnp.where(self.helmed, circle_yaw, heading))
         helm = Circle(
             centre_x=centre[:, 0],
             centre_z=centre[:, 1],
@@ -292,11 +359,34 @@ class PirateEnv:
             throttle=throttle,
             straight=straight,
         )
-        return self.observe(sim), EnvState(sim=sim, circle=helm)
+        return x, z, yaw_deg, helm
 
-    def observe(self, state: SimState):
-        """Each agent's observation, OBSERVATION in order."""
-        return {name: observe_ship(state, i) for name, i in zip(self.agents, self.agent_ships)}
+    def on_water(self, x, z, yaw_deg, helm: Circle, patch):
+        """
+        Whether a start from draw_start is on water in `patch`: each helmed ship's place and
+        CIRCLE_CHECKS points round its circle, each learner's origin and its hull's four corners,
+        deeper than the ship's draft plus START_DEPTH_M and off the piers.
+        """
+        types = jnp.asarray(self.scenario.types, dtype=jnp.int32)
+        depth = (TYPES.draft[types] + START_DEPTH_M)[:, None]
+        around = jnp.arange(CIRCLE_CHECKS) * (2.0 * jnp.pi / CIRCLE_CHECKS)
+        circle_x = jnp.concatenate([helm.centre_x[:, None] + helm.radius[:, None] * jnp.cos(around), x[:, None]], 1)
+        circle_z = jnp.concatenate([helm.centre_z[:, None] + helm.radius[:, None] * jnp.sin(around), z[:, None]], 1)
+        on_circle = jnp.all(terrain_mod.deeper_than(self.terrain, patch, circle_x, circle_z, depth), axis=1)
+
+        yaw = jnp.radians(yaw_deg)
+        fx, fz = forward(yaw)
+        rx, rz = right(yaw)
+        along = jnp.asarray([0.0, 1.0, 1.0, -1.0, -1.0]) * TYPES.half_length[types][:, None]
+        across = jnp.asarray([0.0, 1.0, -1.0, 1.0, -1.0]) * TYPES.half_beam[types][:, None]
+        hull_x = x[:, None] + along * fx[:, None] + across * rx[:, None]
+        hull_z = z[:, None] + along * fz[:, None] + across * rz[:, None]
+        on_hull = jnp.all(terrain_mod.deeper_than(self.terrain, patch, hull_x, hull_z, depth), axis=1)
+        return jnp.all(jnp.where(self.helmed, on_circle, on_hull))
+
+    def observe(self, state: SimState, patch):
+        """Each agent's observation on `patch`, OBSERVATION in order."""
+        return {name: observe_ship(state, i, self.terrain, patch) for name, i in zip(self.agents, self.agent_ships)}
 
     def rewards(self, before: Ships, after: Ships):
         """
@@ -326,6 +416,8 @@ class PirateEnv:
                 sim,
                 jnp.where(self.helmed, helm_throttle, throttle),
                 jnp.where(self.helmed, helm_steering, steering),
+                terrain=self.terrain,
+                patch=state.patch,
             )
 
         fighting = afloat(sim.ships)
@@ -336,8 +428,12 @@ class PirateEnv:
         done = ~jnp.all(sides_left) | over_time
         dones = {name: done for name in self.agents} | {"__all__": done}
         rewards = self.rewards(state.sim.ships, sim.ships)
-        infos = {"dropped": sim.dropped, "overlap": jnp.any(hulls_overlap(sim.ships))}
-        return self.observe(sim), EnvState(sim=sim, circle=state.circle), rewards, dones, infos
+        infos = {
+            "dropped": sim.dropped,
+            "overlap": jnp.any(hulls_overlap(sim.ships)),
+            "no_water_start": state.no_water_start,
+        }
+        return self.observe(sim, state.patch), state._replace(sim=sim), rewards, dones, infos
 
     def step(self, key, state: EnvState, actions):
         """step_env, then a reset where the episode ended, as JaxMARL's MultiAgentEnv.step."""

@@ -1,7 +1,10 @@
 """Throughput of the simulator: environment steps (decisions) per second for batches of the duel.
 
 Run from this folder with `uv run python bench.py`.
-Each environment is the duel of env.DUEL (two ships); the learner's actions are random.
+Each environment is the varied duel (env.VARIED_DUEL, two ships), on the open sea and on the
+game's ground (env.TERRAIN_DUEL: grounding, starts on water, the land rays); the learner's actions are random.
+The terrain is the export's (sim.terrain.FOLDER), or without one SYNTHETIC_PATCHES patches of random
+islands of the export's size, which cost the same.
 One environment step is PHYSICS_PER_DECISION physics steps.
 With jit, DECISIONS steps run in one compiled lax.scan over a vmap of the batch, timed after a
 first call that compiles; without jit, a few steps of one environment run op by op.
@@ -13,13 +16,38 @@ import time
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
-from sim.env import PirateEnv
+from sim import terrain
+from sim.env import TERRAIN_DUEL, VARIED_DUEL, PirateEnv
 from sim.state import PHYSICS_PER_DECISION
 
 DECISIONS = 200
 BATCHES = (1, 256, 4096)
 UNJITTED_STEPS = 3
+# The stand-in for a missing export: patches of the export's grid (2000 m at 4 m), each with ISLANDS islands.
+SYNTHETIC_PATCHES = 32
+SAMPLES = 501
+SPACING = 4.0
+SEABED = -20.0
+ISLANDS = 12
+
+
+def synthetic_terrain() -> terrain.Terrain:
+    """SYNTHETIC_PATCHES patches of round islands at random places, of the export's size."""
+    rng = np.random.default_rng(0)
+    side = np.arange(SAMPLES, dtype=np.float32) * SPACING - SPACING * (SAMPLES - 1) / 2.0
+    x, z = np.meshgrid(side, side)
+    heights = np.empty((SYNTHETIC_PATCHES, SAMPLES, SAMPLES), dtype=np.float32)
+    for p in range(SYNTHETIC_PATCHES):
+        rise = np.zeros_like(x)
+        for cx, cz, size in zip(
+            rng.uniform(-900, 900, ISLANDS), rng.uniform(-900, 900, ISLANDS), rng.uniform(40, 150, ISLANDS)
+        ):
+            rise += np.exp(-((x - cx) ** 2 + (z - cz) ** 2) / size**2)
+        heights[p] = SEABED + 30.0 * rise
+    piers = np.zeros(heights.shape, dtype=bool)
+    return terrain.make_terrain(heights, piers, np.zeros((SYNTHETIC_PATCHES, 2)), SPACING, SEABED)
 
 
 def rollout(env: PirateEnv, n_envs: int):
@@ -44,9 +72,8 @@ def rollout(env: PirateEnv, n_envs: int):
     return run
 
 
-def main():
-    env = PirateEnv()
-    print(f"device: {jax.devices()[0]}")
+def bench(env: PirateEnv):
+    """Prints the throughput of `env` at each of BATCHES, compiled."""
     for n_envs in BATCHES:
         _, states = jax.vmap(env.reset)(jax.random.split(jax.random.key(0), n_envs))
         run = rollout(env, n_envs)
@@ -63,6 +90,19 @@ def main():
             f"jit  {n_envs:5d} envs: {steps:12,.0f} env steps/s, {steps * PHYSICS_PER_DECISION:12,.0f} physics steps/s"
             f" ({DECISIONS} steps in {seconds:.3f} s; first call {compile_seconds:.1f} s; {int(episodes)} episodes ended)"
         )
+
+
+def main():
+    print(f"device: {jax.devices()[0]}")
+    print("varied duel, open sea")
+    env = PirateEnv(VARIED_DUEL)
+    bench(env)
+    try:
+        ground, source = terrain.load(), f"the export in {terrain.FOLDER}"
+    except terrain.TerrainNotFound:
+        ground, source = synthetic_terrain(), f"{SYNTHETIC_PATCHES} synthetic patches (no export found)"
+    print(f"varied duel on terrain: {source}, {ground.heights.shape[0]} patches of {ground.heights.shape[-1]} samples")
+    bench(PirateEnv(TERRAIN_DUEL, terrain=ground))
 
     _, state = env.reset(jax.random.key(0))
     actions = {name: jnp.asarray([1.0, 0.5]) for name in env.agents}

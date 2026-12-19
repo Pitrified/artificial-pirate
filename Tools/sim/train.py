@@ -28,7 +28,7 @@ import matplotlib.pyplot as plt
 
 from sim import evaluate as ev
 from sim import export, ppo
-from sim.env import DUEL, VARIED_DUEL, PirateEnv
+from sim.env import DUEL, OBSERVATION, VARIED_DUEL, PirateEnv
 from sim.types import BRIG, SLOOP
 
 OUT = Path("/tmp/claude-1000/s/610195619258/scratchpad/sim")
@@ -44,12 +44,15 @@ SMOOTH = 20
 COLOURS = ("#257de0", "#f47230", "#00b894")
 
 
-def trained_policy(params):
-    """The deterministic policy as an evaluation policy."""
+def trained_policy(params, inputs: int = len(OBSERVATION)):
+    """
+    The deterministic policy as an evaluation policy, on the first `inputs` numbers of the
+    observation: an export from before the observation grew reads the ones it was trained on.
+    """
 
     def act(key, obs, state):
         del key, state
-        return ppo.deterministic(params, obs)
+        return ppo.deterministic(params, obs[..., :inputs])
 
     return act
 
@@ -59,9 +62,15 @@ def gap(r: dict, action: str) -> str:
     return f"{r[f'{action}_gap']:.3f}" if f"{action}_gap" in r else "-"
 
 
-def deterministic_of(params):
-    """The deterministic policy on observations, for the symmetry gap; None for a baseline, which has no params."""
-    return None if params is None else lambda obs: ppo.deterministic(params, obs)
+def deterministic_of(policy):
+    """
+    The deterministic policy on observations, for the symmetry gap, from `(params, inputs)` as
+    trained_policy takes them; None for a baseline, which has no params.
+    """
+    if policy is None:
+        return None
+    params, inputs = policy
+    return lambda obs: ppo.deterministic(params, obs[..., :inputs])
 
 
 def table_rows(results: dict) -> list:
@@ -185,9 +194,11 @@ def main():
         "hold still": ev.hold_still,
         "station-keeper": ev.station_keeper,
     }
-    learned = {path.stem: export.params_of(export.load(path)) for path in args.compare}
-    learned |= {f"PPO seed {seed}": params for seed, params in policies.items()}
-    rows |= {name: trained_policy(params) for name, params in learned.items()}
+    # Each policy with the length of observation it reads: an earlier export's own, by its file.
+    compared = {path.stem: export.load(path) for path in args.compare}
+    learned = {name: (export.params_of(d), export.observation_length(d)) for name, d in compared.items()}
+    learned |= {f"PPO seed {seed}": (params, len(OBSERVATION)) for seed, params in policies.items()}
+    rows |= {name: trained_policy(*policy) for name, policy in learned.items()}
     evaluation = {}
     for scenario_name, scenario in SCENARIOS.items():
         scenario_env = PirateEnv(scenario)

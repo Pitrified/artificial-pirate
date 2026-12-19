@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from sim import guns, movement
+from sim import guns, movement, terrain
 from sim.env import OBSERVATION, mirror_observation, observe_ship
 from sim.ppo import ACTIONS, mirror_action
 from sim.state import make_state
@@ -69,6 +69,8 @@ def test_mirror_observation_changes_what_it_should():
             "starboard_firing",
             "port_firing",
         }
+        # The land rays trade places with their mirror images, all but the bow's and the stern's.
+        - {f"land_{k}" for k in (1, 2, 3, 5, 6, 7)}
     )
     for name in same:
         assert mirrored[at[name]] == obs[at[name]]
@@ -92,6 +94,48 @@ def test_observation_of_the_mirrored_state_is_the_mirrored_observation(seed):
         np.testing.assert_allclose(
             observe_ship(mirrored_state(state), i), mirror_observation(observe_ship(state, i)), atol=1e-5
         )
+
+
+def hills(key):
+    """A patch centred on the origin, 400 m a side at 4 m, of random round islands and piers; and its mirror image in x."""
+    side = jnp.arange(101) * 4.0 - 200.0
+    x, z = jnp.meshgrid(side, side)
+    k_place, k_size, k_piers = jax.random.split(key, 3)
+    places = jax.random.uniform(k_place, (10, 2), minval=-200.0, maxval=200.0)
+    sizes = jax.random.uniform(k_size, (10,), minval=8.0, maxval=25.0)
+    rise = jnp.exp(-((x[..., None] - places[:, 0]) ** 2 + (z[..., None] - places[:, 1]) ** 2) / sizes**2)
+    heights = np.asarray(-20.0 + 30.0 * jnp.sum(rise, axis=-1))
+    piers = np.asarray(jax.random.uniform(k_piers, heights.shape) < 0.01)
+    # Column ix is at x = -200 + 4 ix: reversed, it is at -x.
+    centre = np.zeros((1, 2))
+    plain = terrain.make_terrain(heights[None], piers[None], centre, 4.0, -20.0)
+    mirrored = terrain.make_terrain(heights[None, :, ::-1], piers[None, :, ::-1], centre, 4.0, -20.0)
+    return plain, mirrored
+
+
+def test_mirror_observation_swaps_the_land_rays():
+    obs = jnp.arange(1.0, len(OBSERVATION) + 1.0)
+    mirrored = np.asarray(mirror_observation(obs))
+    at = {name: i for i, name in enumerate(OBSERVATION)}
+    for k in range(8):
+        assert mirrored[at[f"land_{k}"]] == obs[at[f"land_{(8 - k) % 8}"]]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_observation_on_mirrored_terrain_is_the_mirrored_observation(seed):
+    # The land mirrored in x with the ships: each ray sees what its mirror image saw.
+    state = random_state(jax.random.key(seed))
+    plain, mirrored = hills(jax.random.key(100 + seed))
+    seen = []
+    for i in (0, 1):
+        obs = observe_ship(state, i, plain, 0)
+        seen.append(np.asarray(obs[len(OBSERVATION) - 8 :]))
+        np.testing.assert_allclose(
+            observe_ship(mirrored_state(state), i, mirrored, 0), mirror_observation(obs), atol=1e-5
+        )
+    # Some ray sees land, and not every ray: the test looks at something.
+    seen = np.concatenate(seen)
+    assert np.any(seen < 1.0) and np.any(seen == 1.0)
 
 
 @pytest.mark.parametrize("seed", range(6))
