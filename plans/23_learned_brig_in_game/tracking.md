@@ -16,7 +16,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase                          | Plan                                          | Status |
 | -- | ------------------------------ | --------------------------------------------- | ------ |
-| 1  | Terrain in the simulator       | [`01_terrain.md`](01_terrain.md)              | planned |
+| 1  | Terrain in the simulator       | [`01_terrain.md`](01_terrain.md)              | in progress |
 | 2  | Forts in the simulator         | [`02_forts.md`](02_forts.md)                  | planned |
 | 3  | Train v3                       | [`03_train_v3.md`](03_train_v3.md)            | planned |
 | 4  | The helm in the game           | [`04_helm_in_game.md`](04_helm_in_game.md)    | planned |

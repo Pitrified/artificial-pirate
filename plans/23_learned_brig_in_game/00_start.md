@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in progress
 priority: 0
 description: |
   Put the learned brig captain into the real game scene against the player. The simulator gains
@@ -44,7 +44,7 @@ Picked up 2026-12-07 on `feat/23_learned_brig_in_game`.
 - **`LearnedHelm`** steers through `ShipController.SetInput`, as `CircleHelm` does, every 0.1 s: 14 numbers (itself, both broadsides, the nearest afloat enemy ship within `_searchRadius` 400 m), dense 14-64-64-2 with tanh, `brig_helm_v2.json`.
   With no enemy it holds throttle 0 and the rudder amidships. It sees no land and no fort.
   It sails only in `LearnedHelmCaptureTests`, in open water.
-- **Grounding** (`HullContact.Aground`): the point half a length ahead along the velocity (astern going astern), aground where `HeightAt > -draft` or on a pier; the step is undone, the speed set to 0, and the leading end takes a ram at that speed (`(v^2 - 1.5^2) / 14^2` over the hull strength).
+- **Grounding** (`HullContact.Aground`): the point half a length ahead along the velocity (astern going astern), aground where `HeightAt > -draft` or on a pier; the step is undone, the speed set to 0, and the leading end takes a ram at that speed (`(v^2 - 1.5^2) / 14^2` of health, not divided by the hull strength).
   A ship that keeps steering into a shore turns on the spot and can get off.
 - **Forts** stand by about half the settled islands, always by the fixed settled island 350 to 440 m upwind of the origin; they fight on `Pirates`, the brig's side.
   So for the brig a fort is an ally that fires at the player (120 m, 90 degrees either side of its facing, six guns one every 1.7 s, each reloading 10 s), never a threat; a ship's guns fire at forts of another side, so the player's do at forts, and the brig's never.

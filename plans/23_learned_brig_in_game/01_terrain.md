@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in progress
 ---
 
 # Phase 1 - Terrain in the simulator
@@ -18,21 +18,36 @@ Context: [`00_start.md`](00_start.md) "Terrain in the simulator", Q3 to Q5.
 
 ## Plan
 
-- **The export**, `Game.Editor.WorldSurvey` (or a sibling class in `Game.Editor` if it reads better), a batch method `ExportTerrainFromCommandLine -terrainSeeds ... -terrainOut DIR`:
-  - per patch: the seed, the world's origin of the patch, 2 km square at 4 m (501 x 501 heights, float16), the pier mask at the same points, the forts in the patch (origin, facing in degrees), the wind is not needed;
-  - patches: for each seed one centred on the world's origin and one centred on a random water point of an archipelago or settled region (drawn from the seed), about 16 seeds, so about 32 patches;
-  - 256 check points per patch at random places off the grid points, with the exact `HeightAt` and `PierAt`;
-  - written as one `.npz`-readable layout (raw little-endian arrays plus a JSON header), so Python reads it with numpy alone.
-  - The seed list and the patch rule are committed (in the method, or a small JSON under `Tools/sim`); `Tools/sim/terrain/` is gitignored.
-  - `docs/headless-unity.md` gets the command beside the survey's.
-- **`sim/terrain.py`**: load the patches to device arrays; `height_at(patch, x, z)` bilinear, `pier_at` nearest; outside a patch the seabed.
-  Each environment holds a patch index in its state, drawn at reset.
-- **Grounding**, in `movement.move` or right after it as `HullContact` and `ShipController.Tick` do: the leading point (half a length ahead along the velocity, astern going astern; none below `MinPush`) aground where `height > -draft` or a pier; the step undone, speed 0, ram damage `(v^2 - 1.5^2) / 14^2` over the hull strength (read the constants from the assets as `types.py` does).
-- **Starts on water**: as now, with each ship's place redrawn up to a fixed number of tries (proposed 8, masked) where its hull's corners and centre are not in water deeper than its draft; a sloop's circle drawn so its centre ring is in water where it can. In the origin patches the brig starts within 100 m of the game's circling brig's place (115, -70) and the sloop as now around it. The open-sea scenarios stay as they are (a patch index of none, no ground).
-- **The rays**: 8, every 45 degrees from the bow; each the distance to the first sample, every 4 m from the ship's origin, where the ground is shallower than the own draft or a pier, out to `LAND_RAY_M` 120 m, divided by it (1 when clear).
-  Added to `OBSERVATION` after the own state; the mirror swaps ray k with ray (8 - k) mod 8 and leaves 0 and 4.
-  `test_mirror.py` extended: the observation of the mirrored state with the mirrored terrain is the mirror of the observation.
-- **The scripted sloop** keeps `CircleHelm` and may ground, as in the game; the episode metrics count groundings per ship.
+### The export (game side, `Game.Editor`)
+
+- `Game.Editor.TerrainExport.ExportFromCommandLine`, beside `WorldSurvey` and using its `LoadSettings` pattern and `CommandLine.Value`: `-terrainOut DIR [-terrainSeeds 1,2,...]`, the default seeds 1 to 16 written in the class, so the committed code is the seed list.
+- Two patches per seed, each a square of `Size` 2000 m sampled every `Spacing` 4 m, `Samples` 501 per side, row-major `[iz][ix]`, the sample (ix, iz) at (`centre_x - 1000 + 4 ix`, `centre_z - 1000 + 4 iz`):
+  - `origin`: centred on (0, 0), the start clearing, the start island and the fixed settled island with its fort;
+  - `away`: centred on a point drawn from `System.Random(seed)`: uniform in a square of +-4000 m, kept when its region is not open sea, it is more than 1500 m from the origin, the ground there is below -10 m, and some sample of the patch is land (above 0); at most 1000 draws, the seed skipped with an error if none fits.
+- Per patch three files in `DIR`, named `<seed>_<kind>`:
+  - `.heights`: 501 x 501 float32 little-endian, `HeightAt`;
+  - `.piers`: 501 x 501 bytes, 1 where `PierAt`;
+  - `.json` (`JsonUtility`): `seed`, `kind`, `centreX`, `centreZ`, `size`, `spacing`, `samples`, `seabed`, the forts whose point is in the patch as `{x, z, facingDeg}` (from every settled island of the regions the patch touches, `Settlement.HasFort`, `FortPoint`, `FortFacingDeg`), and 512 `checks` `{x, z, height, pier}` at points drawn uniformly in the patch, off the grid.
+- `.gitignore`: `Tools/sim/terrain/`.
+- `docs/headless-unity.md` gets the command in the table beside the survey's.
+- An EditMode test: an export of one seed to a temporary folder writes the three files per patch, the sizes and the header as above, a sample equal to `HeightAt` at its point, the origin patch holding the fixed settled island's fort.
+
+### The simulator (`Tools/sim`)
+
+- `sim/terrain.py`: `load(DIR)` reads every patch into device arrays, `Terrain(heights (P, 501, 501), piers (P, 501, 501), origin (P, 2), forts, ...)`; `height_at(terrain, patch, x, z)` bilinear, `pier_at` the nearest sample; outside the patch, or for patch -1 (open sea), the seabed and no pier.
+  A clear error when the folder is missing, naming the export command.
+- **Grounding**, right after `movement.move` in `physics_step`, as `ShipController.Tick` and `HullContact` do: the leading point `HalfLength` ahead along the velocity (astern when the speed is negative; none below `MinPush` 1e-4 m/s); aground where `height > -draft` or a pier; then the position goes back to where it was before the step (the yaw keeps its turn, as in the game), the speed to 0, and the hull takes `(v^2 - h^2) / s^2` at `v > h` (`HarmlessSpeed` 1.5, `SinkingSpeed` 14, read from the assets into `TYPES`), **not** divided by the hull strength (`ShipDamage.Hit` takes it as it is), with the mast draw as a ball's hit (`damage.apply_hits` with one blow per ship).
+  Its random key is `fold_in(key, 2)`, so the open-sea scenarios keep their streams.
+  `SimState.groundings` counts the blows per ship.
+- **Scenarios**: `Scenario.terrain` (False for `DUEL` and `VARIED_DUEL`, which stay as they are) and `Scenario.centre_m` (100 for those); a terrain scenario draws a patch per environment at reset (`EnvState.patch`, -1 on open sea).
+  `TERRAIN_DUEL` here only as `VARIED_DUEL` on the patches with `centre_m` 400, so the starts reach the islands; phase 3 sets its opponents.
+- **Starts on water**: 16 candidates drawn per environment as now, the first that fits kept (the first candidate if none does, counted in `infos`): the circle's 16 points and the sloop's place deeper than the sloop's draft plus 2 m; the brig's centre and its hull's four corners deeper than the brig's draft plus 2 m.
+- **The rays**: 8, every 45 degrees clockwise from the bow; each samples every 4 m from 4 to `LAND_RAY_M` 120 m from the ship's origin and gives the distance to the first sample where `height > -draft` or a pier, over 120 (1 when clear).
+  Appended to `OBSERVATION` after the 14 numbers of v2 (`land_0` ... `land_7`), so a policy of v1 or v2 reads the first 14.
+  The mirror swaps ray k with ray (8 - k) mod 8 and keeps 0 and 4.
+- **Tests**, with a small synthetic patch built in the test (no export needed): a ship sailing at a shore stops before it, its leading end at the right place, with the game's damage, and turns off; a ship going astern onto a shore grounds astern; a nudge (below 1.5 m/s) does no harm; a pier stops a ship; starts on water; the rays beside a known island; the mirror test (`test_mirror.py`) with a terrain mirrored in x.
+  Against the export, skipped with its reason when the folder is missing: at the check points the grid gives the same aground verdict as `HeightAt` for the brig's and the sloop's drafts at 99% or more of the points, and the same pier verdict at 99% or more.
+- `bench.py`: the varied duel with and without terrain.
 - `Tools/sim/README.md`: the terrain, the export command, the new observation.
 
 ## Out of scope
@@ -42,7 +57,7 @@ Context: [`00_start.md`](00_start.md) "Terrain in the simulator", Q3 to Q5.
 
 ## Done when
 
-- The export runs in batch mode and writes the patches; the simulator's `height_at` and `pier_at` match the check points (height within 0.5 m on the shores at 4 m spacing, exact far from the coast; a tolerance set from what bilinear gives, stated in the test).
-- Tests: a ship sailing at a shore stops at the right place with the game's damage; a ship reversing onto a shore grounds astern; starts are on water; the rays of a ship beside a known island; the mirror test.
-- `uv run pytest` passes; `bench.py` with and without terrain, the numbers in the log.
-- The gates pass (the editor method is game code): spec, compile 0/0, EditMode, PlayMode.
+- The export runs in batch mode and writes the patches; the export's EditMode test passes.
+- `uv run pytest` passes, the check-point test run against the export, not skipped.
+- `bench.py` numbers in the log.
+- The gates pass: spec, compile 0/0, EditMode, PlayMode.
