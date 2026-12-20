@@ -21,7 +21,7 @@ import jax.numpy as jnp
 from . import balls as balls_mod
 from . import damage, forts, guns, movement
 from . import terrain as terrain_mod
-from .helms import Circle, circle
+from .helms import Circle, circle, sail
 from .state import (
     DT,
     FORT_SIDE,
@@ -52,8 +52,11 @@ def physics_step(key, state: SimState, throttle, steering, dt=DT, terrain: Terra
     on_terrain = terrain is not None
     ships = movement.move(state.ships, throttle, steering, dt)
     aground = jnp.zeros(n, dtype=bool)
+    ground_damage = state.ground_damage
     if on_terrain:
+        moved_health = ships.health
         ships, aground = terrain_mod.ground(jax.random.fold_in(key, 2), state.ships, ships, terrain, patch)
+        ground_damage = ground_damage + (moved_health - ships.health)
     ships = damage.tick(ships, dt)
     fort_state = state.forts if on_terrain else None
     ships, batteries, fire, muzzles, velocities = guns.tick(key_guns, ships, state.batteries, dt, fort_state)
@@ -93,6 +96,7 @@ def physics_step(key, state: SimState, throttle, steering, dt=DT, terrain: Terra
         battery_hits=state.battery_hits.at[scorer, balls.battery].add(1, mode="drop"),
         dropped=state.dropped + dropped.astype(jnp.int32),
         groundings=state.groundings + aground.astype(jnp.int32),
+        ground_damage=ground_damage,
         time=state.time + dt,
     )
 
@@ -112,9 +116,12 @@ class Scenario(NamedTuple):
     The ships of an environment and how the helmed ones sail; the others learn.
     Each helmed ship draws at reset: a circle of a radius in `radius_m`, a throttle in `throttle`,
     turning to starboard with the chance `starboard_share`, else to port; and with the chance
-    `straight_share` it sails straight on instead, from the same place and heading.
+    `straight_share` it sails straight on instead, from the same place and heading;
+    and with the chance `station_share` it keeps station abeam of the first learner instead (helms.station),
+    from the same place and heading too. The two shares are of all the draws: the others circle.
     Each circle's centre is within `centre_m` of the patch's centre on each axis (of the origin on
-    the open sea). With `terrain` each environment draws a patch of the game's ground at reset.
+    the open sea). With `terrain` each environment draws a patch of the game's ground at reset,
+    or with the chance `open_sea_share` plays on the open sea (patch NO_PATCH) of the same terrain.
     """
 
     types: tuple
@@ -126,6 +133,8 @@ class Scenario(NamedTuple):
     straight_share: float
     terrain: bool
     centre_m: float
+    station_share: float = 0.0
+    open_sea_share: float = 0.0
 
 
 # The first fight, brig_helm_v1's: a learning brig against a sloop on
@@ -148,6 +157,16 @@ VARIED_DUEL = DUEL._replace(radius_m=(30.0, 120.0), throttle=(0.3, 1.0), starboa
 
 # The varied duel among the game's islands: the circles' centres spread wider, so the starts reach the land.
 TERRAIN_DUEL = VARIED_DUEL._replace(terrain=True, centre_m=400.0)
+
+# The sloops of brig_helm_v3's training: circles 0.4, straight on 0.2, keeping station abeam of the brig 0.4.
+MIXED_DUEL = VARIED_DUEL._replace(straight_share=0.2, station_share=0.4)
+
+# The station-keeper alone, in open sea: the sloop that comes for the brig.
+STATION_DUEL = VARIED_DUEL._replace(straight_share=0.0, station_share=1.0)
+
+# brig_helm_v3's training: those sloops among the game's islands, on any patch of the export (half of
+# them the origin patches, half the others), and on the open sea of the same terrain 0.2 of the time.
+TERRAIN_MIXED_DUEL = MIXED_DUEL._replace(terrain=True, centre_m=400.0, open_sea_share=0.2)
 
 # The starts: each helmed ship on its own circle, its centre within the scenario's centre_m of
 # the patch's centre on each axis, at a random place on it and heading along it; each learner at
@@ -213,6 +232,10 @@ _MIRROR_SIGN = tuple(-1.0 if name in _NEGATED else 1.0 for name in OBSERVATION)
 
 class NoHelmedShip(ValueError):
     """The scenario has no helmed ship to place the learners around."""
+
+
+class SharesOverOne(ValueError):
+    """The scenario's station and straight shares add up to more than 1."""
 
 
 class EnvState(NamedTuple):
@@ -345,6 +368,8 @@ class PirateEnv:
     def __init__(self, scenario: Scenario = DUEL, max_steps: int = 1200, terrain: Terrain | None = None):
         if True not in scenario.helmed:
             raise NoHelmedShip(f"scenario {scenario} helms no ship")
+        if scenario.station_share + scenario.straight_share > 1.0:
+            raise SharesOverOne(f"scenario {scenario}: station and straight shares add up to more than 1")
         self.scenario = scenario
         self.max_steps = max_steps
         self.terrain = None
@@ -360,7 +385,8 @@ class PirateEnv:
         Random starts: each helmed ship on its circle, heading along it (one that sails straight
         starts there too); each learner around the first helmed ship.
         On terrain, a patch drawn and START_CANDIDATES starts round its centre, the first on water kept
-        (the first of all when none is); these draws take `fold_in(key, 2)`.
+        (the first of all when none is); these draws take `fold_in(key, 2)`, and whether the episode is
+        on the open sea instead `fold_in(key, 5)`.
         The patch's forts stand in the state's slots.
         """
         if self.terrain is None:
@@ -369,9 +395,13 @@ class PirateEnv:
             no_water = jnp.asarray(False)
         else:
             k_patch, k_starts = jax.random.split(jax.random.fold_in(key, 2))
-            patch = jax.random.randint(k_patch, (), 0, self.terrain.heights.shape[0], dtype=jnp.int32)
+            drawn = jax.random.randint(k_patch, (), 0, self.terrain.heights.shape[0], dtype=jnp.int32)
+            # The open-sea share, on a key of its own: no ground, no forts, the starts round the origin.
+            open_sea = jax.random.bernoulli(jax.random.fold_in(key, 5), self.scenario.open_sea_share)
+            patch = jnp.where(open_sea, NO_PATCH, drawn)
+            centre = jnp.where(open_sea, 0.0, self.terrain.centre[drawn])
             keys = jax.random.split(k_starts, START_CANDIDATES)
-            starts = jax.vmap(self.draw_start, in_axes=(0, None))(keys, self.terrain.centre[patch])
+            starts = jax.vmap(self.draw_start, in_axes=(0, None))(keys, centre)
             fits = jax.vmap(self.on_water, in_axes=(0, 0, 0, 0, None))(*starts, patch)
             starts = jax.tree.map(lambda a: a[jnp.argmax(fits)], starts)
             x, z, yaw_deg, helm = starts
@@ -392,13 +422,17 @@ class PirateEnv:
         k_centre, k_radius, k_around, k_distance, k_bearing, k_heading = jax.random.split(key, 6)
         # The helm's other draws from a key of their own, so DUEL's starts are the ones v1 was trained and judged on.
         k_starboard, k_straight, k_throttle = jax.random.split(jax.random.fold_in(key, 1), 3)
+        k_station = jax.random.fold_in(key, 4)
         centre = centre + jax.random.uniform(k_centre, (n, 2), minval=-s.centre_m, maxval=s.centre_m)
         radius = jax.random.uniform(k_radius, (n,), minval=s.radius_m[0], maxval=s.radius_m[1])
         # The place on the circle as the angle atan2(z, x) CircleHelm uses; sailing to starboard
         # (clockwise from above) that angle falls and the bow is at yaw pi - around, else -around.
         around = jax.random.uniform(k_around, (n,), maxval=2.0 * jnp.pi)
         to_starboard = jax.random.bernoulli(k_starboard, s.starboard_share, (n,))
-        straight = jax.random.bernoulli(k_straight, s.straight_share, (n,))
+        station = jax.random.bernoulli(k_station, s.station_share, (n,))
+        # The straight share is of all the draws; it is drawn among the ships that do not keep station.
+        straight_of_rest = s.straight_share / (1.0 - s.station_share) if s.station_share < 1.0 else 0.0
+        straight = jax.random.bernoulli(k_straight, straight_of_rest, (n,)) & ~station
         throttle = jax.random.uniform(k_throttle, (n,), minval=s.throttle[0], maxval=s.throttle[1])
         circle_x = centre[:, 0] + radius * jnp.cos(around)
         circle_z = centre[:, 1] + radius * jnp.sin(around)
@@ -420,6 +454,7 @@ class PirateEnv:
             to_starboard=to_starboard,
             throttle=throttle,
             straight=straight,
+            station=station,
         )
         return x, z, yaw_deg, helm
 
@@ -472,7 +507,10 @@ class PirateEnv:
             steering = steering.at[i].set(actions[name][1])
         sim = state.sim
         for k in jax.random.split(key, PHYSICS_PER_DECISION):
-            helm_throttle, helm_steering = circle(sim.ships, state.circle)
+            if self.scenario.station_share > 0.0:
+                helm_throttle, helm_steering = sail(sim.ships, state.circle, self.agent_ships[0])
+            else:
+                helm_throttle, helm_steering = circle(sim.ships, state.circle)
             sim = physics_step(
                 k,
                 sim,

@@ -1,12 +1,13 @@
 """
 PPO on the brig's helm against a sloop on CircleHelm, several seeds.
 
-Run from this folder with `uv run python train.py [--steps N] [--seeds 0 1 2] [--scenario varied] [--mirror]`.
+Run from this folder with `uv run python train.py [--steps N] [--seeds 0 1 2] [--scenario terrain] [--mirror]`.
 Each seed trains for N environment steps (sim.ppo, one compiled function) on the scenario's
 starts; then the baselines, the exported policies given with --compare and each seed's
-deterministic policy play the same EVAL_ENVS starts of every scenario (sim.evaluate), the
-learning curves go to a PNG, and the seed with the best evaluation return on the training
-scenario is exported (sim.export).
+deterministic policy play the same EVAL_ENVS starts of the evaluation scenarios (sim.evaluate:
+the varied sloops in open sea, the terrain mix, the station-keeper alone, and the training scenario
+if it is none of those), the learning curves go to a PNG, and the seed with the best evaluation
+return on the training scenario is exported (sim.export).
 With --mirror each update also trains on the left-right mirror image of its rollout, and the tables
 give each learned policy's symmetry gap beside its broadside shares.
 """
@@ -28,13 +29,16 @@ import matplotlib.pyplot as plt
 
 from sim import evaluate as ev
 from sim import export, ppo
-from sim.env import DUEL, OBSERVATION, VARIED_DUEL, PirateEnv
+from sim.env import DUEL, OBSERVATION, STATION_DUEL, TERRAIN_MIXED_DUEL, VARIED_DUEL, PirateEnv
 from sim.types import BRIG, SLOOP
 
 OUT = Path("/tmp/claude-1000/s/610195619258/scratchpad/sim")
 WEIGHTS_DIR = Path(__file__).resolve().parent / "weights"
-# The training scenarios by name: the sloop circling to starboard (v1's), and the varied sloops (v2's).
-SCENARIOS = {"duel": DUEL, "varied": VARIED_DUEL}
+# The training scenarios by name: the sloop circling to starboard (v1's), the varied sloops (v2's),
+# the terrain mix (v3's), and the station-keeper alone in open sea.
+SCENARIOS = {"duel": DUEL, "varied": VARIED_DUEL, "terrain": TERRAIN_MIXED_DUEL, "station": STATION_DUEL}
+# The scenarios every policy is evaluated on, whatever was trained on.
+EVALUATED = ("varied", "terrain", "station")
 EVAL_ENVS = 1024
 EVAL_KEY = 1000
 CHECKS = 100
@@ -74,7 +78,11 @@ def deterministic_of(policy):
 
 
 def table_rows(results: dict) -> list:
-    """The evaluation table as markdown lines, a row per policy."""
+    """
+    The evaluation table as markdown lines, a row per policy; the groundings are the steps a ship ran
+    aground per episode, the ground loss the health it lost to them, the fort share the share of
+    decisions the sloop was within a fort's range and arc, the closest approach in metres.
+    """
     columns = (
         "policy",
         "return",
@@ -82,6 +90,12 @@ def table_rows(results: dict) -> list:
         "brig sunk",
         "dealt",
         "taken",
+        "brig aground",
+        "sloop aground",
+        "brig ground loss",
+        "sloop ground loss",
+        "fort share",
+        "closest m",
         "overlap",
         "starboard hits",
         "port hits",
@@ -92,7 +106,9 @@ def table_rows(results: dict) -> list:
     for name, r in results.items():
         lines.append(
             f"| {name} | {r['return']:.3f} | {r['enemy_sunk']:.3f} | {r['own_sunk']:.3f} | {r['dealt']:.3f} "
-            f"| {r['taken']:.3f} | {r['overlap']:.4f} | {r['starboard_share']:.3f} | {r['port_share']:.3f} "
+            f"| {r['taken']:.3f} | {r['own_groundings']:.2f} | {r['enemy_groundings']:.2f} "
+            f"| {r['own_ground_damage']:.3f} | {r['enemy_ground_damage']:.3f} | {r['fort_share']:.3f} "
+            f"| {r['closest']:.1f} | {r['overlap']:.4f} | {r['starboard_share']:.3f} | {r['port_share']:.3f} "
             f"| {gap(r, 'throttle')} | {gap(r, 'steering')} |"
         )
     return lines
@@ -150,11 +166,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--steps", type=int, default=ppo.Config().total_steps)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    parser.add_argument("--scenario", choices=list(SCENARIOS), default="varied", help="the starts trained on")
+    parser.add_argument("--scenario", choices=list(SCENARIOS), default="terrain", help="the starts trained on")
     parser.add_argument("--out", type=Path, default=OUT, help="folder for the curves, the plot and the evaluation")
-    parser.add_argument("--weights", type=Path, default=WEIGHTS_DIR / "brig_helm_v2.json", help="the export")
+    parser.add_argument("--weights", type=Path, default=WEIGHTS_DIR / "brig_helm_v3.json", help="the export")
     parser.add_argument(
-        "--compare", type=Path, nargs="*", default=[WEIGHTS_DIR / "brig_helm_v1.json"], help="exported policies"
+        "--compare",
+        type=Path,
+        nargs="*",
+        default=[WEIGHTS_DIR / "brig_helm_v1.json", WEIGHTS_DIR / "brig_helm_v2.json"],
+        help="exported policies",
     )
     parser.add_argument("--mirror", action="store_true", help="also train on the mirror image of each rollout")
     parser.add_argument("--dual-clip", type=float, default=0.0, help="cap a negative advantage's term (dual-clip PPO)")
@@ -200,8 +220,9 @@ def main():
     learned |= {f"PPO seed {seed}": (params, len(OBSERVATION)) for seed, params in policies.items()}
     rows |= {name: trained_policy(*policy) for name, policy in learned.items()}
     evaluation = {}
-    for scenario_name, scenario in SCENARIOS.items():
-        scenario_env = PirateEnv(scenario)
+    for scenario_name in dict.fromkeys((*EVALUATED, args.scenario)):
+        scenario = SCENARIOS[scenario_name]
+        scenario_env = env if scenario_name == args.scenario else PirateEnv(scenario, terrain=env.terrain)
         results = {
             name: ev.evaluate(scenario_env, act, eval_key, EVAL_ENVS, symmetry=deterministic_of(learned.get(name)))
             for name, act in rows.items()
@@ -210,13 +231,18 @@ def main():
         print(f"\nevaluation on the {scenario_name} starts, {EVAL_ENVS} episodes, the same starts for every policy")
         print("\n".join(table_rows(table)))
         evaluation[scenario_name] = table
-        if scenario.straight_share > 0.0 or scenario.starboard_share < 1.0:
-            for name in learned:
-                kinds = {kind: ev.summary(results[name], mask) for kind, mask in ev.enemy_kinds(results[name]).items()}
+        for name in learned:
+            breakdowns = {"how the sloop sails": ev.enemy_kinds(results[name])}
+            if scenario.open_sea_share > 0.0:
+                breakdowns["where it sails"] = ev.ground_kinds(results[name])
+            for title, masks in breakdowns.items():
+                kinds = {kind: ev.summary(results[name], mask) for kind, mask in masks.items() if mask.any()}
+                if len(kinds) < 2:
+                    continue
                 counts = ", ".join(f"{kind} {r['episodes']}" for kind, r in kinds.items())
-                print(f"\n{name} on the {scenario_name} starts, by how the sloop sails (episodes: {counts})")
+                print(f"\n{name} on the {scenario_name} starts, by {title} (episodes: {counts})")
                 print("\n".join(table_rows({f"{name}, {kind}": r for kind, r in kinds.items()})))
-                evaluation[f"{scenario_name}: {name} by enemy"] = kinds
+                evaluation[f"{scenario_name}: {name} by {title}"] = kinds
     (args.out / "eval.json").write_text(json.dumps(evaluation, indent=1))
     table = evaluation[args.scenario]
     baselines = {name: table[name]["return"] for name in ("random", "hold still", "station-keeper")}

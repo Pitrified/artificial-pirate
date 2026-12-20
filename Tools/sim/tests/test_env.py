@@ -5,9 +5,23 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from sim.env import DISTANCE_M, DUEL, OBSERVATION, SINK_BONUS, VARIED_DUEL, PirateEnv, hulls_overlap, observe_ship
+from sim import terrain
+from sim.env import (
+    DISTANCE_M,
+    DUEL,
+    MIXED_DUEL,
+    OBSERVATION,
+    SINK_BONUS,
+    STATION_DUEL,
+    TERRAIN_MIXED_DUEL,
+    VARIED_DUEL,
+    PirateEnv,
+    SharesOverOne,
+    hulls_overlap,
+    observe_ship,
+)
 from sim.helms import circle
-from sim.state import make_state
+from sim.state import N_FORTS, make_state
 from sim.types import BRIG, PORT, SLOOP, STARBOARD, TYPES
 
 ENV = PirateEnv()
@@ -183,3 +197,104 @@ def test_hulls_overlap(sloop, overlap):
     assert bool(both[0, 1]) == overlap
     assert bool(both[1, 0]) == overlap
     assert not bool(both[0, 0])
+
+
+# The scenario's helms: circles, straight on, keeping station
+
+
+def test_mixed_sloops_are_circles_straight_and_station_keepers_in_the_shares_asked():
+    # Circles 0.4, straight 0.2, station-keeper 0.4, never two at once: 8192 draws, about 0.5% standard error.
+    env = PirateEnv(MIXED_DUEL)
+    _, state = jax.vmap(env.reset)(jax.random.split(jax.random.key(0), 8192))
+    straight = np.asarray(state.circle.straight[:, 1])
+    station = np.asarray(state.circle.station[:, 1])
+    assert not np.any(straight & station)
+    assert np.mean(station) == pytest.approx(0.4, abs=0.025)
+    assert np.mean(straight) == pytest.approx(0.2, abs=0.025)
+    assert np.mean(~straight & ~station) == pytest.approx(0.4, abs=0.025)
+    # The circles still turn either way round, whichever way the others sail.
+    starboard = np.asarray(state.circle.to_starboard[:, 1])
+    assert np.mean(starboard[~straight & ~station]) == pytest.approx(0.5, abs=0.04)
+
+
+def test_station_duel_every_sloop_keeps_station_and_older_scenarios_none():
+    _, state = jax.vmap(PirateEnv(STATION_DUEL).reset)(jax.random.split(jax.random.key(0), 256))
+    assert bool(jnp.all(state.circle.station[:, 1]))
+    assert not bool(jnp.any(state.circle.straight[:, 1]))
+    for scenario in (DUEL, VARIED_DUEL):
+        _, state = jax.vmap(PirateEnv(scenario).reset)(jax.random.split(jax.random.key(0), 256))
+        assert not bool(jnp.any(state.circle.station))
+
+
+def test_the_station_share_leaves_the_other_draws_of_a_start_alone():
+    # The station draw has a key of its own: the places, circles, throttles and headings of VARIED_DUEL
+    # come out the same whatever the share, so DUEL and VARIED_DUEL are the starts v1 and v2 were judged on.
+    keys = jax.random.split(jax.random.key(5), 64)
+    plain = jax.vmap(PirateEnv(VARIED_DUEL).reset)(keys)[1]
+    mixed = jax.vmap(PirateEnv(VARIED_DUEL._replace(station_share=0.4)).reset)(keys)[1]
+    assert np.any(np.asarray(mixed.circle.station[:, 1]))
+    for field in ("centre_x", "centre_z", "radius", "to_starboard", "throttle"):
+        np.testing.assert_array_equal(getattr(plain.circle, field), getattr(mixed.circle, field))
+    np.testing.assert_array_equal(np.asarray(plain.sim.ships.x), np.asarray(mixed.sim.ships.x))
+    np.testing.assert_array_equal(np.asarray(plain.sim.ships.yaw), np.asarray(mixed.sim.ships.yaw))
+
+
+def test_shares_over_one_are_refused():
+    with pytest.raises(SharesOverOne):
+        PirateEnv(VARIED_DUEL._replace(station_share=0.8, straight_share=0.3))
+
+
+# The terrain scenario: patches uniform over the export, the open sea a share of them
+
+
+def three_patches():
+    """Three patches round the origin, 400 m a side: open water with 1, 2 and 4 forts."""
+    samples, spacing = 101, 4.0
+    heights = np.full((3, samples, samples), -20.0)
+    forts = [
+        np.asarray([(10.0, 10.0, 0.0)], dtype=np.float32),
+        np.asarray([(10.0, 10.0, 0.0), (-50.0, 20.0, 90.0)], dtype=np.float32),
+        np.asarray([(float(k), 0.0, 0.0) for k in range(N_FORTS)], dtype=np.float32),
+    ]
+    centres = [(0.0, 0.0), (3000.0, 0.0), (0.0, -3000.0)]
+    return terrain.make_terrain(heights, np.zeros((3, samples, samples), dtype=bool), centres, spacing, -20.0, forts)
+
+
+def test_open_sea_share_of_the_terrain_scenario_plays_on_no_patch_without_forts():
+    env = PirateEnv(TERRAIN_MIXED_DUEL, terrain=three_patches())
+    n = 4096
+    _, state = jax.vmap(env.reset)(jax.random.split(jax.random.key(0), n))
+    patch = np.asarray(state.patch)
+    open_sea = patch == terrain.NO_PATCH
+    # 0.2 of the episodes, 0.5% standard error aside; the others uniform over the three patches.
+    assert np.mean(open_sea) == pytest.approx(0.2, abs=0.025)
+    counts = np.bincount(patch[~open_sea], minlength=3) / (~open_sea).sum()
+    np.testing.assert_allclose(counts, 1.0 / 3.0, atol=0.03)
+    # No forts on the open sea; the patch's own forts elsewhere (1, 2 and 4 of them).
+    present = np.asarray(state.sim.forts.present)
+    assert not present[open_sea].any()
+    np.testing.assert_array_equal(present[~open_sea].sum(axis=1), np.asarray([1, 2, 4])[patch[~open_sea]])
+    # The starts of an open-sea episode are round the origin, not the last patch's centre; all on water.
+    helm = state.circle
+    assert np.all(np.abs(np.asarray(helm.centre_x[:, 1])[open_sea]) <= TERRAIN_MIXED_DUEL.centre_m + 1e-3)
+    assert np.all(np.abs(np.asarray(helm.centre_z[:, 1])[open_sea]) <= TERRAIN_MIXED_DUEL.centre_m + 1e-3)
+    assert not bool(jnp.any(state.no_water_start))
+
+
+def test_terrain_scenario_without_the_open_sea_share_never_leaves_its_patches():
+    env = PirateEnv(TERRAIN_MIXED_DUEL._replace(open_sea_share=0.0), terrain=three_patches())
+    _, state = jax.vmap(env.reset)(jax.random.split(jax.random.key(0), 1024))
+    assert bool(jnp.all(state.patch >= 0))
+
+
+def test_terrain_mixed_duel_steps_compiled_on_and_off_the_ground():
+    env = PirateEnv(TERRAIN_MIXED_DUEL, max_steps=30, terrain=three_patches())
+    n = 64
+    obs, state = jax.vmap(env.reset)(jax.random.split(jax.random.key(0), n))
+    step = jax.jit(jax.vmap(env.step))
+    patch = np.asarray(state.patch)
+    assert (patch < 0).any() and (patch >= 0).any()
+    for k in range(40):
+        obs, state, _, _, _ = step(jax.random.split(jax.random.key(k), n), state, {"ship_0": jnp.ones((n, 2)) * 0.5})
+    assert obs["ship_0"].shape == (n, len(OBSERVATION))
+    assert bool(jnp.all(jnp.isfinite(obs["ship_0"])))

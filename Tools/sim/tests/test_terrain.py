@@ -105,6 +105,7 @@ def test_ship_sailing_at_a_shore_stops_before_it_with_the_games_damage_and_turns
     assert float(at.ships.speed[0]) == 0.0
     # (49 - 2.25) / 196 = 0.2385, not divided by the brig's hull strength 1.6.
     assert float(at.ships.health[0]) == pytest.approx(1.0 - blow(7.0, BRIG), abs=1e-6)
+    assert float(at.ground_damage[0]) == pytest.approx(blow(7.0, BRIG), abs=1e-6)
 
     # Hard over, it turns while pressed on the shore and sails off, harmed no more.
     state = at
@@ -113,6 +114,7 @@ def test_ship_sailing_at_a_shore_stops_before_it_with_the_games_damage_and_turns
     assert float(jnp.degrees(state.ships.yaw[0])) > 90.0
     assert float(state.ships.z[0]) < float(at.ships.z[0]) - 10.0
     assert float(state.ships.health[0]) == pytest.approx(float(at.ships.health[0]))
+    assert float(state.ground_damage[0]) == pytest.approx(float(at.ground_damage[0]))
 
 
 def test_ship_going_astern_onto_a_shore_grounds_astern():
@@ -132,6 +134,7 @@ def test_a_nudge_does_no_harm():
     assert float(at.ships.speed[0]) == 0.0
     assert float(at.ships.health[0]) == 1.0
     assert int(at.groundings[0]) == 1
+    assert float(at.ground_damage[0]) == 0.0
 
 
 def test_a_pier_stops_a_ship():
