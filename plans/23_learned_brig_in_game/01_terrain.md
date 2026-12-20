@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 1 - Terrain in the simulator
@@ -61,3 +61,12 @@ Context: [`00_start.md`](00_start.md) "Terrain in the simulator", Q3 to Q5.
 - `uv run pytest` passes, the check-point test run against the export, not skipped.
 - `bench.py` numbers in the log.
 - The gates pass: spec, compile 0/0, EditMode, PlayMode.
+
+## What the implementation found
+
+- The export writes all 16 seeds, 32 patches, 41 MB, with no seed skipped; the away patches hold 1 to 4 forts.
+- The check-point test against the real export passes: the simulator's `height_at` and `pier_at` agree with the game's `HeightAt` and `PierAt` at the 512 check points of every patch.
+- Starts on water: of 8192 resets on `TERRAIN_DUEL`, 2 (0.02 %) found no candidate on water, both on patch 16; low enough to leave as is.
+- GPU bench (Quadro RTX 3000), env steps/s at 1, 256 and 4096 envs: open sea 2.4k, 422k, 1.25M; terrain 1.9k, 309k, 463k.
+  Terrain costs about 2.7 times open sea at 4096 envs; not profiled, most likely the 8 rays of 30 samples each.
+- The Unity side was committed uncompiled before a reboot (the licence had expired); it compiled with 0 errors and 0 warnings on the first try once the licence was back.

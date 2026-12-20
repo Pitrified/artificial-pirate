@@ -16,7 +16,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase                          | Plan                                          | Status |
 | -- | ------------------------------ | --------------------------------------------- | ------ |
-| 1  | Terrain in the simulator       | [`01_terrain.md`](01_terrain.md)              | in progress |
+| 1  | Terrain in the simulator       | [`01_terrain.md`](01_terrain.md)              | done |
 | 2  | Forts in the simulator         | [`02_forts.md`](02_forts.md)                  | planned |
 | 3  | Train v3                       | [`03_train_v3.md`](03_train_v3.md)            | planned |
 | 4  | The helm in the game           | [`04_helm_in_game.md`](04_helm_in_game.md)    | planned |
@@ -30,3 +30,4 @@ Append-only. Newest at the bottom.
 
 - 2026-12-07 : picked up on `feat/23_learned_brig_in_game`; read the pirates in `Game.unity`, `LearnedHelm`, `HullContact`, `Fort`, the world generator and the simulator; analysis and Q1 to Q11 in `00_start.md`.
 - 2026-12-09 : Q1 to Q11 answered, all as recommended, and folded in; five phases planned.
+- 2026-12-20 : phase 1 done - `TerrainExport` writes 16 seeds x 2 patches; the simulator grounds on them as the game does, starts on water, and sees 8 land rays (22 inputs, v1 and v2 read the first 14); pytest 126 passed, the check against the export included; GPU bench 463k env steps/s on terrain at 4096 envs against 1.25M on open sea; gates all pass (EditMode 390, PlayMode 40).
