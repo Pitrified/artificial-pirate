@@ -18,8 +18,8 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | -- | ------------------------------ | --------------------------------------------- | ------ |
 | 1  | Terrain in the simulator       | [`01_terrain.md`](01_terrain.md)              | done |
 | 2  | Forts in the simulator         | [`02_forts.md`](02_forts.md)                  | done |
-| 3  | Train v3                       | [`03_train_v3.md`](03_train_v3.md)            | in progress |
-| 4  | The helm in the game           | [`04_helm_in_game.md`](04_helm_in_game.md)    | planned |
+| 3  | Train v3                       | [`03_train_v3.md`](03_train_v3.md)            | done        |
+| 4  | The helm in the game           | [`04_helm_in_game.md`](04_helm_in_game.md)    | in progress |
 | 5  | The brig in `Game.unity`       | [`05_in_game_scene.md`](05_in_game_scene.md)  | planned |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -37,3 +37,4 @@ Append-only. Newest at the bottom.
 - 2026-12-20 : phase 3 code in `eeb445b` (station-keeper helm, `TERRAIN_MIXED_DUEL`, evaluation metrics; pytest 212, open sea bit-identical). The smoke run showed the sloop under a fort in 0.5 % of decisions; Q12 raised in `00_start.md` before the 3 x 200M training.
 - 2026-12-20 : Q12 answered a; fort share in `a23d9fb`: a quarter of land episodes start 60 to 150 m in front of a fort, within its arc, on `fold_in(key, 6)`. On the export the sloop starts in a fort's reach in 41 % of fort starts (0.9 % of others); 0.35 % of fort starts found no water start. pytest 214, reference bit-identical. Training 3 x 200M started.
 - 2026-12-20 : v3 trained (3 x 200M, about 12 min a seed). Seeds 1 and 2 settled, seed 0 went passive. v3 beats v2 against the station-keeper and grounds half as often, ties it on the terrain mix and trails it on the open-sea varied duel (the straight sailer); two "Done when" lines missed. Findings in `03_train_v3.md`, Q13 raised; the export stays uncommitted until the answer.
+- 2026-12-20 : phase 3 done - Q13 a: v3 accepted with its misses (open-sea varied duel behind v2, terrain mix a tie), seed 2 exported after a retrain that repeated the first run exactly. Phase 4 review: its claims hold (`HullContact.UseGround`, the `Fort` layer, `Fort.Side`; v1/v2 weights referenced only by the two helm tests); no C# station-keeper helm for the captures, since the game's sloops circle and the simulator covers it.

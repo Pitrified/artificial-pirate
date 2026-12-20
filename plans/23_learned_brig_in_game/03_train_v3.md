@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 3 - Train v3
@@ -73,4 +73,5 @@ Context: [`00_start.md`](00_start.md) Q7, Q10; depends on [`01_terrain.md`](01_t
   - terrain mix: a tie on return (1.822 against 1.821), not better; damage taken about half of v2's; fewer sloops sunk (0.944 against 0.973).
   - groundings: rare, 4.78 physics steps aground per episode (0.16 s) against v2's 10.28.
 - The exporter picked seed 1 by terrain return (1.822 against seed 2's 1.820, a tie); `weights/brig_helm_v3.json` holds seed 1, uncommitted until Q13.
+- Q13 a accepted v3 with these misses and chose seed 2. `train.py` keeps only the exported seed's parameters, so seed 2 was retrained alone with the same settings: its training and all three evaluations came out the same as in the first run, and `weights/brig_helm_v3.json` now holds it (102,023 bytes, numpy forward max error 2.78e-07).
 - The curves PNG and the full tables are in the session scratchpad (`v3/learning_curve.png`, `v3/eval.json`), not in the repo.

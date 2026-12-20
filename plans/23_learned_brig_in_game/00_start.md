@@ -209,4 +209,4 @@ In [`tracking.md`](tracking.md):
   - b. One more training of 3 x 200M (about 40 min) with the mix moved towards the straight sailer, e.g. circles 0.4, straight 0.3, station-keeper 0.3, then compare again.
   - c. Accept v3 as exported (seed 1) and go on.
   - Recommended: a, because the game's sloops circle, where v3 matches v2, and v3 adds what v2 lacks (the station-keeper, the land); seed 2 is the better all-rounder of the two tied seeds.
-  - NEW_ANS:
+  - ANS: a. Seed 2 was not saved by the run (train.py keeps only the exported seed), so it is retrained alone with the same settings and exported.
