@@ -13,7 +13,11 @@ namespace Game.Gameplay
     /// (Tools/sim/sim/env.py, <c>OBSERVATION</c>): eight land rays, as Tools/sim/sim/terrain.py's
     /// <c>land_rays</c> samples them on the world's ground (<see cref="UseGround"/>; with none the sea is
     /// open), and the fort. With no enemy ship within its search radius it holds throttle 0 and the rudder
-    /// amidships. A sinking ship no longer answers its helm. See docs/systems/combat.md.
+    /// amidships. A sinking ship no longer answers its helm.
+    /// With a <see cref="CircleHelm"/> beside it, the ship sails that circle until an enemy comes within
+    /// <c>_engageRange</c> or a hit lands with an enemy within the search radius; the helm then takes over, and
+    /// gives the ship back to the circle after <c>_leaveSeconds</c> with no enemy within <c>_leaveRange</c>.
+    /// With none it is always engaged. See docs/systems/combat.md.
     /// </summary>
     public sealed class LearnedHelm : MonoBehaviour
     {
@@ -66,6 +70,15 @@ namespace Game.Gameplay
         [Tooltip("How far it looks for a ship to fight (m); the simulator sees the nearest at any range.")]
         [SerializeField] private float _searchRadius = 400f;
 
+        [Tooltip("With a CircleHelm beside it: an enemy this near (m) takes the helm from the circle.")]
+        [SerializeField] private float _engageRange = 150f;
+
+        [Tooltip("With a CircleHelm beside it: the helm is given back to the circle after this long (s) with no enemy within the leave range.")]
+        [SerializeField] private float _leaveSeconds = 10f;
+
+        [Tooltip("With a CircleHelm beside it: an enemy within this (m) keeps the helm engaged.")]
+        [SerializeField] private float _leaveRange = 300f;
+
         private readonly Collider[] _found = new Collider[MaxFound];
         private readonly float[] _observation = new float[ObservationSize];
         private readonly float[] _action = new float[ActionSize];
@@ -75,6 +88,13 @@ namespace Game.Gameplay
         private float _untilDecision;
         private Broadside _enemy;
         private ShipController _enemyShip;
+        private float _enemyDistance;
+        private CircleHelm _circle;
+        private ShipDamage _damage;
+        private bool _circleResolved;
+        private bool _engaged;
+        private bool _struck;
+        private float _sinceEnemyNear;
 
         /// <summary>The ship it last observed, or null when it saw none.</summary>
         public Broadside Enemy => _enemy;
@@ -91,9 +111,47 @@ namespace Game.Gameplay
         /// <summary>Whether its weights were read; without them it does not steer.</summary>
         internal bool Ready => _policy != null;
 
+        /// <summary>Whether it has the helm: always, with no <see cref="CircleHelm"/> beside it; otherwise from the engagement to the hand-back.</summary>
+        public bool Engaged => _engaged;
+
         private void Awake()
         {
             Load();
+        }
+
+        // A ship made by ShipRespawn is copied inactive and switched on after it, so this runs on each copy.
+        private void OnEnable()
+        {
+            Subscribe();
+        }
+
+        private void OnDisable()
+        {
+            Unsubscribe();
+        }
+
+        private void Subscribe()
+        {
+            Unsubscribe();
+            _damage = GetComponent<ShipDamage>();
+            if (_damage != null)
+            {
+                _damage.Damaged += OnDamaged;
+            }
+        }
+
+        private void Unsubscribe()
+        {
+            if (_damage != null)
+            {
+                _damage.Damaged -= OnDamaged;
+                _damage = null;
+            }
+        }
+
+        private void OnDamaged(Vector3 point, float amount)
+        {
+            _struck = true;
         }
 
         /// <summary>Sets the ship, its guns and the weights in code (tests).</summary>
@@ -104,6 +162,10 @@ namespace Game.Gameplay
             _weights = weights;
             _searchRadius = searchRadius;
             Load();
+            if (isActiveAndEnabled)
+            {
+                Subscribe();
+            }
         }
 
         /// <summary>The world whose ground the land rays read; none, and the sea is open to the horizon.</summary>
@@ -117,6 +179,7 @@ namespace Game.Gameplay
             _policy = null;
             _fortMask = LayerMask.GetMask(FortLayerName);
             _untilDecision = 0f;
+            _circleResolved = false;
             if (_weights == null)
             {
                 return;
@@ -156,6 +219,7 @@ namespace Game.Gameplay
             {
                 return;
             }
+            _sinceEnemyNear += dt;
             _untilDecision -= dt;
             if (_untilDecision > DueSlackSeconds)
             {
@@ -166,14 +230,41 @@ namespace Game.Gameplay
             Decide();
         }
 
-        /// <summary>Observes, runs the network and sets the helm. Exposed internally for tests.</summary>
+        /// <summary>
+        /// One decision. Idle (a <see cref="CircleHelm"/> sails the ship) it only looks for an enemy; engaged it
+        /// observes, runs the network and sets the helm. Exposed internally for tests.
+        /// </summary>
         internal void Decide()
         {
             if (!_guns.Afloat || _guns.Gunnery == null || _ship.Type == null)
             {
                 return;
             }
-            if (FindEnemy())
+            ResolveCircle();
+            bool struck = _struck;
+            _struck = false;
+            bool found = FindEnemy();
+            if (_circle != null)
+            {
+                if (!_engaged)
+                {
+                    if (!found || (_enemyDistance > _engageRange && !struck))
+                    {
+                        return;
+                    }
+                    Engage();
+                }
+                else if (found && _enemyDistance <= _leaveRange)
+                {
+                    _sinceEnemyNear = 0f;
+                }
+                else if (_sinceEnemyNear >= _leaveSeconds)
+                {
+                    HandBack();
+                    return;
+                }
+            }
+            if (found)
             {
                 Observe();
                 _policy.Act(_observation, _action);
@@ -184,6 +275,38 @@ namespace Game.Gameplay
                 _action[1] = 0f;
             }
             _ship.SetInput(_action[0], _action[1]);
+        }
+
+        // Looked up at the first decision, not at Awake: a circle removed in the same frame the helm is added is gone by then.
+        private void ResolveCircle()
+        {
+            if (_circleResolved)
+            {
+                return;
+            }
+            _circleResolved = true;
+            _circle = GetComponent<CircleHelm>();
+            _engaged = _circle == null;
+            if (_circle != null)
+            {
+                _circle.enabled = true;
+            }
+        }
+
+        private void Engage()
+        {
+            _engaged = true;
+            _sinceEnemyNear = 0f;
+            _circle.enabled = false;
+        }
+
+        // The circle steers the ship back onto its circle from wherever it is, as after a push.
+        private void HandBack()
+        {
+            _engaged = false;
+            _action[0] = 0f;
+            _action[1] = 0f;
+            _circle.enabled = true;
         }
 
         /// <summary>The nearest afloat ship of another side within the search radius, as the simulator's nearest enemy; false when none.</summary>
@@ -210,6 +333,7 @@ namespace Game.Gameplay
                     _enemyShip = ship;
                 }
             }
+            _enemyDistance = Mathf.Sqrt(best);
             return _enemy != null;
         }
 

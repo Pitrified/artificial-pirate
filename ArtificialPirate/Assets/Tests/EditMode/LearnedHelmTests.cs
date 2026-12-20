@@ -16,7 +16,9 @@ namespace Game.Tests.EditMode
     /// and tanh is refused; the game's copy of the weights is the simulator's; and the helm observes a
     /// hand-placed pair of ships as Tools/sim/sim/env.py's <c>observe_ship</c> does, ships built in code
     /// far from anything a scene left loaded; and, on the world's real ground with forts built in code, all 26
-    /// numbers of the observation equal the simulator's (the cases of Tools/sim/sim/parity.py's fixture).
+    /// numbers of the observation equal the simulator's (the cases of Tools/sim/sim/parity.py's fixture); and the switch
+    /// between a <see cref="CircleHelm"/> beside it and the helm: idle, engaged near an enemy or on a hit, given back
+    /// after a while with no enemy near, and always engaged with no circle.
     /// </summary>
     public sealed class LearnedHelmTests
     {
@@ -55,6 +57,16 @@ namespace Game.Tests.EditMode
         private const float Look = 0.25f;
         private const float SearchRadius = 400f;
         private static readonly Vector3 Far = new Vector3(5000f, 0f, -5000f);
+        private const float EngageRange = 150f;
+        private const float LeaveRange = 300f;
+        private const float LeaveSeconds = 10f;
+        private const float StepSeconds = 0.25f;
+        private const float CircleRadius = 45f;
+        private const float CircleThrottle = 0.5f;
+        private const float LightBlow = 0.05f;
+        private const float JustInside = 5f;
+        private const float OutsideSearch = 450f;
+        private static readonly Vector3 CircleCentre = new Vector3(0f, 0f, 100f);
 
         // The enemy 30 m to the right (+x) and 40 m ahead (+z) of the own ship: 50 m off, on a heading
         // of atan2(30, 40) = 36.87 degrees from +z.
@@ -283,6 +295,164 @@ namespace Game.Tests.EditMode
             Assert.IsNull(helm.Enemy);
             Assert.AreEqual(0f, helm.Throttle);
             Assert.AreEqual(0f, helm.Steering);
+        }
+
+        private static void Sail(LearnedHelm helm, float seconds)
+        {
+            for (float t = 0f; t < seconds - 1e-4f; t += StepSeconds)
+            {
+                helm.Tick(StepSeconds);
+            }
+        }
+
+        private static void Enemy(ShipController enemy, float metresAhead) => Place(enemy, new Vector3(0f, 0f, metresAhead), 90f);
+
+        /// <summary>An own ship with a <see cref="CircleHelm"/> beside its helm, and an enemy sloop <paramref name="metres"/> ahead.</summary>
+        private (LearnedHelm helm, CircleHelm circle, ShipController enemy, ShipDamage ownDamage) Switching(float metres)
+        {
+            (ShipController own, Broadside ownGuns) = Ship("Own", ShipSide.Pirates);
+            (ShipController enemy, _) = Ship("Enemy", ShipSide.Player);
+            Place(own, Vector3.zero, 0f);
+            Enemy(enemy, metres);
+            Physics.SyncTransforms();
+            CircleHelm circle = own.gameObject.AddComponent<CircleHelm>();
+            circle.Configure(own, Far + CircleCentre, CircleRadius, true, CircleThrottle);
+            LearnedHelm helm = Helm(own, ownGuns);
+            return (helm, circle, enemy, own.GetComponent<ShipDamage>());
+        }
+
+        [Test]
+        public void Switch_NoEnemy_StaysIdle_TheCircleKeepsTheShip()
+        {
+            (LearnedHelm helm, CircleHelm circle, _, _) = Switching(2f * OutsideSearch);
+
+            Sail(helm, 2f);
+
+            Assert.IsFalse(helm.Engaged);
+            Assert.IsTrue(circle.enabled, "the circle sails the ship");
+            Assert.IsNull(helm.Enemy);
+        }
+
+        [Test]
+        public void Switch_EnemyWithinEngageRange_TakesTheHelmFromTheCircle()
+        {
+            (LearnedHelm helm, CircleHelm circle, _, _) = Switching(EngageRange - JustInside);
+
+            helm.Tick(StepSeconds);
+
+            Assert.IsTrue(helm.Engaged);
+            Assert.IsFalse(circle.enabled, "the circle is off while the helm fights");
+            Assert.IsNotNull(helm.Enemy);
+        }
+
+        [Test]
+        public void Switch_EnemyJustBeyondEngageRange_StaysIdle()
+        {
+            (LearnedHelm helm, CircleHelm circle, _, _) = Switching(EngageRange + JustInside);
+
+            Sail(helm, 2f);
+
+            Assert.IsFalse(helm.Engaged);
+            Assert.IsTrue(circle.enabled);
+            Assert.IsNotNull(helm.Enemy, "seen, but not near enough");
+        }
+
+        [Test]
+        public void Switch_HitFromFartherWithAnEnemyInTheSearchRadius_TakesTheHelm()
+        {
+            (LearnedHelm helm, CircleHelm circle, _, ShipDamage damage) = Switching(LeaveRange);
+            Sail(helm, 1f);
+            Assert.IsFalse(helm.Engaged, "no hit yet");
+
+            damage.Hit(damage.transform.position, LightBlow);
+            Sail(helm, 1f);
+
+            Assert.IsTrue(helm.Engaged);
+            Assert.IsFalse(circle.enabled);
+        }
+
+        [Test]
+        public void Switch_HitWithNoEnemyWithinTheSearchRadius_StaysIdle_AndTheHitIsNotKept()
+        {
+            (LearnedHelm helm, CircleHelm circle, ShipController enemy, ShipDamage damage) = Switching(OutsideSearch);
+            Sail(helm, 1f);
+
+            damage.Hit(damage.transform.position, LightBlow);
+            Sail(helm, 1f);
+            Assert.IsFalse(helm.Engaged, "a blow with no enemy near changes nothing");
+            Assert.IsTrue(circle.enabled);
+
+            Enemy(enemy, LeaveRange);
+            Physics.SyncTransforms();
+            Sail(helm, 1f);
+            Assert.IsFalse(helm.Engaged, "the old blow does not engage it when an enemy comes");
+        }
+
+        [TestCase(LeaveRange + JustInside)]
+        [TestCase(OutsideSearch)]
+        public void Switch_EnemyBeyondTheLeaveRange_ReturnsTheShipToTheCircleAfterTheLeaveSeconds(float metres)
+        {
+            (LearnedHelm helm, CircleHelm circle, ShipController enemy, _) = Switching(EngageRange - JustInside);
+            helm.Tick(StepSeconds);
+            Assert.IsTrue(helm.Engaged);
+
+            Enemy(enemy, metres);
+            Physics.SyncTransforms();
+            Sail(helm, LeaveSeconds - 2f * StepSeconds);
+            Assert.IsTrue(helm.Engaged, "not yet");
+            Assert.IsFalse(circle.enabled);
+
+            Sail(helm, 4f * StepSeconds);
+            Assert.IsFalse(helm.Engaged, "given back");
+            Assert.IsTrue(circle.enabled, "the circle sails the ship again");
+            Assert.AreEqual(0f, helm.Throttle);
+            Assert.AreEqual(0f, helm.Steering);
+        }
+
+        [Test]
+        public void Switch_EnemyWithinTheLeaveRange_KeepsTheHelm_AndEachReturnRestartsTheCount()
+        {
+            (LearnedHelm helm, CircleHelm circle, ShipController enemy, _) = Switching(EngageRange - JustInside);
+            helm.Tick(StepSeconds);
+
+            Enemy(enemy, LeaveRange - JustInside);
+            Physics.SyncTransforms();
+            Sail(helm, 3f * LeaveSeconds);
+            Assert.IsTrue(helm.Engaged, "an enemy within the leave range, however long");
+
+            Enemy(enemy, OutsideSearch);
+            Physics.SyncTransforms();
+            Sail(helm, 0.6f * LeaveSeconds);
+            Enemy(enemy, LeaveRange - JustInside);
+            Physics.SyncTransforms();
+            Sail(helm, StepSeconds);
+            Enemy(enemy, OutsideSearch);
+            Physics.SyncTransforms();
+            Sail(helm, 0.6f * LeaveSeconds);
+
+            Assert.IsTrue(helm.Engaged, "two shorter spells away do not add up");
+            Assert.IsFalse(circle.enabled);
+        }
+
+        [Test]
+        public void Switch_NoCircleHelmBeside_IsAlwaysEngaged()
+        {
+            (ShipController own, Broadside ownGuns) = Ship("Own", ShipSide.Pirates);
+            (ShipController enemy, _) = Ship("Enemy", ShipSide.Player);
+            Place(own, Vector3.zero, 0f);
+            Enemy(enemy, LeaveRange + JustInside);
+            Physics.SyncTransforms();
+            LearnedHelm helm = Helm(own, ownGuns);
+
+            helm.Tick(StepSeconds);
+            Assert.IsTrue(helm.Engaged, "it steers by the network at any range in its search radius");
+            Assert.IsNotNull(helm.Enemy);
+
+            Enemy(enemy, 2f * OutsideSearch);
+            Physics.SyncTransforms();
+            Sail(helm, 3f * LeaveSeconds);
+            Assert.IsTrue(helm.Engaged, "and never gives the ship back");
+            Assert.IsNull(helm.Enemy);
         }
 
         [System.Serializable]

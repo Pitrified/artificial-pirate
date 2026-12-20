@@ -21579,6 +21579,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8490849856784324214, guid: e654b76e34dfb0bb1a01fa83583a3b60, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1561485601}
+    - targetCorrespondingSourceObject: {fileID: 8490849856784324214, guid: e654b76e34dfb0bb1a01fa83583a3b60, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1561485603}
   m_SourcePrefab: {fileID: 100100000, guid: e654b76e34dfb0bb1a01fa83583a3b60, type: 3}
 --- !u!1 &1561485599 stripped
 GameObject:
@@ -21615,6 +21618,36 @@ MonoBehaviour:
   _throttle: 0.5
   _lookAheadDeg: 20
   _hardOverDeg: 30
+--- !u!114 &1561485602 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6511225709581689455, guid: e654b76e34dfb0bb1a01fa83583a3b60, type: 3}
+  m_PrefabInstance: {fileID: 1561485598}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1561485599}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fdd6e36fa13feff07869b786cc7e1c6a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Gameplay::Game.Gameplay.Broadside
+--- !u!114 &1561485603
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1561485599}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fecaa8ef89b726539a884deb2153a0a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Gameplay::Game.Gameplay.LearnedHelm
+  _ship: {fileID: 1561485600}
+  _guns: {fileID: 1561485602}
+  _weights: {fileID: 4900000, guid: 6562e69739e157c558600830dadf02eb, type: 3}
+  _searchRadius: 400
+  _engageRange: 150
+  _leaveSeconds: 10
+  _leaveRange: 300
 --- !u!1 &1568120356
 GameObject:
   m_ObjectHideFlags: 0

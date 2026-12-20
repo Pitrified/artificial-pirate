@@ -14,7 +14,8 @@ namespace Game.Tests.PlayMode
     /// Ships other than the player's. <see cref="ShipRespawn"/> with a ship built in code: a copy is
     /// made at the template's place when it starts; once the copy sinks a whole new one comes after
     /// the delay, and not while the player's ship is within the clearance. The Game scene's circling
-    /// brig keeps its circle for a minute without running aground.
+    /// brig keeps its circle for a minute without running aground while the player is far, and turns
+    /// to fight a ship that comes near.
     /// </summary>
     public sealed class ShipsAtSeaTests
     {
@@ -24,6 +25,14 @@ namespace Game.Tests.PlayMode
         private const float Clearance = 300f;
         private const int WaitFrames = 900;
         private static readonly Vector3 Far = new Vector3(4000f, 0f, 4000f);
+
+        // In the start clearing, 222 m from the brig's circle centre (70, -70), so at least 177 m from the brig, beyond its engage range.
+        private static readonly Vector3 PlayerFarFromTheBrig = new Vector3(250f, 0f, -200f);
+        private const float FightRange = 120f;
+        private const int FightFrames = 1200;
+        private const float HitAmount = 0.05f;
+        // A decision every 0.1 s, so one in every third step of 1/30 s: two decisions fall within this.
+        private const int DecisionFrames = 6;
 
         [SetUp]
         public void SetUp()
@@ -111,6 +120,11 @@ namespace Game.Tests.PlayMode
             CircleHelm helm = Object.FindAnyObjectByType<CircleHelm>();
             Assert.IsNotNull(helm, "the Game scene has a ship sailing a circle");
             Transform brig = helm.transform;
+            LearnedHelm learned = brig.GetComponent<LearnedHelm>();
+            Assert.IsNotNull(learned, "with a learned helm beside the circle");
+            Assert.IsTrue(learned.Ready, "which has read its weights");
+            GameManager.Instance.PlayerShip.Teleport(PlayerFarFromTheBrig, 0f);
+            yield return null;
             float sailed = 0f;
             Vector3 last = brig.position;
             float worst = 0f;
@@ -128,6 +142,93 @@ namespace Game.Tests.PlayMode
 
             Assert.That(worst, Is.LessThan(6f), "on its circle after the first lap's approach");
             Assert.That(sailed, Is.GreaterThan(150f), "still sailing: it did not run aground");
+            Assert.IsFalse(learned.Engaged, "the player is far, so the circle kept the helm");
+            Assert.IsTrue(helm.enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator GameScene_CirclingBrig_TurnsToFightAShipThatComesNear_AndFires()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
+            yield return WaitForState(GameState.Menu);
+            var start = GameManager.Instance.StartNewGameAsync();
+            while (!start.IsCompleted)
+            {
+                yield return null;
+            }
+            yield return WaitForState(GameState.Playing);
+            yield return null;
+
+            CircleHelm circle = Object.FindAnyObjectByType<CircleHelm>();
+            Assert.IsNotNull(circle, "the Game scene has a ship sailing a circle");
+            LearnedHelm learned = circle.GetComponent<LearnedHelm>();
+            Broadside guns = circle.GetComponent<Broadside>();
+            Assert.IsNotNull(learned, "with a learned helm beside the circle");
+            GameManager.Instance.PlayerShip.Teleport(PlayerFarFromTheBrig, 0f);
+            for (int i = 0; i < DecisionFrames; i++)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(learned.Engaged, "idle while the player is far");
+            Assert.IsTrue(circle.enabled);
+
+            // The player's sloop 120 m from the brig, toward the start, which is open water in every world.
+            Vector3 toStart = -circle.transform.position;
+            toStart.y = 0f;
+            ShipController player = GameManager.Instance.PlayerShip;
+            player.Teleport(circle.transform.position + toStart.normalized * FightRange, 0f);
+            int volleys = 0;
+            guns.VolleyFired += _ => volleys++;
+            for (int i = 0; i < FightFrames && volleys == 0; i++)
+            {
+                yield return null;
+            }
+
+            Assert.IsTrue(learned.Engaged, "the brig took the helm from its circle");
+            Assert.IsFalse(circle.enabled, "the circle is off while it fights");
+            Assert.That(volleys, Is.GreaterThan(0), "and fired a volley at the sloop");
+        }
+
+        [UnityTest]
+        public IEnumerator GameScene_CirclingBrig_TurnsToFightAfterAHitFromFarther_OnlyWhileItsHelmIsOn()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
+            yield return WaitForState(GameState.Menu);
+            var start = GameManager.Instance.StartNewGameAsync();
+            while (!start.IsCompleted)
+            {
+                yield return null;
+            }
+            yield return WaitForState(GameState.Playing);
+            yield return null;
+
+            // The brig in the scene is the copy ShipRespawn made of its template: it must hear its hull's hits.
+            CircleHelm circle = Object.FindAnyObjectByType<CircleHelm>();
+            LearnedHelm learned = circle.GetComponent<LearnedHelm>();
+            ShipDamage damage = circle.GetComponent<ShipDamage>();
+            GameManager.Instance.PlayerShip.Teleport(PlayerFarFromTheBrig, 0f);
+            for (int i = 0; i < DecisionFrames; i++)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(learned.Engaged, "idle while the player is far");
+
+            learned.enabled = false;
+            damage.Hit(circle.transform.position, HitAmount);
+            learned.enabled = true;
+            for (int i = 0; i < DecisionFrames; i++)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(learned.Engaged, "a hit while its helm was off is not heard");
+
+            damage.Hit(circle.transform.position, HitAmount);
+            for (int i = 0; i < DecisionFrames; i++)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(learned.Engaged, "a hit with the player within its search radius takes the helm");
+            Assert.IsFalse(circle.enabled);
         }
 
         [UnityTest]

@@ -13,8 +13,8 @@ namespace Game.Tests.PlayMode
     using Game.Gameplay.World;
 
     /// <summary>
-    /// The learned brig in the Game scene, which does not have it: the circling pirate brig's <see cref="CircleHelm"/> is swapped for a <see cref="LearnedHelm"/>
-    /// on the simulator's weights, with the world's ground for its land rays, and it fights one sloop, then two, each on a <see cref="CircleHelm"/>
+    /// The learned brig of the Game scene, always engaged: the circling pirate brig's <see cref="CircleHelm"/> and its <see cref="LearnedHelm"/> are swapped for a <see cref="LearnedHelm"/>
+    /// with no circle beside it, on the simulator's weights, with the world's ground for its land rays, and it fights one sloop, then two, each on a <see cref="CircleHelm"/>
     /// circle to starboard; then one circling to port, and one sailing straight on past it (throttle set
     /// once, rudder amidships, no helm). Out in open water where no island, fort or other ship is near;
     /// the brig starts 150 m from the first sloop, as in training. The player's sloop is the first sloop, a copy of it the second.
@@ -299,6 +299,11 @@ namespace Game.Tests.PlayMode
             Assert.AreEqual("SO_Ship_Brig", brig.Type.name);
             circling.enabled = false;
             Object.Destroy(circling);
+            // The scene's own learned helm, which waits for the player to come near, gives way to one that is always engaged.
+            LearnedHelm scene = brig.GetComponent<LearnedHelm>();
+            Assert.IsNotNull(scene, "the Game scene's brig has a learned helm");
+            scene.enabled = false;
+            Object.Destroy(scene);
             ShipController player = GameManager.Instance.PlayerShip;
             Assert.AreEqual("SO_Ship_Sloop", player.Type.name);
             player.Inject(null); // its CircleHelm, not the (idle) input system
