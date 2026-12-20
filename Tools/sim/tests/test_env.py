@@ -5,10 +5,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from sim import terrain
+from sim import forts, terrain
 from sim.env import (
     DISTANCE_M,
     DUEL,
+    FORT_START_M,
     MIXED_DUEL,
     OBSERVATION,
     SINK_BONUS,
@@ -298,3 +299,39 @@ def test_terrain_mixed_duel_steps_compiled_on_and_off_the_ground():
         obs, state, _, _, _ = step(jax.random.split(jax.random.key(k), n), state, {"ship_0": jnp.ones((n, 2)) * 0.5})
     assert obs["ship_0"].shape == (n, len(OBSERVATION))
     assert bool(jnp.all(jnp.isfinite(obs["ship_0"])))
+
+
+def test_fort_share_starts_in_front_of_a_fort_of_the_patch():
+    env = PirateEnv(TERRAIN_MIXED_DUEL._replace(open_sea_share=0.0), terrain=three_patches())
+    n = 4096
+    _, state = jax.vmap(env.reset)(jax.random.split(jax.random.key(0), n))
+    helm = state.circle
+    cx, cz = np.asarray(helm.centre_x[:, 1]), np.asarray(helm.centre_z[:, 1])
+    fx, fz = np.asarray(state.sim.forts.x), np.asarray(state.sim.forts.z)
+    yaw, present = np.asarray(state.sim.forts.yaw), np.asarray(state.sim.forts.present)
+    dx, dz = cx[:, None] - fx, cz[:, None] - fz
+    distance = np.hypot(dx, dz)
+    off = np.abs((np.arctan2(dx, dz) - yaw + np.pi) % (2.0 * np.pi) - np.pi)
+    lo, hi = FORT_START_M
+    in_front = present & (distance >= lo - 1e-2) & (distance <= hi + 1e-2) & (off <= float(forts.ARC) + 1e-4)
+    # A fort start has no further spread: every ship's circle shares the drawn point, which no other start does.
+    fort_start = (np.asarray(helm.centre_x[:, 0]) == cx) & (np.asarray(helm.centre_z[:, 0]) == cz)
+    # A quarter of the episodes, every patch here having forts; each in front of one of its patch's forts.
+    assert np.mean(fort_start) == pytest.approx(0.25, abs=0.03)
+    assert in_front.any(axis=1)[fort_start].all()
+    assert not bool(jnp.any(state.no_water_start))
+
+
+def test_fort_share_leaves_patches_without_forts_and_the_open_sea_alone():
+    env = PirateEnv(TERRAIN_MIXED_DUEL._replace(fort_share=1.0), terrain=three_patches())
+    no_forts = terrain.make_terrain(
+        np.full((1, 101, 101), -20.0), np.zeros((1, 101, 101), dtype=bool), [(0.0, 0.0)], 4.0, -20.0
+    )
+    bare = PirateEnv(TERRAIN_MIXED_DUEL._replace(fort_share=1.0, open_sea_share=0.0), terrain=no_forts)
+    keys = jax.random.split(jax.random.key(1), 1024)
+    _, state = jax.vmap(env.reset)(keys)
+    open_sea = np.asarray(state.patch) == terrain.NO_PATCH
+    # The open sea's starts stay spread round the origin, as without the share.
+    assert np.abs(np.asarray(state.circle.centre_x[:, 1])[open_sea]).max() > 2 * FORT_START_M[1]
+    _, state = jax.vmap(bare.reset)(keys)
+    assert np.abs(np.asarray(state.circle.centre_x[:, 1])).max() > 2 * FORT_START_M[1]

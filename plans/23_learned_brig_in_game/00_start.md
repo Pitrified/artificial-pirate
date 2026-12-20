@@ -196,4 +196,4 @@ In [`tracking.md`](tracking.md):
   - b. Train as is: forts in the world but rare, a finding for phase 4; the fort inputs mostly unused.
   - c. Drop the fort inputs from v3's observation (back to 22), forts still in the simulator.
   - Recommended: a, because Q6 chose to show the brig the fort so it can learn to use it, and that needs fights near forts to learn from; a quarter keeps most episodes like the game's.
-  - NEW_ANS:
+  - ANS: a (given in chat as "Q1 a", read as Q12, the only open question).

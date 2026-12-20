@@ -177,7 +177,7 @@ def test_starts_on_water():
     n = 512
     keys = jax.random.split(jax.random.key(0), n)
     # Drawn as on the open sea round the island, many first draws would be aground.
-    first = jax.vmap(env.draw_start, in_axes=(0, None))(keys, jnp.asarray(ISLAND_CENTRE))
+    first = jax.vmap(env.draw_start, in_axes=(0, None, None))(keys, jnp.asarray(ISLAND_CENTRE), TERRAIN_DUEL.centre_m)
     fits = jax.vmap(env.on_water, in_axes=(0, 0, 0, 0, None))(*first, 0)
     assert float(jnp.mean(fits)) < 0.8
 

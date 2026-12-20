@@ -56,6 +56,7 @@ A brig that learns against a sloop that does not. The `Scenario` sets how the sl
   `STATION_DUEL`: the station-keeper alone, in open sea.
 - `TERRAIN_MIXED_DUEL`: `MIXED_DUEL` on the terrain as `TERRAIN_DUEL`, and the one `brig_helm_v3` trains on (`--scenario terrain`).
   Its patch is drawn uniformly over the export, so half the episodes are on the origin patches and half on the others; with the chance 0.2 (`Scenario.open_sea_share`) the episode is on patch -1 instead, the open sea of the same terrain: no ground, no forts, the circles' centres round the origin, so one compiled environment holds both.
+  With the chance 0.25 (`Scenario.fort_share`) an episode on a patch with forts starts in front of one instead: the circles centred 60 to 150 m from a fort of the patch, within its arc (`FORT_START_M`), drawn on `fold_in(key, 6)`, so the brig fights near forts often enough to learn from it.
 
 The rest is the same in all:
 

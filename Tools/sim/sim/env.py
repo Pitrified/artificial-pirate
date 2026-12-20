@@ -122,6 +122,8 @@ class Scenario(NamedTuple):
     Each circle's centre is within `centre_m` of the patch's centre on each axis (of the origin on
     the open sea). With `terrain` each environment draws a patch of the game's ground at reset,
     or with the chance `open_sea_share` plays on the open sea (patch NO_PATCH) of the same terrain.
+    With the chance `fort_share` an episode on a patch with forts starts in front of one of them instead:
+    each helmed ship's circle centred FORT_START_M from the fort, within its arc (Fort.InArc).
     """
 
     types: tuple
@@ -135,6 +137,7 @@ class Scenario(NamedTuple):
     centre_m: float
     station_share: float = 0.0
     open_sea_share: float = 0.0
+    fort_share: float = 0.0
 
 
 # The first fight, brig_helm_v1's: a learning brig against a sloop on
@@ -165,8 +168,9 @@ MIXED_DUEL = VARIED_DUEL._replace(straight_share=0.2, station_share=0.4)
 STATION_DUEL = VARIED_DUEL._replace(straight_share=0.0, station_share=1.0)
 
 # brig_helm_v3's training: those sloops among the game's islands, on any patch of the export (half of
-# them the origin patches, half the others), and on the open sea of the same terrain 0.2 of the time.
-TERRAIN_MIXED_DUEL = MIXED_DUEL._replace(terrain=True, centre_m=400.0, open_sea_share=0.2)
+# them the origin patches, half the others), and on the open sea of the same terrain 0.2 of the time;
+# a quarter of the episodes on a patch with forts start in front of one, so the brig fights near forts.
+TERRAIN_MIXED_DUEL = MIXED_DUEL._replace(terrain=True, centre_m=400.0, open_sea_share=0.2, fort_share=0.25)
 
 # The starts: each helmed ship on its own circle, its centre within the scenario's centre_m of
 # the patch's centre on each axis, at a random place on it and heading along it; each learner at
@@ -178,6 +182,9 @@ DISTANCE_M = (100.0, 200.0)
 START_CANDIDATES = 16
 CIRCLE_CHECKS = 16
 START_DEPTH_M = 2.0
+# A start in front of a fort: the helmed ships' circles centred this far (m) from the fort's root, each
+# start candidate on its own distance and bearing within the fort's arc, with no further spread.
+FORT_START_M = (60.0, 150.0)
 
 # The reward for each ship that starts to sink: + for an enemy, - for the learner itself.
 SINK_BONUS = 1.0
@@ -385,12 +392,12 @@ class PirateEnv:
         Random starts: each helmed ship on its circle, heading along it (one that sails straight
         starts there too); each learner around the first helmed ship.
         On terrain, a patch drawn and START_CANDIDATES starts round its centre, the first on water kept
-        (the first of all when none is); these draws take `fold_in(key, 2)`, and whether the episode is
-        on the open sea instead `fold_in(key, 5)`.
+        (the first of all when none is); these draws take `fold_in(key, 2)`, whether the episode is
+        on the open sea instead `fold_in(key, 5)`, and whether it starts in front of a fort, and where, `fold_in(key, 6)`.
         The patch's forts stand in the state's slots.
         """
         if self.terrain is None:
-            x, z, yaw_deg, helm = self.draw_start(key, jnp.zeros(2, dtype=jnp.float32))
+            x, z, yaw_deg, helm = self.draw_start(key, jnp.zeros(2, dtype=jnp.float32), self.scenario.centre_m)
             patch = jnp.asarray(NO_PATCH, dtype=jnp.int32)
             no_water = jnp.asarray(False)
         else:
@@ -400,8 +407,12 @@ class PirateEnv:
             open_sea = jax.random.bernoulli(jax.random.fold_in(key, 5), self.scenario.open_sea_share)
             patch = jnp.where(open_sea, NO_PATCH, drawn)
             centre = jnp.where(open_sea, 0.0, self.terrain.centre[drawn])
+            centres, near_fort = self.fort_starts(jax.random.fold_in(key, 6), drawn)
+            near_fort = near_fort & ~open_sea
+            centres = jnp.where(near_fort, centres, centre)
+            spread = jnp.where(near_fort, 0.0, self.scenario.centre_m)
             keys = jax.random.split(k_starts, START_CANDIDATES)
-            starts = jax.vmap(self.draw_start, in_axes=(0, None))(keys, centre)
+            starts = jax.vmap(self.draw_start, in_axes=(0, 0, None))(keys, centres, spread)
             fits = jax.vmap(self.on_water, in_axes=(0, 0, 0, 0, None))(*starts, patch)
             starts = jax.tree.map(lambda a: a[jnp.argmax(fits)], starts)
             x, z, yaw_deg, helm = starts
@@ -413,9 +424,26 @@ class PirateEnv:
             sim = sim._replace(forts=forts.from_patch(self.terrain, patch))
         return self.observe(sim, patch), EnvState(sim=sim, circle=helm, patch=patch, no_water_start=no_water)
 
-    def draw_start(self, key, centre):
+    def fort_starts(self, key, patch):
+        """
+        Whether an episode on `patch` starts in front of a fort (the chance `fort_share`, when the patch
+        has one), and START_CANDIDATES centres (x, z) for its starts: one fort of the patch drawn, each
+        centre FORT_START_M from its root on a bearing within its arc.
+        """
+        k_share, k_fort, k_distance, k_off = jax.random.split(key, 4)
+        mask = self.terrain.fort_mask[patch]
+        near_fort = jax.random.bernoulli(k_share, self.scenario.fort_share) & jnp.any(mask)
+        k = jax.random.categorical(k_fort, jnp.where(mask, 0.0, -jnp.inf))
+        fort_x, fort_z, facing_deg = self.terrain.forts[patch, k]
+        distance = jax.random.uniform(k_distance, (START_CANDIDATES,), minval=FORT_START_M[0], maxval=FORT_START_M[1])
+        off = jax.random.uniform(k_off, (START_CANDIDATES,), minval=-forts.ARC, maxval=forts.ARC)
+        fx, fz = forward(jnp.radians(facing_deg) + off)
+        return jnp.stack([fort_x + fx * distance, fort_z + fz * distance], axis=1), near_fort
+
+    def draw_start(self, key, centre, spread):
         """
         One random start round `centre` (x, z): each ship's place and yaw in degrees, and the helms.
+        The helmed ships' circles are centred within `spread` (m) of it on each axis.
         """
         s = self.scenario
         n = len(s.types)
@@ -423,7 +451,7 @@ class PirateEnv:
         # The helm's other draws from a key of their own, so DUEL's starts are the ones v1 was trained and judged on.
         k_starboard, k_straight, k_throttle = jax.random.split(jax.random.fold_in(key, 1), 3)
         k_station = jax.random.fold_in(key, 4)
-        centre = centre + jax.random.uniform(k_centre, (n, 2), minval=-s.centre_m, maxval=s.centre_m)
+        centre = centre + jax.random.uniform(k_centre, (n, 2), minval=-spread, maxval=spread)
         radius = jax.random.uniform(k_radius, (n,), minval=s.radius_m[0], maxval=s.radius_m[1])
         # The place on the circle as the angle atan2(z, x) CircleHelm uses; sailing to starboard
         # (clockwise from above) that angle falls and the bow is at yaw pi - around, else -around.
