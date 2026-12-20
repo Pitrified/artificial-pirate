@@ -17,7 +17,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | #  | Phase                          | Plan                                          | Status |
 | -- | ------------------------------ | --------------------------------------------- | ------ |
 | 1  | Terrain in the simulator       | [`01_terrain.md`](01_terrain.md)              | done |
-| 2  | Forts in the simulator         | [`02_forts.md`](02_forts.md)                  | in progress |
+| 2  | Forts in the simulator         | [`02_forts.md`](02_forts.md)                  | done |
 | 3  | Train v3                       | [`03_train_v3.md`](03_train_v3.md)            | planned |
 | 4  | The helm in the game           | [`04_helm_in_game.md`](04_helm_in_game.md)    | planned |
 | 5  | The brig in `Game.unity`       | [`05_in_game_scene.md`](05_in_game_scene.md)  | planned |
@@ -32,3 +32,4 @@ Append-only. Newest at the bottom.
 - 2026-12-09 : Q1 to Q11 answered, all as recommended, and folded in; five phases planned.
 - 2026-12-20 : phase 1 done - `TerrainExport` writes 16 seeds x 2 patches; the simulator grounds on them as the game does, starts on water, and sees 8 land rays (22 inputs, v1 and v2 read the first 14); pytest 126 passed, the check against the export included; GPU bench 463k env steps/s on terrain at 4096 envs against 1.25M on open sea; gates all pass (EditMode 390, PlayMode 40).
 - 2026-12-20 : phase 2 review - claims checked against `Fort.cs`, `SO_Fort.asset`, `PF_Fort` and `fort.py`: the plan left out the guns' rest bearings (barrels, radial at -75 to 75 degrees) and the fort's aim point, and the simulator's balls never end at the ground as `Cannonballs.StrikeGround` does (missed in phase 1, matters for forts on the shore); all three added to `02_forts.md`. Fort slots 4 confirmed (patches hold 1 to 4), reward needs no change.
+- 2026-12-20 : phase 2 done - forts from the export fight on the brig's side as `Fort.Tick` does, ships fire at them, balls end at the ground on terrain; observation 26 inputs (nearest own fort within 240 m); pytest 195 passed; open sea bit-identical; bench 424k env steps/s on terrain with forts at 4096 envs.

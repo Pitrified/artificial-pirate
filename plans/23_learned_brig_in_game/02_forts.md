@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 2 - Forts in the simulator
@@ -45,3 +45,13 @@ Context: [`00_start.md`](00_start.md) "Forts in the simulator", Q6; depends on [
 - Tests worked out from `Fort.cs`, as `FortTests` checks the game: a fort bears on a ship within its range and arc and not beyond or behind; its guns one at a time 1.7 s apart, each reloading 10 s; a ship far to one side fired at only by the guns whose arcs hold it; the six rest bearings; a ball's damage over the target's strength; silenced at 0 health; a sloop's broadside taking a fort's health; a ball ending at the ground over land and flying on over water; the fort observation and its mirror.
 - The old duel scenarios bit-identical from fixed keys, as phase 1 checked.
 - `uv run pytest` passes; `bench.py` with forts, in the log.
+
+## What the implementation found
+
+- The rules copied from `Fort.cs` needed no change from the reviewed plan; the box is read from `PF_Fort`'s `BoxCollider` and the numbers from `SO_Fort.asset`.
+- A 5 m shore does not stop a sloop's shot at a fort: balls come down onto the box from above the ground, in the game as here; the ground test uses a 12 m shore.
+- Choices where the plan was silent: forts are on side 0, the brig's, in every scenario; balls that strike a fort, and a fort's balls, are not counted in `SimState.hits` (still "struck a ship"), while the health a fort takes off the sloop counts in the reward as any enemy damage; a fort's ball leaves from the mouth at rest (the game's turned barrel moves it about a metre); a tie in distance between a ship and a fort goes to the ship.
+- In a 512-env sanity run on the real export with a random brig, fort balls flew (up to 15 live of the 64-ball pool, none dropped) and fort health fell to 0.70 at worst.
+- GPU bench at 4096 envs: 424k env steps/s on terrain with the export's 65 forts, against 464k without forts in phase 1 (about 8 % slower); open sea 1.25M, unchanged.
+- The open-sea duels are bit-identical to before the phase from fixed keys (724 arrays, the reference regenerated from a clean copy of the previous commit).
+
