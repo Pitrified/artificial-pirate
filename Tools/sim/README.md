@@ -24,11 +24,14 @@ It copies the rules of the C# under `ArtificialPirate/Assets/Scripts/Gameplay/` 
 - `sim/ppo.py`: PPO adapted from PureJaxRL's `ppo_continuous_action.py`; the networks as plain dicts of arrays.
 - `sim/evaluate.py`: whole episodes under a fixed policy, with the hits from each broadside, how the enemy sailed, the groundings, the forts' reach and the closest approach; the baselines (random, holding still, a station-keeper).
 - `sim/export.py`: the trained actor as JSON, and a numpy forward pass of it.
+- `sim/parity.py`: writes `fixtures/helm_parity.json`, hand-placed ships and forts on an exported patch with the observation `observe_ship` gives, which the C# helm's `LearnedHelmTests` checks against.
+- `fixtures/`: that fixture, committed.
 - `weights/`: exported policies.
 - `tests/`: tests against numbers worked out by hand from the C#.
 - `bench.py`: steps per second for 1, 256 and 4096 environments of the varied duel, on the open sea and on terrain (with its forts).
 - `terrain/`: the export's patches, gitignored (see "The terrain").
 - `hit_rate.py`: the hit rate against range, as a PNG.
+- `replay.py`: a capture's `start.json` (written by `LearnedHelmCaptureTests`) replayed over random streams, with the capture's counts: sinking times, hits, groundings, closest approach.
 - `train.py`: trains several seeds on one scenario, evaluates them beside the baselines and earlier exports on the varied sloops, the terrain mix and the station-keeper alone, plots the learning curves, exports the best.
 
 ## Running
