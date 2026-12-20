@@ -1,16 +1,18 @@
 """Cannonballs: a fixed pool of balls on their analytic arcs, each step's segment against the hulls.
 
 A hull is its box in the ship's space: half length, half beam, from the draft below the
-waterline to the freeboard above, as the prefabs' BoxColliders. The sea is flat at y = 0;
-there is no ground.
+waterline to the freeboard above, as the prefabs' BoxColliders; a fort's is the box of PF_Fort,
+in the fort's space. The sea is flat at y = 0; on terrain the ground ends a ball too, after the boxes.
+A ball's firer is a ship's index, or the ships' count plus a fort's slot; its own box is not struck.
 """
 
 from __future__ import annotations
 
 import jax.numpy as jnp
 
-from .state import N_BALLS, Balls, Ships
-from .types import GUNNERY, TYPES
+from . import terrain as terrain_mod
+from .state import N_BALLS, N_FORTS, Balls, Forts, Ships
+from .types import FORT, GUNNERY, TYPES
 
 # Cannonballs._maxSeconds, as Game.unity sets it.
 MAX_SECONDS = 6.0
@@ -50,12 +52,14 @@ def slab(origin, delta, low, high):
     return jnp.minimum(t1, t2), jnp.maximum(t1, t2)
 
 
-def fly(balls: Balls, ships: Ships, dt):
+def fly(balls: Balls, ships: Ships, dt, forts: Forts | None = None, terrain=None, patch=terrain_mod.NO_PATCH):
     """
-    Cannonballs.Step for every live ball: the new point on the arc, then the first hull the
-    segment from the last point enters (not the firer's own; a segment that starts inside a hull
-    does not hit it, as a raycast), then the water, then the age.
-    Returns the balls and the ship each ball struck (-1 for none).
+    Cannonballs.Step for every live ball: the new point on the arc, then the first box the
+    segment from the last point enters (a ship's hull, or a fort's box when `forts` is given and
+    the fort is there; not the firer's own; a segment that starts inside a box does not hit it,
+    as a raycast), then, on `patch` of `terrain`, the ground, then the water, then the age.
+    Returns the balls and the target each ball struck (-1 for none): a ship's index, or the
+    ships' count plus a fort's slot.
     """
     live = balls.live
     age = jnp.where(live, balls.age + dt, balls.age)
@@ -64,11 +68,23 @@ def fly(balls: Balls, ships: Ships, dt):
     now = balls.start + balls.velocity * a + 0.5 * a * a * gravity
     delta = now - balls.last
 
-    # Both ends in each ship's space: (balls, ships).
-    c = jnp.cos(ships.yaw)[None, :]
-    s = jnp.sin(ships.yaw)[None, :]
-    ox = balls.last[:, 0:1] - ships.x[None, :]
-    oz = balls.last[:, 2:3] - ships.z[None, :]
+    # The boxes: low and high corners in their own space, where they stand, and whether they are solid.
+    t = ships.type
+    low = jnp.stack([-TYPES.half_beam[t], -TYPES.draft[t], -TYPES.half_length[t]], axis=-1)
+    high = jnp.stack([TYPES.half_beam[t], TYPES.freeboard[t], TYPES.half_length[t]], axis=-1)
+    box_x, box_z, box_yaw, solid = ships.x, ships.z, ships.yaw, ships.alive
+    if forts is not None:
+        fort_low = jnp.broadcast_to(FORT.box_centre - FORT.box_size / 2.0, (N_FORTS, 3))
+        fort_high = jnp.broadcast_to(FORT.box_centre + FORT.box_size / 2.0, (N_FORTS, 3))
+        low, high = jnp.concatenate([low, fort_low]), jnp.concatenate([high, fort_high])
+        box_x, box_z = jnp.concatenate([box_x, forts.x]), jnp.concatenate([box_z, forts.z])
+        box_yaw, solid = jnp.concatenate([box_yaw, forts.yaw]), jnp.concatenate([solid, forts.present])
+
+    # Both ends in each box's space: (balls, boxes).
+    c = jnp.cos(box_yaw)[None, :]
+    s = jnp.sin(box_yaw)[None, :]
+    ox = balls.last[:, 0:1] - box_x[None, :]
+    oz = balls.last[:, 2:3] - box_z[None, :]
     origin_x = ox * c - oz * s
     origin_z = ox * s + oz * c
     origin_y = jnp.broadcast_to(balls.last[:, 1:2], origin_x.shape)
@@ -76,28 +92,36 @@ def fly(balls: Balls, ships: Ships, dt):
     delta_z = delta[:, 0:1] * s + delta[:, 2:3] * c
     delta_y = jnp.broadcast_to(delta[:, 1:2], delta_x.shape)
 
-    t = ships.type
-    enter_x, exit_x = slab(origin_x, delta_x, -TYPES.half_beam[t], TYPES.half_beam[t])
-    enter_y, exit_y = slab(origin_y, delta_y, -TYPES.draft[t], TYPES.freeboard[t])
-    enter_z, exit_z = slab(origin_z, delta_z, -TYPES.half_length[t], TYPES.half_length[t])
+    enter_x, exit_x = slab(origin_x, delta_x, low[:, 0], high[:, 0])
+    enter_y, exit_y = slab(origin_y, delta_y, low[:, 1], high[:, 1])
+    enter_z, exit_z = slab(origin_z, delta_z, low[:, 2], high[:, 2])
     enter = jnp.maximum(jnp.maximum(enter_x, enter_y), enter_z)
     leave = jnp.minimum(jnp.minimum(exit_x, exit_y), exit_z)
-    own = balls.firer[:, None] == jnp.arange(ships.x.shape[0])[None, :]
-    hit = (enter <= leave) & (enter >= 0.0) & (enter <= 1.0) & ships.alive[None, :] & ~own & live[:, None]
+    own = balls.firer[:, None] == jnp.arange(box_x.shape[0])[None, :]
+    hit = (enter <= leave) & (enter >= 0.0) & (enter <= 1.0) & solid[None, :] & ~own & live[:, None]
     struck = jnp.where(jnp.any(hit, axis=1), jnp.argmin(jnp.where(hit, enter, jnp.inf), axis=1), -1)
 
-    hull = struck >= 0
-    water = live & ~hull & (now[:, 1] <= 0.0)
-    old = live & ~hull & ~water & (age > MAX_SECONDS)
+    # Cannonballs.StrikeGround: over land (above the sea) and not above the ground's height.
+    ended = struck >= 0
+    if terrain is not None:
+        height = terrain_mod.height_at(terrain, patch, now[:, 0], now[:, 2])
+        ended = ended | (live & (height > 0.0) & (now[:, 1] <= height))
+    water = live & ~ended & (now[:, 1] <= 0.0)
+    old = live & ~ended & ~water & (age > MAX_SECONDS)
     balls = balls._replace(
         age=age,
         last=jnp.where(live[:, None], now, balls.last),
-        live=live & ~hull & ~water & ~old,
+        live=live & ~ended & ~water & ~old,
     )
     return balls, struck.astype(jnp.int32)
 
 
-def raw_damage(balls: Balls, ships: Ships, struck):
-    """The health each strike would take: the firer's ball damage over the struck hull's strength (Broadside.TakeBall)."""
-    strength = TYPES.hull_strength[ships.type[jnp.maximum(struck, 0)]]
-    return jnp.where(struck >= 0, balls.damage / strength, 0.0)
+def raw_damage(balls: Balls, ships: Ships, struck, forts: Forts | None = None):
+    """
+    The health each strike would take: the firer's ball damage over the struck target's strength
+    (Broadside.TakeBall, Fort.TakeBall: a hull's strength, or the fort's).
+    """
+    strength = TYPES.hull_strength[ships.type]
+    if forts is not None:
+        strength = jnp.concatenate([strength, jnp.full(N_FORTS, FORT.strength, dtype=strength.dtype)])
+    return jnp.where(struck >= 0, balls.damage / strength[jnp.maximum(struck, 0)], 0.0)

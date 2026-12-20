@@ -7,8 +7,9 @@ It copies the rules of the C# under `ArtificialPirate/Assets/Scripts/Gameplay/` 
 
 - Sloop and brig; movement, batteries, volleys, aim, lead and scatter, balls against hull boxes, damage, masts, sinking.
 - `CircleHelm` for the ships that do not learn, either way round, or sailing straight on.
-- The game's ground, exported from real worlds: grounding as `HullContact` does it, starts on water, and land rays in the observation.
-- No ship contact, no forts, a flat sea.
+- The game's ground, exported from real worlds: grounding as `HullContact` does it, starts on water, and land rays in the observation; balls end at the ground.
+- The forts of those patches, firing as `Fort` does at the ships of the other side, targets for those ships' guns, and the nearest in the brig's observation.
+- No ship contact, a flat sea.
 - PPO for one learner, with the environment and the update in one compiled function, and the export of its policy for the game.
 
 ## Layout
@@ -16,6 +17,7 @@ It copies the rules of the C# under `ArtificialPirate/Assets/Scripts/Gameplay/` 
 - `sim/types.py`: the type and gunnery tables, read from the assets.
 - `sim/state.py`: the state, a struct of arrays; the step of 1/30 s.
 - `sim/movement.py`, `sim/guns.py`, `sim/balls.py`, `sim/damage.py`, `sim/helms.py`: one file per part of the game.
+- `sim/forts.py`: `Fort.Tick` for the fort slots of an environment, and the forts of a patch.
 - `sim/terrain.py`: the exported ground read as a grid, grounding on it, the land rays.
 - `sim/env.py`: the physics step, and `PirateEnv`, an environment with JaxMARL's interface, 3 physics steps per decision: random starts from a `Scenario`, the observation, the reward.
 - `sim/ppo.py`: PPO adapted from PureJaxRL's `ppo_continuous_action.py`; the networks as plain dicts of arrays.
@@ -23,7 +25,7 @@ It copies the rules of the C# under `ArtificialPirate/Assets/Scripts/Gameplay/` 
 - `sim/export.py`: the trained actor as JSON, and a numpy forward pass of it.
 - `weights/`: exported policies.
 - `tests/`: tests against numbers worked out by hand from the C#.
-- `bench.py`: steps per second for 1, 256 and 4096 environments of the varied duel, on the open sea and on terrain.
+- `bench.py`: steps per second for 1, 256 and 4096 environments of the varied duel, on the open sea and on terrain (with its forts).
 - `terrain/`: the export's patches, gitignored (see "The terrain").
 - `hit_rate.py`: the hit rate against range, as a PNG.
 - `train.py`: trains several seeds on one scenario, evaluates them beside the baselines and earlier exports on every scenario, plots the learning curves, exports the best.
@@ -46,7 +48,7 @@ A brig that learns against a sloop that does not. The `Scenario` sets how the sl
 
 - `DUEL`, `PirateEnv()`: the sloop sails a circle (`CircleHelm`) of a radius of 45 to 90 m, at throttle 0.5, turning to starboard. `brig_helm_v1` was trained on it.
 - `VARIED_DUEL`, `PirateEnv(VARIED_DUEL)`: the circle turns to starboard or to port at even odds, its radius 30 to 120 m, the throttle 0.3 to 1.0; and with a chance of 0.3 the sloop sails straight on instead, its heading and throttle held, the rudder amidships. `brig_helm_v2` was trained on it, with `--mirror --dual-clip 3`.
-- `TERRAIN_DUEL`, `PirateEnv(TERRAIN_DUEL)`: `VARIED_DUEL` on the game's ground (`Scenario.terrain`), a patch drawn per environment at reset, the circles' centres within 400 m of the patch's centre (`Scenario.centre_m`) so the starts reach the islands. See "The terrain".
+- `TERRAIN_DUEL`, `PirateEnv(TERRAIN_DUEL)`: `VARIED_DUEL` on the game's ground (`Scenario.terrain`), a patch drawn per environment at reset, the circles' centres within 400 m of the patch's centre (`Scenario.centre_m`) so the starts reach the islands; the patch's forts stand there and fire at the sloop. See "The terrain" and "The forts".
 
 The rest is the same in all:
 
@@ -69,7 +71,7 @@ Per seed two patches, `origin` (centred on the start: the start clearing, the st
 - `.heights`: 501 x 501 float32, little-endian, row-major `[iz][ix]`; sample (ix, iz) at (`centreX - 1000 + 4 ix`, `centreZ - 1000 + 4 iz`).
 - `.piers`: the same grid, a byte per sample, 1 on a pier.
 
-`sim.terrain.load()` reads every patch into one `Terrain` of device arrays, the forts padded per patch with a mask; a missing folder raises `TerrainNotFound`, naming the command.
+`sim.terrain.load()` reads every patch into one `Terrain` of device arrays, the forts padded per patch with a mask (`sim/forts.py` takes them from there); a missing folder raises `TerrainNotFound`, naming the command.
 The height is bilinear between the samples, the pier the nearest sample's; off a patch, and on patch -1 (the open sea, `EnvState.patch` of `DUEL` and `VARIED_DUEL`), the seabed and no pier.
 `tests/test_terrain.py` checks the grid against the check points of every exported patch: the same aground verdict as `HeightAt` for the brig's and the sloop's drafts, and the same pier verdict, at 99% of the points or more; it is skipped while `terrain/` is missing.
 
@@ -80,6 +82,30 @@ The height is bilinear between the samples, the pier the nearest sample's; off a
   `SimState.groundings` counts the steps each ship ran aground.
 - Starts on water: 16 starts drawn per environment, the first kept where the sloop's place and 16 points round its circle, and the brig's origin and its hull's four corners, are deeper than the ship's draft plus 2 m and off the piers; the first of all if none is, flagged in `infos["no_water_start"]`.
 - The land rays: see the observation below.
+- Balls end at the ground, as `Cannonballs.StrikeGround` does, after the hulls and the forts' boxes and before the water: a ball over land (the patch's height above 0) that is not above that height is gone.
+  The open-sea scenarios have no ground, so none ends there.
+
+## The forts
+
+A terrain scenario stands the patch's forts in `SimState.forts`, 4 slots (`N_FORTS`) per environment, masked: the export's patches hold 1 to 4 (`forts.TooManyForts` for more).
+Each fort stands at y 0, its `facingDeg` the yaw (clockwise from north), whole and loaded at reset.
+Every fort fights on the brig's side (`FORT_SIDE`, side 0 in every scenario): it fires at the other side and the brig never targets one.
+Its numbers are read at import from `SO_Fort.asset` (`types.FORT`), the box from `PF_Fort.prefab`'s `BoxCollider` (31.2 x 10.2 x 28 m, centre (0, 5.1, -14) in the fort's space).
+
+- `forts.tick`, as `Fort.Tick`: every 0.25 s the nearest afloat ship of another side within 120 m of its root and within 90 degrees either side of its facing; the target is dropped at once when it sinks or leaves the arc.
+  While it has a target it fires, every `GunGap` (1.7 s), the next loaded gun after the last one fired (left to right) whose own arc holds the target, seen from its mouth; that gun reloads for 10 s.
+  A gun bears 45 degrees either side of its rest direction: the line from (0, -15.6) in the fort's space, the centre of the front's arc, out through its mouth, which is -75, -45, -15, 15, 45, 75 degrees off the facing, gun 0 on the left.
+  A ship dead ahead is fired at by guns 2 and 3 only, one 50 degrees to starboard by 3, 4 and 5.
+  A shot is aimed at the ship's aim point (the ships' own, led), held within the gun's arc, and scattered up to 2.5 degrees at the fort's full range 120 m (not the ships' 90 m); at most one gun fires in a step.
+  The mouth is at rest: the game turns the barrel toward the target, which moves the mouth by a metre or so, and the sim does not.
+- Its balls go through `balls.launch` like a ship's, with the firer the ships' count plus the fort's slot, and ball damage 0.06.
+- A fort is a target: a ship's `guns.look` takes the nearest target of another side among the ships and the afloat forts, measured to the fort's root, within the ship's range (90 m) and the battery's arc; a silenced fort is none.
+  The ball is aimed at `Fort.AimPoint`: across the box's width (`AimAlongLength` of the half width, 15.6 m, off the middle) at 5 m, 14 m inland of the root; a fort does not move, so no lead.
+- A ball strikes a fort's box (the same slab test as a hull's; a fort that is there is solid even silenced) for the firer's damage over 2.4 off a health of 1, and the fort is silenced at 0 (`forts.take_hits`).
+  A fort's own balls pass through its box.
+  A hit on a fort is not a ship's hit (`SimState.hits` counts balls that struck a ship); the health a ship loses to a fort counts in the reward as any damage to the enemy does.
+- The random draws of the forts take `fold_in(key, 3)` (the grounding's take 2), so the open-sea scenarios keep their stream: they are bit-identical to before the forts, from fixed keys.
+- The observation: after the land rays, the nearest fort of the own side that can fight within 240 m of the ship's origin: range over 240 m, the sine and cosine of its bearing off the bow, and 1; with none, range 1 and the rest 0.
 
 ## Mirrored batches
 
@@ -90,7 +116,7 @@ Recomputed at the mirrored observation instead, it starts at 1 whatever the poli
 Mirrored samples the policy disagrees with can still give a large ratio on a negative advantage, which PPO's clip does not bound; `--dual-clip 3` (`Config.dual_clip`, dual-clip PPO) caps that term at 3 times the advantage.
 Train mirrored runs with both flags: with the mirror alone the return fell over training.
 The batch doubles and each minibatch doubles with it; the return and episode metrics count only the real rollout.
-The mirror of an observation negates the steering and the sines of the enemy's bearing and heading, swaps the starboard and port reloads and firing flags, and swaps each land ray k with ray (8 - k) mod 8 (the bow's and the stern's stay); of an action, it negates the steering.
+The mirror of an observation negates the steering and the sines of the enemy's bearing and heading and of the fort's bearing, swaps the starboard and port reloads and firing flags, and swaps each land ray k with ray (8 - k) mod 8 (the bow's and the stern's stay); of an action, it negates the steering.
 `tests/test_mirror.py` checks that the observation of a mirrored state (x and yaw negated, the batteries swapped) is the mirror of the observation, on the open sea and on a terrain mirrored in x.
 
 The tables of `train.py` give each learned policy's symmetry gap per action component: the mean over every decision of the evaluation of |policy(mirror(obs)) - mirror(policy(obs))|, on the squashed actions.
@@ -100,12 +126,12 @@ A policy that fights equally well from both sides has a gap near 0; the baseline
 
 `weights/brig_helm_v2.json` is the trained brig's actor, the one the game uses: a function from the observation to the throttle and steering, run every 0.1 s.
 `weights/brig_helm_v1.json`, trained against the sloop circling to starboard only, is kept for comparison; both have the format below.
-Both read the first 14 numbers of the observation, all it had then; the land rays came after them.
+Both read the first 14 numbers of the observation, all it had then; the land rays and the fort came after them.
 
 Fields:
 
 - `observation`: the inputs in order, each `{name, scale}`; the network's input is the raw value divided by `scale`.
-- `layer_sizes`: `[inputs, 64, 64, 2]`, `inputs` the length of `observation`: 14 in v1 and v2, 22 from the land rays on.
+- `layer_sizes`: `[inputs, 64, 64, 2]`, `inputs` the length of `observation`: 14 in v1 and v2, 22 with the land rays, 26 from the fort on.
 - `layers`: per layer `inputs`, `outputs`, `weights` and `biases`; `weights` is flat, row-major [in][out] (`weights[i * outputs + o]`), and a layer is `y = x W + b`.
   Unity's `JsonUtility` reads the file, so it has no nested arrays.
 - `activation`: `tanh`, after every layer but the last.
@@ -144,6 +170,14 @@ Angles are clockwise from above, as Unity's yaw: a bearing with a positive sine 
 | 21 | `land_7` | as 14, 45 degrees to port | 1 |
 
 Each ray samples the ground every 4 m from 4 m to 120 m out from the ship's origin, and stops at the first sample that is aground for the ship's own draft (the test of grounding); on the open sea every ray is 1.
+
+| # | name | raw value | scale |
+| - | ---- | --------- | ----- |
+| 22 | `fort_range` | flat distance to the nearest fort of the own side that can fight (there, not silenced) within 240 m, to its root, m; 240 when none | 240 |
+| 23 | `fort_bearing_sin` | sine of its bearing off the bow, `atan2(dx, dz) - yaw`; 0 when none | 1 |
+| 24 | `fort_bearing_cos` | its cosine; 0 when none | 1 |
+| 25 | `fort_seen` | 1 when there is one, else 0 | 1 |
+
 An export reads the first `inputs` numbers of this list: `train.py --compare` feeds v1 and v2 the first 14 (`export.observation_length`), and a reimplementation can do the same.
 
 The deterministic action is `tanh(mean)`; the noise of training is not exported.

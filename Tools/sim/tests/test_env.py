@@ -124,10 +124,12 @@ def test_observation_order_and_scales():
         "enemy_speed": 2.0 / 8.0,
         "enemy_health": 0.4,
     }
-    # The 14 numbers of v1 and v2 come first and unchanged; the land rays after them, all clear on the open sea.
+    # The 14 numbers of v1 and v2 come first and unchanged; the land rays after them, all clear on the open sea,
+    # then the fort: none, so its range is 1 and the rest 0.
     assert list(expected) == list(OBSERVATION[:14])
     np.testing.assert_allclose(np.asarray(obs[:14]), list(expected.values()), atol=1e-5)
     expected |= {f"land_{k}": 1.0 for k in range(8)}
+    expected |= {"fort_range": 1.0, "fort_bearing_sin": 0.0, "fort_bearing_cos": 0.0, "fort_seen": 0.0}
     assert list(expected) == list(OBSERVATION)
     np.testing.assert_allclose(np.asarray(obs), list(expected.values()), atol=1e-5)
 

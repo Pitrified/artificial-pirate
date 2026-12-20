@@ -8,19 +8,27 @@ import pytest
 from sim import guns, movement, terrain
 from sim.env import OBSERVATION, mirror_observation, observe_ship
 from sim.ppo import ACTIONS, mirror_action
-from sim.state import make_state
+from sim.state import make_forts, make_state
 from sim.types import BRIG, PORT, SLOOP, STARBOARD
+
+# Where the eight land rays are in the observation.
+RAYS = slice(OBSERVATION.index("land_0"), OBSERVATION.index("land_0") + 8)
 
 
 def random_state(key):
-    """A brig and a sloop at random places, speeds, steerings, healths, reloads and volleys."""
-    ks = jax.random.split(key, 10)
+    """A brig and a sloop at random places, speeds, steerings, healths, reloads and volleys, and three forts."""
+    ks = jax.random.split(key, 13)
     state = make_state(
         [BRIG, SLOOP],
         [0, 1],
         jax.random.uniform(ks[0], (2,), minval=-150.0, maxval=150.0),
         jax.random.uniform(ks[1], (2,), minval=-150.0, maxval=150.0),
         jax.random.uniform(ks[2], (2,), minval=-180.0, maxval=180.0),
+        forts=make_forts(
+            jax.random.uniform(ks[10], (3,), minval=-200.0, maxval=200.0),
+            jax.random.uniform(ks[11], (3,), minval=-200.0, maxval=200.0),
+            jax.random.uniform(ks[12], (3,), minval=-180.0, maxval=180.0),
+        ),
     )
     ships = state.ships._replace(
         speed=jax.random.uniform(ks[3], (2,), minval=-2.0, maxval=8.0),
@@ -36,11 +44,12 @@ def random_state(key):
 
 
 def mirrored_state(state):
-    """The same situation seen in a mirror: x and yaw and steering negated, the two broadsides' state swapped."""
+    """The same situation seen in a mirror: x and yaw and steering negated, the two broadsides' state swapped, the forts mirrored."""
     swap = jnp.asarray([PORT, STARBOARD, 2, 3])
     ships = state.ships._replace(x=-state.ships.x, yaw=-state.ships.yaw, steering=-state.ships.steering)
     batteries = jax.tree.map(lambda b: b[:, swap], state.batteries)
-    return state._replace(ships=ships, batteries=batteries)
+    forts = state.forts._replace(x=-state.forts.x, yaw=-state.forts.yaw)
+    return state._replace(ships=ships, batteries=batteries, forts=forts)
 
 
 def test_mirror_observation_twice_is_the_identity():
@@ -55,14 +64,14 @@ def test_mirror_observation_changes_what_it_should():
     obs = jnp.arange(1.0, len(OBSERVATION) + 1.0)
     mirrored = np.asarray(mirror_observation(obs))
     at = {name: i for i, name in enumerate(OBSERVATION)}
-    for name in ("steering", "enemy_bearing_sin", "enemy_heading_sin"):
+    for name in ("steering", "enemy_bearing_sin", "enemy_heading_sin", "fort_bearing_sin"):
         assert mirrored[at[name]] == -obs[at[name]]
     for starboard, port in (("starboard_reload", "port_reload"), ("starboard_firing", "port_firing")):
         assert mirrored[at[starboard]] == obs[at[port]]
         assert mirrored[at[port]] == obs[at[starboard]]
     same = (
         set(OBSERVATION)
-        - {"steering", "enemy_bearing_sin", "enemy_heading_sin"}
+        - {"steering", "enemy_bearing_sin", "enemy_heading_sin", "fort_bearing_sin"}
         - {
             "starboard_reload",
             "port_reload",
@@ -94,6 +103,25 @@ def test_observation_of_the_mirrored_state_is_the_mirrored_observation(seed):
         np.testing.assert_allclose(
             observe_ship(mirrored_state(state), i), mirror_observation(observe_ship(state, i)), atol=1e-5
         )
+
+
+def test_the_brig_sees_a_fort_in_the_mirror_as_it_sees_it_and_the_sloop_sees_none():
+    # Over the seeds the brig (the forts' side) sees a fort, with a sine of either sign; the sloop never does.
+    sines = []
+    for seed in range(12):
+        state = random_state(jax.random.key(seed))
+        brig = dict(zip(OBSERVATION, np.asarray(observe_ship(state, 0))))
+        sloop = dict(zip(OBSERVATION, np.asarray(observe_ship(state, 1))))
+        assert sloop["fort_seen"] == 0.0
+        mirrored = dict(zip(OBSERVATION, np.asarray(observe_ship(mirrored_state(state), 0))))
+        assert mirrored["fort_seen"] == brig["fort_seen"]
+        assert mirrored["fort_range"] == pytest.approx(brig["fort_range"], abs=1e-5)
+        assert mirrored["fort_bearing_cos"] == pytest.approx(brig["fort_bearing_cos"], abs=1e-5)
+        assert mirrored["fort_bearing_sin"] == pytest.approx(-brig["fort_bearing_sin"], abs=1e-5)
+        if brig["fort_seen"]:
+            sines.append(brig["fort_bearing_sin"])
+    assert len(sines) >= 6
+    assert min(sines) < 0.0 < max(sines)
 
 
 def hills(key):
@@ -129,7 +157,7 @@ def test_observation_on_mirrored_terrain_is_the_mirrored_observation(seed):
     seen = []
     for i in (0, 1):
         obs = observe_ship(state, i, plain, 0)
-        seen.append(np.asarray(obs[len(OBSERVATION) - 8 :]))
+        seen.append(np.asarray(obs[RAYS]))
         np.testing.assert_allclose(
             observe_ship(mirrored_state(state), i, mirrored, 0), mirror_observation(obs), atol=1e-5
         )

@@ -1,13 +1,14 @@
 """The physics step, and an environment in the JaxMARL style around it.
 
-`physics_step` is one step of 1/30 s: helm input, movement, grounding, sinking, guns, balls, damage.
+`physics_step` is one step of 1/30 s: helm input, movement, grounding, sinking, guns, forts, balls, damage.
 `PirateEnv.step` runs it 3 times per decision, with the learners' actions held and the helmed
 ships steered by CircleHelm every physics step, as the game ticks its helms every frame.
 `PirateEnv.reset` draws random starts, and how each helmed ship sails, from its Scenario; on a
-scenario with terrain it draws a patch of the game's ground and starts every ship on water.
-Each learner sees itself, the nearest enemy and the land round it in its own frame (OBSERVATION
-lists the numbers in order), and is rewarded for the health it takes off enemies less the health
-it loses, with a bonus for each sinking.
+scenario with terrain it draws a patch of the game's ground, starts every ship on water and stands
+the patch's forts, which fire at the ships of another side than the brig's.
+Each learner sees itself, the nearest enemy, the land round it and the nearest fort of its side
+in its own frame (OBSERVATION lists the numbers in order), and is rewarded for the health it
+takes off enemies less the health it loses, with a bonus for each sinking.
 """
 
 from __future__ import annotations
@@ -18,45 +19,76 @@ import jax
 import jax.numpy as jnp
 
 from . import balls as balls_mod
-from . import damage, guns, movement
+from . import damage, forts, guns, movement
 from . import terrain as terrain_mod
 from .helms import Circle, circle
-from .state import DT, PHYSICS_PER_DECISION, Ships, SimState, afloat, forward, make_state, right
+from .state import (
+    DT,
+    FORT_SIDE,
+    PHYSICS_PER_DECISION,
+    Forts,
+    Ships,
+    SimState,
+    afloat,
+    fort_can_fight,
+    forward,
+    make_state,
+    right,
+)
 from .terrain import LAND_RAYS, NO_PATCH, Terrain
-from .types import BRIG, GUNNERY, PORT, SLOOP, STARBOARD, TYPES
+from .types import BRIG, FORT, GUNNERY, PORT, SLOOP, STARBOARD, TYPES
 
 
 def physics_step(key, state: SimState, throttle, steering, dt=DT, terrain: Terrain | None = None, patch=NO_PATCH):
     """
     One physics step of every ship and ball, with each ship's throttle and steering; on `patch` of
-    `terrain` the ships run aground (no terrain: none ever does).
-    The grounding's mast draws take `fold_in(key, 2)`, so the steps without terrain keep their stream.
+    `terrain` the ships run aground, the forts of the state fight and the ground ends balls (no
+    terrain: none of these).
+    The grounding's mast draws take `fold_in(key, 2)` and the forts' aim and scatter `fold_in(key, 3)`,
+    so the steps without terrain keep their stream.
     """
     key_guns, key_masts = jax.random.split(key)
     n = state.ships.x.shape[0]
+    on_terrain = terrain is not None
     ships = movement.move(state.ships, throttle, steering, dt)
     aground = jnp.zeros(n, dtype=bool)
-    if terrain is not None:
+    if on_terrain:
         ships, aground = terrain_mod.ground(jax.random.fold_in(key, 2), state.ships, ships, terrain, patch)
     ships = damage.tick(ships, dt)
-    ships, batteries, fire, muzzles, velocities = guns.tick(key_guns, ships, state.batteries, dt)
+    fort_state = state.forts if on_terrain else None
+    ships, batteries, fire, muzzles, velocities = guns.tick(key_guns, ships, state.batteries, dt, fort_state)
 
     firer = jnp.broadcast_to(jnp.arange(n, dtype=jnp.int32)[:, None, None], fire.shape).ravel()
     battery = jnp.broadcast_to(jnp.arange(fire.shape[1], dtype=jnp.int32)[None, :, None], fire.shape).ravel()
     ball_damage = TYPES.ball_damage[ships.type][firer]
-    balls, flies, dropped = balls_mod.launch(
-        state.balls, fire.ravel(), muzzles.reshape(-1, 3), velocities.reshape(-1, 3), firer, battery, ball_damage
-    )
-    balls, struck = balls_mod.fly(balls, ships, dt)
-    raw = balls_mod.raw_damage(balls, ships, struck)
+    fire, muzzles, velocities = fire.ravel(), muzzles.reshape(-1, 3), velocities.reshape(-1, 3)
+    ship_shots = fire.shape[0]
+    if on_terrain:
+        fort_state, fort_fire, fort_muzzles, fort_velocities = forts.tick(
+            jax.random.fold_in(key, 3), fort_state, ships, dt
+        )
+        slot = n + jnp.arange(fort_fire.shape[0], dtype=jnp.int32)
+        fire = jnp.concatenate([fire, fort_fire])
+        muzzles = jnp.concatenate([muzzles, fort_muzzles])
+        velocities = jnp.concatenate([velocities, fort_velocities])
+        firer = jnp.concatenate([firer, slot])
+        battery = jnp.concatenate([battery, jnp.full_like(slot, -1)])
+        ball_damage = jnp.concatenate([ball_damage, jnp.full(fort_fire.shape, FORT.ball_damage)])
+    balls, flies, dropped = balls_mod.launch(state.balls, fire, muzzles, velocities, firer, battery, ball_damage)
+    balls, struck = balls_mod.fly(balls, ships, dt, fort_state, terrain, patch)
+    raw = balls_mod.raw_damage(balls, ships, struck, fort_state)
     ships = damage.apply_hits(key_masts, ships, struck, raw)
+    if on_terrain:
+        fort_state = forts.take_hits(fort_state, struck, balls.damage, n)
 
-    scorer = jnp.where(struck >= 0, balls.firer, n)
+    # A ship's hits are the balls of its that struck a ship; a ball that struck a fort, or a fort's, is not counted.
+    scorer = jnp.where((struck >= 0) & (struck < n), balls.firer, n)
     return SimState(
         ships=ships,
         batteries=batteries,
         balls=balls,
-        shots=state.shots + jnp.sum(flies.reshape(n, -1), axis=1, dtype=jnp.int32),
+        forts=state.forts if fort_state is None else fort_state,
+        shots=state.shots + jnp.sum(flies[:ship_shots].reshape(n, -1), axis=1, dtype=jnp.int32),
         hits=state.hits.at[scorer].add(1, mode="drop"),
         battery_hits=state.battery_hits.at[scorer, balls.battery].add(1, mode="drop"),
         dropped=state.dropped + dropped.astype(jnp.int32),
@@ -133,6 +165,9 @@ SINK_BONUS = 1.0
 # Added to the distance of an enemy that is not afloat, so the nearest afloat one is seen first.
 NOT_AFLOAT_M = 1e6
 
+# A learner sees the nearest fort of its side that can fight within this distance (m) of its origin.
+FORT_SEE_M = 240.0
+
 # A learner's observation, in order; each is divided by its scale (observation_scales).
 # Angles are in the learner's frame, clockwise from above as Unity's yaw: a bearing with a
 # positive sine is to starboard.
@@ -154,13 +189,18 @@ OBSERVATION = (
     # The land rays, the first along the bow, then every 45 degrees clockwise: the distance to
     # the first ground shallower than the own draft, or a pier, over terrain.LAND_RAY_M; 1 when clear.
     *(f"land_{k}" for k in range(LAND_RAYS)),
+    # The nearest fort of the learner's side that can fight within FORT_SEE_M, to its root.
+    "fort_range",  # m / FORT_SEE_M; 1 when there is none
+    "fort_bearing_sin",  # its bearing off our bow, as the enemy's; 0 when there is none
+    "fort_bearing_cos",
+    "fort_seen",  # 1 when there is one, else 0
 )
 
 
 # The observation of the mirror image of the situation (x and yaw negated, the batteries swapped):
 # the sines of the angles and the steering change sign, each starboard value trades places with its
 # port one, and each land ray with its mirror image (ray k with ray LAND_RAYS - k; the bow's and the stern's stay).
-_NEGATED = ("steering", "enemy_bearing_sin", "enemy_heading_sin")
+_NEGATED = ("steering", "enemy_bearing_sin", "enemy_heading_sin", "fort_bearing_sin")
 _SWAPPED = (("starboard_reload", "port_reload"), ("starboard_firing", "port_firing")) + tuple(
     (f"land_{k}", f"land_{LAND_RAYS - k}") for k in range(1, (LAND_RAYS + 1) // 2)
 )
@@ -194,6 +234,7 @@ def observation_scales(own_type, enemy_type):
     scales = [TYPES.max_speed[own_type], one, one, reload, one, reload, one, GUNNERY.range]
     scales += [one, one, one, one, TYPES.max_speed[enemy_type], one]
     scales += [one] * LAND_RAYS
+    scales += [FORT_SEE_M, one, one, one]
     return jnp.stack([jnp.asarray(s, dtype=jnp.float32) for s in scales])
 
 
@@ -210,8 +251,17 @@ def nearest_enemy(ships: Ships, i: int):
     return jnp.argmin(jnp.where(ships.side != ships.side[i], distance, jnp.inf))
 
 
+def nearest_fort(ships: Ships, forts: Forts, i: int):
+    """The slot of the nearest fort of ship `i`'s side that can fight within FORT_SEE_M, and whether there is one."""
+    dx = forts.x - ships.x[i]
+    dz = forts.z - ships.z[i]
+    distance = jnp.sqrt(dx * dx + dz * dz)
+    seen = fort_can_fight(forts) & (ships.side[i] == FORT_SIDE) & (distance <= FORT_SEE_M)
+    return jnp.argmin(jnp.where(seen, distance, jnp.inf)), jnp.any(seen)
+
+
 def observe_ship(state: SimState, i: int, terrain: Terrain | None = None, patch=NO_PATCH):
-    """Ship `i`'s observation: itself, the nearest enemy and the land of `patch`, in OBSERVATION order, scaled."""
+    """Ship `i`'s observation: itself, the nearest enemy, the land of `patch` and the nearest fort, scaled."""
     ships = state.ships
     j = nearest_enemy(ships, i)
     dx = ships.x[j] - ships.x[i]
@@ -242,7 +292,16 @@ def observe_ship(state: SimState, i: int, terrain: Terrain | None = None, patch=
             ships.health[j],
         ]
     )
-    raw = jnp.concatenate([fight, land])
+    k, seen = nearest_fort(ships, state.forts, i)
+    fx = state.forts.x[k] - ships.x[i]
+    fz = state.forts.z[k] - ships.z[i]
+    fort_bearing = jnp.arctan2(fx, fz) - ships.yaw[i]
+    fort = jnp.where(
+        seen,
+        jnp.stack([jnp.sqrt(fx * fx + fz * fz), jnp.sin(fort_bearing), jnp.cos(fort_bearing), jnp.ones(())]),
+        jnp.asarray([FORT_SEE_M, 0.0, 0.0, 0.0]),
+    )
+    raw = jnp.concatenate([fight, land, fort])
     return raw / observation_scales(ships.type[i], ships.type[j])
 
 
@@ -302,6 +361,7 @@ class PirateEnv:
         starts there too); each learner around the first helmed ship.
         On terrain, a patch drawn and START_CANDIDATES starts round its centre, the first on water kept
         (the first of all when none is); these draws take `fold_in(key, 2)`.
+        The patch's forts stand in the state's slots.
         """
         if self.terrain is None:
             x, z, yaw_deg, helm = self.draw_start(key, jnp.zeros(2, dtype=jnp.float32))
@@ -319,6 +379,8 @@ class PirateEnv:
 
         s = self.scenario
         sim = make_state(s.types, s.sides, x, z, yaw_deg)
+        if self.terrain is not None:
+            sim = sim._replace(forts=forts.from_patch(self.terrain, patch))
         return self.observe(sim, patch), EnvState(sim=sim, circle=helm, patch=patch, no_water_start=no_water)
 
     def draw_start(self, key, centre):

@@ -12,6 +12,8 @@ from sim.env import DUEL, OBSERVATION, TERRAIN_DUEL, VARIED_DUEL, PirateEnv, obs
 from sim.state import make_state
 from sim.types import BRIG, SLOOP, TYPES
 
+# Where the eight land rays are in the observation.
+RAYS = slice(OBSERVATION.index("land_0"), OBSERVATION.index("land_0") + 8)
 SEABED = -20.0
 SPACING = 4.0
 SAMPLES = 101  # 400 m a side, from -200 to 200 round a centre at the origin
@@ -256,10 +258,10 @@ SLANT = 56.0 / 120.0
 def test_land_rays_beside_a_wall(yaw_deg, expected):
     state = make_state([BRIG, SLOOP], [0, 1], [0.0, -60.0], [0.0, 0.0], [yaw_deg, 0.0])
     obs = observe_ship(state, 0, wall(), 0)
-    np.testing.assert_allclose(np.asarray(obs[len(OBSERVATION) - 8 :]), expected, atol=1e-6)
+    np.testing.assert_allclose(np.asarray(obs[RAYS]), expected, atol=1e-6)
     # The patch NO_PATCH: all clear.
     obs = observe_ship(state, 0, wall(), terrain.NO_PATCH)
-    np.testing.assert_allclose(np.asarray(obs[len(OBSERVATION) - 8 :]), 1.0)
+    np.testing.assert_allclose(np.asarray(obs[RAYS]), 1.0)
 
 
 def test_missing_folder_names_the_export(tmp_path):

@@ -2,9 +2,10 @@
 
 Run from this folder with `uv run python bench.py`.
 Each environment is the varied duel (env.VARIED_DUEL, two ships), on the open sea and on the
-game's ground (env.TERRAIN_DUEL: grounding, starts on water, the land rays); the learner's actions are random.
+game's ground (env.TERRAIN_DUEL: grounding, starts on water, the land rays, the patch's forts firing at
+the sloop and in the brig's observation); the learner's actions are random.
 The terrain is the export's (sim.terrain.FOLDER), or without one SYNTHETIC_PATCHES patches of random
-islands of the export's size, which cost the same.
+islands of the export's size with FORTS forts each, which cost the same.
 One environment step is PHYSICS_PER_DECISION physics steps.
 With jit, DECISIONS steps run in one compiled lax.scan over a vmap of the batch, timed after a
 first call that compiles; without jit, a few steps of one environment run op by op.
@@ -31,10 +32,11 @@ SAMPLES = 501
 SPACING = 4.0
 SEABED = -20.0
 ISLANDS = 12
+FORTS = 4
 
 
 def synthetic_terrain() -> terrain.Terrain:
-    """SYNTHETIC_PATCHES patches of round islands at random places, of the export's size."""
+    """SYNTHETIC_PATCHES patches of round islands at random places, of the export's size, each with FORTS forts."""
     rng = np.random.default_rng(0)
     side = np.arange(SAMPLES, dtype=np.float32) * SPACING - SPACING * (SAMPLES - 1) / 2.0
     x, z = np.meshgrid(side, side)
@@ -47,7 +49,11 @@ def synthetic_terrain() -> terrain.Terrain:
             rise += np.exp(-((x - cx) ** 2 + (z - cz) ** 2) / size**2)
         heights[p] = SEABED + 30.0 * rise
     piers = np.zeros(heights.shape, dtype=bool)
-    return terrain.make_terrain(heights, piers, np.zeros((SYNTHETIC_PATCHES, 2)), SPACING, SEABED)
+    forts = [
+        np.stack([rng.uniform(-900, 900, FORTS), rng.uniform(-900, 900, FORTS), rng.uniform(-180, 180, FORTS)], axis=1)
+        for _ in range(SYNTHETIC_PATCHES)
+    ]
+    return terrain.make_terrain(heights, piers, np.zeros((SYNTHETIC_PATCHES, 2)), SPACING, SEABED, forts)
 
 
 def rollout(env: PirateEnv, n_envs: int):
@@ -101,7 +107,10 @@ def main():
         ground, source = terrain.load(), f"the export in {terrain.FOLDER}"
     except terrain.TerrainNotFound:
         ground, source = synthetic_terrain(), f"{SYNTHETIC_PATCHES} synthetic patches (no export found)"
-    print(f"varied duel on terrain: {source}, {ground.heights.shape[0]} patches of {ground.heights.shape[-1]} samples")
+    print(
+        f"varied duel on terrain: {source}, {ground.heights.shape[0]} patches of {ground.heights.shape[-1]} samples,"
+        f" {int(ground.fort_mask.sum())} forts"
+    )
     bench(PirateEnv(TERRAIN_DUEL, terrain=ground))
 
     _, state = env.reset(jax.random.key(0))

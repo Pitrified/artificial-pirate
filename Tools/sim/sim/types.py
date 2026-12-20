@@ -3,6 +3,7 @@
 Sources:
 - `ArtificialPirate/Assets/Settings/SO_Ship_<Type>.asset`: the `SO_ShipType` fields.
 - `ArtificialPirate/Assets/Settings/SO_Gunnery.asset`: the `SO_Gunnery` fields.
+- `ArtificialPirate/Assets/Settings/SO_Fort.asset`: the `SO_Fort` fields, and `PF_Fort.prefab`'s `BoxCollider`, the box balls strike.
 - `ArtificialPirate/Assets/Prefabs/PF_Ship_<Type>.prefab`: the mast count, the size of the
   `ShipMasts._masts` array the prefab variant sets.
 - `ArtificialPirate/ProjectSettings/DynamicsManager.asset`: gravity.
@@ -41,6 +42,10 @@ class AssetFieldMissing(KeyError):
 
 class MastsNotFound(ValueError):
     """The prefab does not set the size of its ShipMasts array."""
+
+
+class BoxNotFound(ValueError):
+    """The prefab has no BoxCollider with a size and a centre."""
 
 
 def read_unity_yaml(path: Path) -> dict:
@@ -124,6 +129,22 @@ class Gunnery(NamedTuple):
     reload_seconds: float
     look_seconds: float
     gravity: float
+
+
+class FortTable(NamedTuple):
+    """SO_Fort's numbers, and the box its prefab's BoxCollider gives, in the fort's space."""
+
+    range: float
+    arc_deg: float
+    gun_arc_deg: float
+    gun_gap: float
+    reload_seconds: float
+    strength: float
+    ball_damage: float
+    aim_height: float
+    guns: jnp.ndarray  # (guns, 3): the mouths in the fort's space
+    box_centre: jnp.ndarray  # (3,)
+    box_size: jnp.ndarray  # (3,)
 
 
 def battery_muzzles(body: dict, path: Path) -> list[np.ndarray]:
@@ -222,5 +243,37 @@ def load_gunnery() -> Gunnery:
     )
 
 
+def box_collider(prefab: Path) -> tuple[np.ndarray, np.ndarray]:
+    """The centre and the size of the prefab's BoxCollider (the first one, the only one on PF_Fort)."""
+    text = prefab.read_text()
+    vector = r"\{x: (\S+), y: (\S+), z: (\S+)\}"
+    found = re.search(rf"BoxCollider:\n(?:.*\n)*?\s+m_Size: {vector}\n\s+m_Center: {vector}", text)
+    if found is None:
+        raise BoxNotFound(f"{prefab.name} has no BoxCollider with a size and a centre")
+    numbers = [float(g) for g in found.groups()]
+    return np.array(numbers[3:], dtype=np.float32), np.array(numbers[:3], dtype=np.float32)
+
+
+def load_fort() -> FortTable:
+    """Reads SO_Fort and the box of PF_Fort."""
+    path = SETTINGS / "SO_Fort.asset"
+    body = read_unity_yaml(path)
+    centre, size = box_collider(PREFABS / "PF_Fort.prefab")
+    return FortTable(
+        range=float(field(body, "_range", path)),
+        arc_deg=float(field(body, "_arcDeg", path)),
+        gun_arc_deg=float(field(body, "_gunArcDeg", path)),
+        gun_gap=float(field(body, "_gunGap", path)),
+        reload_seconds=float(field(body, "_reloadSeconds", path)),
+        strength=float(field(body, "_strength", path)),
+        ball_damage=float(field(body, "_ballDamage", path)),
+        aim_height=float(field(body, "_aimHeight", path)),
+        guns=jnp.asarray(vectors(field(body, "_guns", path))),
+        box_centre=jnp.asarray(centre),
+        box_size=jnp.asarray(size),
+    )
+
+
 TYPES = load_types()
 GUNNERY = load_gunnery()
+FORT = load_fort()
