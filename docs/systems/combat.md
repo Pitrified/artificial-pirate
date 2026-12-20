@@ -85,17 +85,20 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 
 - **Not in the game yet.** `LearnedHelm` steers a ship as the brig trained in the simulator (`Tools/sim`) does.
   No ship in `Game.unity` has one: it sails only in `LearnedHelmCaptureTests`, on the scene's circling brig with its `CircleHelm` taken off.
-- **The weights.** `Assets/Settings/brig_helm_v2.json`, a copy of `Tools/sim/weights/brig_helm_v2.json` (its format is in `Tools/sim/README.md`, "The exported policy"), set on the helm as a `TextAsset`.
-  It was trained against one sloop that circles either way round (a radius of 30 to 120 m, throttle 0.3 to 1.0) or, three times in ten, sails straight on (`VARIED_DUEL` in `Tools/sim/sim/env.py`).
-  `brig_helm_v1.json`, trained against a sloop circling to starboard only, stays beside it for comparison; no test or ship uses it.
-  `MlpPolicy` reads it with `JsonUtility` and runs it by hand: dense layers of 14, 64, 64 and 2, tanh after each, no allocation per decision.
+- **The weights.** `Assets/Settings/brig_helm_v3.json`, a copy of `Tools/sim/weights/brig_helm_v3.json` (its format is in `Tools/sim/README.md`, "The exported policy"), set on the helm as a `TextAsset`.
+  It was trained among the game's islands and forts, and on the open sea one time in five, against a sloop that circles either way round, sails straight on, or keeps station abeam of the brig (`TERRAIN_MIXED_DUEL` in `Tools/sim/sim/env.py`).
+  The earlier exports, `brig_helm_v1.json` and `brig_helm_v2.json`, stay in `Tools/sim/weights` only; they observe 14 numbers, and the helm refuses them.
+  `MlpPolicy` reads it with `JsonUtility` and runs it by hand: dense layers of 26, 64, 64 and 2, tanh after each, no allocation per decision.
   It reads dense layers and tanh only; a network that needs more goes through Unity's Inference Engine instead.
 - **A decision** every 0.1 s of game time (the file's `decision_seconds`), summed from the frame steps: it observes, runs the network, and holds the throttle and steering it gives through `SetInput` until the next.
-- **The observation**, 14 numbers in the simulator's order (`OBSERVATION` in `Tools/sim/sim/env.py`).
+- **The observation**, 26 numbers in the simulator's order (`OBSERVATION` in `Tools/sim/sim/env.py`).
   Its own ship: speed over the type's top speed, smoothed steering, health; for starboard then port, the reload left over the reload time (0 when ready) and 1 while a volley fires.
   The enemy: the range between the ships' origins over the gun range; the sine and cosine of its bearing off the bow (`atan2(dx, dz)` less the own yaw, clockwise from above, positive to starboard); the sine and cosine of its yaw less the own yaw; its speed over its type's top speed; its health.
+  The land: eight rays, the first along the bow, then every 45 degrees clockwise, each sampled every 4 m out to 120 m on the world's ground (`UseGround`, given with `HullContact`'s by `GameSceneWiring` and `ShipRespawn`); the distance to the first sample shallower than the ship's draft or on a pier, over 120 m, 1 when clear or with no ground.
+  The simulator reads a pier at the nearest sample of its 4 m grid and the game exactly, so a pier ray can differ by up to one sample.
+  The fort: the nearest fort of the ship's own side that can fight within 240 m of the ship, measured to the fort's root (found on the `Fort` layer); its range over 240 m, the sine and cosine of its bearing off the bow, and 1; with none, 1, 0, 0 and 0.
+  `LearnedHelmTests` checks the 26 numbers against the simulator's for the same places, from the fixture `Tools/sim/fixtures/helm_parity.json` that `Tools/sim/sim/parity.py` writes.
 - **The enemy** is the nearest afloat ship of another side, of any type, found on the gunnery's target layers within `_searchRadius` (400 m).
-  Forts are not observed, as in training.
   With no enemy the helm holds throttle 0 and the rudder amidships; a sinking ship no longer answers it.
 - It observes through internal reads: `ShipController.Speed` and `Steering`, `Broadside.ReloadLeft`, `IsFiring` and `Gunnery`.
 

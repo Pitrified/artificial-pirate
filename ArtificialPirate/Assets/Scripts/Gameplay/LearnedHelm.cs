@@ -1,24 +1,45 @@
 namespace Game.Gameplay
 {
     using UnityEngine;
+    using Game.Gameplay.World;
     using Game.Systems;
 
     /// <summary>
     /// Sails its ship as the captain trained in the simulator (Tools/sim): at each
     /// decision, every <see cref="MlpPolicy.DecisionSeconds"/> of game time, it observes its own ship and
-    /// the nearest afloat ship of another side, of any type, runs the network, and holds the throttle and
-    /// steering it gives through <see cref="ShipController.SetInput"/> until the next. The observation is
-    /// the simulator's (Tools/sim/sim/env.py, <c>OBSERVATION</c>): forts are not observed. With no such
-    /// ship within its search radius it holds throttle 0 and the rudder amidships. A sinking ship no longer
-    /// answers its helm. See docs/systems/combat.md.
+    /// the nearest afloat ship of another side, of any type, the land round it and the nearest fort of its own
+    /// side, runs the network, and holds the throttle and steering it gives through
+    /// <see cref="ShipController.SetInput"/> until the next. The observation is the simulator's
+    /// (Tools/sim/sim/env.py, <c>OBSERVATION</c>): eight land rays, as Tools/sim/sim/terrain.py's
+    /// <c>land_rays</c> samples them on the world's ground (<see cref="UseGround"/>; with none the sea is
+    /// open), and the fort. With no enemy ship within its search radius it holds throttle 0 and the rudder
+    /// amidships. A sinking ship no longer answers its helm. See docs/systems/combat.md.
     /// </summary>
     public sealed class LearnedHelm : MonoBehaviour
     {
         /// <summary>How many numbers it observes.</summary>
-        internal const int ObservationSize = 14;
+        internal const int ObservationSize = 26;
+
+        /// <summary>The land rays: the first along the bow, then every 360 / LandRays degrees clockwise.</summary>
+        internal const int LandRays = 8;
+
+        /// <summary>How far a land ray reaches (m), and the gap between its samples (m); the simulator's.</summary>
+        internal const float LandRayMetres = 120f;
+        internal const float LandRayStepMetres = 4f;
+
+        /// <summary>How far it sees a fort (m), to the fort's root; the simulator's FORT_SEE_M.</summary>
+        internal const float FortSeeMetres = 240f;
 
         private const int ActionSize = 2;
         private const int MaxFound = 16;
+        private const int FightSize = 14;
+        private const int LandFirst = FightSize;
+        private const int FortFirst = LandFirst + LandRays;
+        private const int LandSamples = (int)(LandRayMetres / LandRayStepMetres);
+        private const string FortLayerName = "Fort";
+
+        // A fort's body lies behind its root, so its collider can reach a sphere that its root is outside of.
+        private const float FortBodyMarginMetres = 30f;
 
         // A decision falls due within this of its time, so steps of 1/30 s, summed in floats, make one every third step.
         private const float DueSlackSeconds = 1e-4f;
@@ -30,6 +51,8 @@ namespace Game.Gameplay
             "starboard_reload", "starboard_firing", "port_reload", "port_firing",
             "enemy_range", "enemy_bearing_sin", "enemy_bearing_cos", "enemy_heading_sin", "enemy_heading_cos",
             "enemy_speed", "enemy_health",
+            "land_0", "land_1", "land_2", "land_3", "land_4", "land_5", "land_6", "land_7",
+            "fort_range", "fort_bearing_sin", "fort_bearing_cos", "fort_seen",
         };
 
         [SerializeField] private ShipController _ship;
@@ -47,6 +70,8 @@ namespace Game.Gameplay
         private readonly float[] _observation = new float[ObservationSize];
         private readonly float[] _action = new float[ActionSize];
         private MlpPolicy _policy;
+        private WorldGenerator _ground;
+        private int _fortMask;
         private float _untilDecision;
         private Broadside _enemy;
         private ShipController _enemyShip;
@@ -81,9 +106,16 @@ namespace Game.Gameplay
             Load();
         }
 
+        /// <summary>The world whose ground the land rays read; none, and the sea is open to the horizon.</summary>
+        public void UseGround(WorldGenerator ground)
+        {
+            _ground = ground;
+        }
+
         private void Load()
         {
             _policy = null;
+            _fortMask = LayerMask.GetMask(FortLayerName);
             _untilDecision = 0f;
             if (_weights == null)
             {
@@ -210,6 +242,79 @@ namespace Game.Gameplay
             _observation[11] = Mathf.Cos(heading);
             _observation[12] = _enemyShip.Speed / _enemyShip.Type.MaxSpeed;
             _observation[13] = _enemy.Health;
+            ObserveLand(own.position, yaw);
+            ObserveFort(own.position, yaw);
+        }
+
+        /// <summary>
+        /// The land rays, as Tools/sim/sim/terrain.py's <c>land_rays</c>: each the distance to the first
+        /// sample, every <see cref="LandRayStepMetres"/>, where the ground is shallower than the ship's draft
+        /// or on a pier, over <see cref="LandRayMetres"/>; 1 when none is, and on no ground.
+        /// </summary>
+        private void ObserveLand(Vector3 position, float yaw)
+        {
+            float draft = _ship.Type.Draft;
+            for (int k = 0; k < LandRays; k++)
+            {
+                float result = 1f;
+                if (_ground != null)
+                {
+                    float angle = yaw + k * (2f * Mathf.PI / LandRays);
+                    float dx = Mathf.Sin(angle);
+                    float dz = Mathf.Cos(angle);
+                    for (int s = 1; s <= LandSamples; s++)
+                    {
+                        float distance = s * LandRayStepMetres;
+                        float x = position.x + dx * distance;
+                        float z = position.z + dz * distance;
+                        if (_ground.HeightAt(x, z) > -draft || _ground.PierAt(x, z))
+                        {
+                            result = distance / LandRayMetres;
+                            break;
+                        }
+                    }
+                }
+                _observation[LandFirst + k] = result;
+            }
+        }
+
+        /// <summary>
+        /// The nearest fort of its own side that can fight within <see cref="FortSeeMetres"/> of the ship,
+        /// measured to the fort's root; with none, range 1 and the rest 0.
+        /// </summary>
+        private void ObserveFort(Vector3 position, float yaw)
+        {
+            Fort nearest = null;
+            float best = FortSeeMetres * FortSeeMetres;
+            int count = Physics.OverlapSphereNonAlloc(position, FortSeeMetres + FortBodyMarginMetres, _found, _fortMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Fort fort = _found[i].GetComponentInParent<Fort>();
+                if (fort == null || fort.Side != _guns.Side || !fort.CanFight)
+                {
+                    continue;
+                }
+                float distance = Broadside.Flat(fort.transform.position - position).sqrMagnitude;
+                if (distance <= best)
+                {
+                    best = distance;
+                    nearest = fort;
+                }
+            }
+            if (nearest == null)
+            {
+                _observation[FortFirst] = 1f;
+                _observation[FortFirst + 1] = 0f;
+                _observation[FortFirst + 2] = 0f;
+                _observation[FortFirst + 3] = 0f;
+                return;
+            }
+            Vector3 to = Broadside.Flat(nearest.transform.position - position);
+            float bearing = Mathf.Atan2(to.x, to.z) - yaw;
+            _observation[FortFirst] = to.magnitude / FortSeeMetres;
+            _observation[FortFirst + 1] = Mathf.Sin(bearing);
+            _observation[FortFirst + 2] = Mathf.Cos(bearing);
+            _observation[FortFirst + 3] = 1f;
         }
 
         /// <summary>The yaw of <paramref name="t"/>'s bow on the water, in radians, clockwise from +z seen from above.</summary>

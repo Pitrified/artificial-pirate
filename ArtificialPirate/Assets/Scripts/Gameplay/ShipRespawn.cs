@@ -143,6 +143,10 @@ namespace Game.Gameplay
             {
                 contact.UseGround(_world);
             }
+            if (_current.TryGetComponent(out LearnedHelm helm))
+            {
+                helm.UseGround(_world);
+            }
             if (_current.TryGetComponent(out ShipSails sails))
             {
                 sails.UseWind(_world.WindFromDeg);

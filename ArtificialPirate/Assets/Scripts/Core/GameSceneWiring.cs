@@ -238,6 +238,10 @@ namespace Game.Core
             {
                 contact.UseGround(_world.World);
             }
+            if (_ship.TryGetComponent(out LearnedHelm helm))
+            {
+                helm.UseGround(_world.World);
+            }
             if (_ship.TryGetComponent(out ShipSails sails))
             {
                 sails.UseWind(_world.World.WindFromDeg);

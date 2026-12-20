@@ -33,7 +33,7 @@ namespace Game.Tests.PlayMode
         private const float AfterSinkingSeconds = 3f;
         private const float MinSailedMetres = 5f;
         private const int WorldSeed = 7;
-        private const string WeightsFile = "brig_helm_v2.json";
+        private const string WeightsFile = "brig_helm_v3.json";
         private const float SearchRadius = 400f;
         private const float SloopThrottle = 0.5f;
         private const float StartDistance = 150f;
