@@ -197,3 +197,16 @@ In [`tracking.md`](tracking.md):
   - c. Drop the fort inputs from v3's observation (back to 22), forts still in the simulator.
   - Recommended: a, because Q6 chose to show the brig the fort so it can learn to use it, and that needs fights near forts to learn from; a quarter keeps most episodes like the game's.
   - ANS: a (given in chat as "Q1 a", read as Q12, the only open question).
+
+### From phase 3's training (2026-12-20)
+
+- Q13: v3 misses two of phase 3's "Done when" lines; what now?
+  The details are in `03_train_v3.md`, "What the implementation found".
+  Against v2, v3 is much stronger against the station-keeper (damage taken 0.004 against 0.150), grounds half as often, and takes about half the damage on the terrain mix.
+  But it ties v2 on the terrain mix's return (1.822 against 1.821) instead of beating it, and on the open-sea varied duel it sinks fewer sloops (0.897 against 0.950), almost all of the gap against the sloop sailing straight away.
+  The game's sloop today circles (`CircleHelm`), where v3 and v2 are level.
+  - a. Accept v3 and go on to phase 4, recording the misses as findings; the in-game run in phase 5 judges it. Export seed 2 instead of seed 1: the same on terrain (1.820 against 1.822), better on the open sea (sunk 0.927 against 0.897).
+  - b. One more training of 3 x 200M (about 40 min) with the mix moved towards the straight sailer, e.g. circles 0.4, straight 0.3, station-keeper 0.3, then compare again.
+  - c. Accept v3 as exported (seed 1) and go on.
+  - Recommended: a, because the game's sloops circle, where v3 matches v2, and v3 adds what v2 lacks (the station-keeper, the land); seed 2 is the better all-rounder of the two tied seeds.
+  - NEW_ANS:
