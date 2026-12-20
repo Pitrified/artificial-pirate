@@ -185,3 +185,15 @@ In [`tracking.md`](tracking.md):
   - b. Keep all three in the game's settings.
   - Recommended: a, because the game ships what it uses, and the simulator's folder is where comparisons run.
   - ANS: as recommended (2026-12-09).
+
+### From phase 3's code (2026-12-20)
+
+- Q12: The brig almost never fights near a fort in training.
+  In the 2M-step smoke run of `TERRAIN_MIXED_DUEL`, the sloop was within a fort's range and arc in about 0.5 % of decisions, for every policy: the starts are drawn round the patch's centre, 400 m across, and a patch's 1 to 4 forts are usually farther off.
+  So the 4 fort inputs (Q6) would stay at "none" almost all the time, and v3 could not learn anything about fighting under a fort's guns.
+  In the game the sailing brig's circle is about 400 m from the fixed settled island's fort, so a chase may still lead there.
+  - a. A fort share: a quarter of the land episodes start round a point 60 to 150 m out to sea in front of one of the patch's forts (drawn on a key of its own), the rest as now; the starts still checked on water. The same training time.
+  - b. Train as is: forts in the world but rare, a finding for phase 4; the fort inputs mostly unused.
+  - c. Drop the fort inputs from v3's observation (back to 22), forts still in the simulator.
+  - Recommended: a, because Q6 chose to show the brig the fort so it can learn to use it, and that needs fights near forts to learn from; a quarter keeps most episodes like the game's.
+  - NEW_ANS:
