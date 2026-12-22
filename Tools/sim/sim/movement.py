@@ -1,6 +1,6 @@
 """ShipController.Tick: speed, smoothed steering, a move along the bow, then the yaw.
 
-No hull contact and no grounding: ships pass through each other on an open sea.
+No hull contact: ships pass through each other. Grounding, HullContact.RunAground, is in terrain.py.
 """
 
 from __future__ import annotations

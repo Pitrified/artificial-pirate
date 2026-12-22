@@ -3,6 +3,8 @@
 All four batteries of Battery.cs are kept; a type with no guns in one (the sloop's and the
 brig's bow and stern) never targets with it.
 Every gun's shot is computed each step and masked by whether it fires.
+With forts (on terrain) the targets are the ships, then the fort slots: a target index from the
+number of ships on is a fort, aimed at as Fort.AimPoint does and not moving.
 """
 
 from __future__ import annotations
@@ -11,8 +13,8 @@ import jax
 import jax.numpy as jnp
 
 from .movement import velocity
-from .state import DT, Batteries, Ships, afloat, forward, right
-from .types import BEARINGS_DEG, GUNNERY, TYPES
+from .state import DT, FORT_SIDE, N_FORTS, Batteries, Forts, Ships, afloat, fort_can_fight, forward, right
+from .types import BEARINGS_DEG, FORT, GUNNERY, TYPES
 
 # Broadside.LeadIterations: the still-target solve runs this many times plus one.
 LEAD_ITERATIONS = 2
@@ -41,13 +43,17 @@ def wrap(angle):
     return (angle + jnp.pi) % (2.0 * jnp.pi) - jnp.pi
 
 
-def ranges_and_arcs(ships: Ships):
+def ranges_and_arcs(ships: Ships, forts: Forts | None = None):
     """
-    The flat distance between ship origins, (ships, others), and whether each other ship is
-    within range and within each battery's arc, (ships, 4, others): Broadside.InArc.
+    The flat distance from each ship's origin to each target's, (ships, targets), and whether each
+    target is within range and within each battery's arc, (ships, 4, targets): Broadside.InArc.
+    The targets are the ships, then the fort slots when `forts` is given (measured to the fort's root).
     """
-    dx = ships.x[None, :] - ships.x[:, None]
-    dz = ships.z[None, :] - ships.z[:, None]
+    tx, tz = ships.x, ships.z
+    if forts is not None:
+        tx, tz = jnp.concatenate([tx, forts.x]), jnp.concatenate([tz, forts.z])
+    dx = tx[None, :] - ships.x[:, None]
+    dz = tz[None, :] - ships.z[:, None]
     distance = jnp.sqrt(dx * dx + dz * dz)
     heading = jnp.arctan2(dx, dz)
     bearing = ships.yaw[:, None] + BEARINGS[None, :]
@@ -56,9 +62,15 @@ def ranges_and_arcs(ships: Ships):
     return distance, in_arc
 
 
-def look(ships: Ships, distance, in_arc):
-    """Broadside.Look: each battery's nearest afloat ship of another side within its range and arc, or -1."""
+def look(ships: Ships, distance, in_arc, forts: Forts | None = None):
+    """
+    Broadside.Look: each battery's nearest target of another side that can fight, within its range and arc, or -1.
+    A ship on the forts' side does not target a fort.
+    """
     enemy = (ships.side[:, None] != ships.side[None, :]) & afloat(ships)[None, :]
+    if forts is not None:
+        hostile = (ships.side != FORT_SIDE)[:, None] & fort_can_fight(forts)[None, :]
+        enemy = jnp.concatenate([enemy, hostile], axis=1)
     has_guns = TYPES.volley_steps[ships.type] > 0
     candidate = in_arc & enemy[:, None, :] & has_guns[:, :, None]
     nearest = jnp.argmin(jnp.where(candidate, distance[:, None, :], jnp.inf), axis=-1)
@@ -129,20 +141,54 @@ def scatter(v, stray, across, u_pitch, u_yaw):
     return px * cy + pz * sy, py, -px * sy + pz * cy
 
 
-def tick(key, ships: Ships, batteries: Batteries, dt):
+def ship_aim(ships: Ships, j, u_along):
     """
-    One step of every ship's batteries.
+    The aim point on ship(s) `j`: on the centreline at half the freeboard, `u_along` (a draw in [0, 1))
+    spread over GUNNERY.aim_along_length of the half length; and the ship's velocity, the lead's.
+    Returns x, y, z, vx, vz.
+    """
+    t = ships.type[j]
+    tfx, tfz = forward(ships.yaw[j])
+    along = (2.0 * u_along - 1.0) * GUNNERY.aim_along_length * TYPES.half_length[t]
+    ax = ships.x[j] + tfx * along
+    az = ships.z[j] + tfz * along
+    ay = jnp.broadcast_to(TYPES.freeboard[t] * 0.5, ax.shape)
+    tvx, tvz = velocity(ships)
+    return ax, ay, az, tvx[j], tvz[j]
+
+
+def fort_aim(forts: Forts, f, u_along):
+    """
+    Fort.AimPoint on fort(s) `f`: across the box's width at the aim height, `u_along` spread over
+    GUNNERY.aim_along_length of the half width off the box's middle, which stands inland of the root.
+    Returns x, y, z.
+    """
+    along = (2.0 * u_along - 1.0) * GUNNERY.aim_along_length
+    lateral = FORT.box_centre[0] + along * FORT.box_size[0] * 0.5
+    depth = FORT.box_centre[2]
+    rx, rz = right(forts.yaw[f])
+    fx, fz = forward(forts.yaw[f])
+    return (
+        forts.x[f] + rx * lateral + fx * depth,
+        jnp.broadcast_to(FORT.aim_height, along.shape),
+        forts.z[f] + rz * lateral + fz * depth,
+    )
+
+
+def tick(key, ships: Ships, batteries: Batteries, dt, forts: Forts | None = None):
+    """
+    One step of every ship's batteries; with `forts`, the fort slots are targets after the ships.
 
     Returns the ships (their look timers), the batteries, and the shots of this step:
     a mask (ships, 4, guns) of the guns that fire, their muzzles and their velocities (ships, 4, guns, 3).
     """
     own_afloat = afloat(ships)
-    distance, in_arc = ranges_and_arcs(ships)
+    distance, in_arc = ranges_and_arcs(ships, forts)
 
     look_timer = ships.look_timer - dt
     looking = look_timer <= 0.0
     look_timer = jnp.where(looking, GUNNERY.look_seconds, look_timer)
-    target = jnp.where(looking[:, None], look(ships, distance, in_arc), batteries.target)
+    target = jnp.where(looking[:, None], look(ships, distance, in_arc, forts), batteries.target)
 
     # Broadside.Step.
     timer = batteries.timer - dt
@@ -153,7 +199,8 @@ def tick(key, ships: Ships, batteries: Batteries, dt):
     due = firing & (timer <= 0.0)
     safe_target = jnp.maximum(target, 0)
     target_in_arc = jnp.take_along_axis(in_arc, safe_target[:, :, None], axis=2)[:, :, 0]
-    target_ok = (target >= 0) & afloat(ships)[safe_target] & target_in_arc
+    can_fight = afloat(ships) if forts is None else jnp.concatenate([afloat(ships), fort_can_fight(forts)])
+    target_ok = (target >= 0) & can_fight[safe_target] & target_in_arc
     fire_now = due & target_ok
     step_fired = next_step
     next_step = jnp.where(fire_now, next_step + 1, next_step)
@@ -189,18 +236,18 @@ def tick(key, ships: Ships, batteries: Batteries, dt):
     my = local[..., 1]
     mz = ex(ships.z) + ex(rz) * local[..., 0] + ex(fz) * local[..., 2]
 
-    # The aim point: on the target's centreline at half its freeboard, along its length.
+    # The aim point and the lead's velocity: a ship's, or a fort's box, which does not move.
+    n = ships.x.shape[0]
     u = jax.random.uniform(key, (*fire.shape, 3))
-    tt = t[safe_target][:, :, None]
-    tx = ships.x[safe_target][:, :, None]
-    tz = ships.z[safe_target][:, :, None]
-    tfx, tfz = forward(ships.yaw[safe_target][:, :, None])
-    along = (2.0 * u[..., 0] - 1.0) * GUNNERY.aim_along_length * TYPES.half_length[tt]
-    ax = tx + tfx * along
-    az = tz + tfz * along
-    ay = jnp.broadcast_to(TYPES.freeboard[tt] * 0.5, ax.shape)
-    tvx, tvz = velocity(ships)
-    v, ok = solve(mx, my, mz, ax, ay, az, tvx[safe_target][:, :, None], tvz[safe_target][:, :, None])
+    ship = jnp.minimum(safe_target, n - 1)[:, :, None]
+    ax, ay, az, tvx, tvz = ship_aim(ships, ship, u[..., 0])
+    if forts is not None:
+        at_fort = (safe_target >= n)[:, :, None]
+        fort = jnp.clip(safe_target - n, 0, N_FORTS - 1)[:, :, None]
+        fx_, fy_, fz_ = fort_aim(forts, fort, u[..., 0])
+        ax, ay, az = jnp.where(at_fort, fx_, ax), jnp.where(at_fort, fy_, ay), jnp.where(at_fort, fz_, az)
+        tvx, tvz = jnp.where(at_fort, 0.0, tvx), jnp.where(at_fort, 0.0, tvz)
+    v, ok = solve(mx, my, mz, ax, ay, az, tvx, tvz)
 
     bearing = (ships.yaw[:, None] + BEARINGS[None, :])[:, :, None]
     arc = ARCS[None, :, None]

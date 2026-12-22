@@ -11,12 +11,16 @@ from typing import NamedTuple
 
 import jax.numpy as jnp
 
-from .types import BEARINGS_DEG
+from .types import BEARINGS_DEG, FORT
 
 DT = 1.0 / 30.0
 PHYSICS_PER_DECISION = 3
 N_BALLS = 64
 N_BATTERIES = len(BEARINGS_DEG)
+# The fort slots of an environment: the export's patches hold 1 to 4 forts.
+N_FORTS = 4
+# Every fort fights on the pirates' side, which is the brig's, side 0, in every scenario.
+FORT_SIDE = 0
 
 
 class Ships(NamedTuple):
@@ -59,21 +63,58 @@ class Balls(NamedTuple):
     live: jnp.ndarray
 
 
+class Forts(NamedTuple):
+    """One row per fort slot; a slot with no fort (`present` false) does nothing and is nothing's target."""
+
+    x: jnp.ndarray
+    z: jnp.ndarray
+    yaw: jnp.ndarray  # its facing (+Z), clockwise from north, radians
+    present: jnp.ndarray
+    health: jnp.ndarray  # 1 whole, 0 silenced
+    look_timer: jnp.ndarray  # Fort._lookTimer
+    gap_timer: jnp.ndarray  # Fort._gapTimer: until the next gun may fire
+    next_gun: jnp.ndarray  # Fort._nextGun
+    reload: jnp.ndarray  # (N_FORTS, guns): each gun's reload left
+    target: jnp.ndarray  # a ship index, -1 for none
+
+
 class SimState(NamedTuple):
     """Everything one environment carries from step to step."""
 
     ships: Ships
     batteries: Batteries
     balls: Balls
+    forts: Forts
     shots: jnp.ndarray  # per ship: balls launched
     hits: jnp.ndarray  # per ship: balls of its that struck another hull
     battery_hits: jnp.ndarray  # (ships, 4): those hits by the battery that fired them
     dropped: jnp.ndarray  # shots dropped because the pool was full
+    groundings: jnp.ndarray  # per ship: the steps it ran aground (each a blow, harmful or not)
+    ground_damage: jnp.ndarray  # per ship: the health lost to those blows
     time: jnp.ndarray  # seconds simulated
 
 
-def make_state(types, sides, x, z, yaw_deg) -> SimState:
-    """A fresh state: ships at rest, whole, loaded, at the given places; no ball flying."""
+def make_forts(x=(), z=(), yaw_deg=()) -> Forts:
+    """Fort slots: the given forts whole and loaded, the rest of the N_FORTS slots empty."""
+    count = len(x)
+    pad = N_FORTS - count
+    zeros = jnp.zeros(N_FORTS, dtype=jnp.float32)
+    return Forts(
+        x=jnp.pad(jnp.asarray(x, dtype=jnp.float32), (0, pad)),
+        z=jnp.pad(jnp.asarray(z, dtype=jnp.float32), (0, pad)),
+        yaw=jnp.pad(jnp.radians(jnp.asarray(yaw_deg, dtype=jnp.float32)), (0, pad)),
+        present=jnp.arange(N_FORTS) < count,
+        health=jnp.ones(N_FORTS, dtype=jnp.float32),
+        look_timer=zeros,
+        gap_timer=zeros,
+        next_gun=jnp.zeros(N_FORTS, dtype=jnp.int32),
+        reload=jnp.zeros((N_FORTS, FORT.guns.shape[0]), dtype=jnp.float32),
+        target=jnp.full(N_FORTS, -1, dtype=jnp.int32),
+    )
+
+
+def make_state(types, sides, x, z, yaw_deg, forts: Forts | None = None) -> SimState:
+    """A fresh state: ships at rest, whole, loaded, at the given places; no ball flying; no fort unless given."""
     types = jnp.asarray(types, dtype=jnp.int32)
     n = types.shape[0]
     zeros = jnp.zeros(n, dtype=jnp.float32)
@@ -112,10 +153,13 @@ def make_state(types, sides, x, z, yaw_deg) -> SimState:
         ships=ships,
         batteries=batteries,
         balls=balls,
+        forts=make_forts() if forts is None else forts,
         shots=jnp.zeros(n, dtype=jnp.int32),
         hits=jnp.zeros(n, dtype=jnp.int32),
         battery_hits=jnp.zeros((n, N_BATTERIES), dtype=jnp.int32),
         dropped=jnp.zeros((), dtype=jnp.int32),
+        groundings=jnp.zeros(n, dtype=jnp.int32),
+        ground_damage=zeros,
         time=jnp.zeros((), dtype=jnp.float32),
     )
 
@@ -133,3 +177,8 @@ def right(yaw):
 def afloat(ships: Ships):
     """Broadside.Afloat: still on, and not sinking. Only such a ship fires or is a target."""
     return ships.alive & ~ships.sinking
+
+
+def fort_can_fight(forts: Forts):
+    """Fort.CanFight: there, and not silenced. Only such a fort fires or is a target."""
+    return forts.present & (forts.health > 0.0)

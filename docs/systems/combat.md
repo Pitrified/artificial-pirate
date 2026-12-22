@@ -79,24 +79,38 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 - The Game scene's second brig sails a circle 90 m across, centred at (70, -70), at half throttle, turning to starboard, its sails set. The circle is inside the start clearing (340 m round the origin, `docs/systems/world.md`), the only water clear of islands in every world. Its sails follow the world's wind round the circle (`docs/systems/ship-controller.md`).
 - **Coming back.** `ShipRespawn` keeps a ship in the scene: the scene's ship is its template, kept inactive, copied at its place when the scene starts. When the copy sinks, after `_delay` (60 s) and once the player's ship is more than `_clearance` (300 m) from that place, the sunk copy is removed and a new one made. A new copy is the only way back to a whole ship: fallen masts are destroyed as they sink. Copies keep the template's references to the scene; `GameSceneWiring` gives each respawn the world (`UseWorld`): its ground, so a moving ship stops at a shore, and its wind, for the sails.
 - **The giant at anchor.** The pirate giant lies at anchor at (-150, 0, 200), inside the start clearing, which was widened for it so its whole hull floats in open water in every world; its own `ShipRespawn` brings it back.
+- **The circling brig fights.** The template of the second brig carries a `LearnedHelm` beside its `CircleHelm`: it sails its circle until a ship of another side comes near, then fights as the learned captain, and returns to its circle when left alone (the switch is in "The learned helm"). A copy made by `ShipRespawn` has both.
 - Neither brig is saved: both start whole on every load.
 
 ## The learned helm (`LearnedHelm`, `MlpPolicy`)
 
-- **Not in the game yet.** `LearnedHelm` steers a ship as the brig trained in the simulator (`Tools/sim`) does.
-  No ship in `Game.unity` has one: it sails only in `LearnedHelmCaptureTests`, on the scene's circling brig with its `CircleHelm` taken off.
-- **The weights.** `Assets/Settings/brig_helm_v2.json`, a copy of `Tools/sim/weights/brig_helm_v2.json` (its format is in `Tools/sim/README.md`, "The exported policy"), set on the helm as a `TextAsset`.
-  It was trained against one sloop that circles either way round (a radius of 30 to 120 m, throttle 0.3 to 1.0) or, three times in ten, sails straight on (`VARIED_DUEL` in `Tools/sim/sim/env.py`).
-  `brig_helm_v1.json`, trained against a sloop circling to starboard only, stays beside it for comparison; no test or ship uses it.
-  `MlpPolicy` reads it with `JsonUtility` and runs it by hand: dense layers of 14, 64, 64 and 2, tanh after each, no allocation per decision.
+- **In the game.** `LearnedHelm` steers a ship as the brig trained in the simulator (`Tools/sim`) does.
+  The Game scene's circling brig has one beside its `CircleHelm`, on `brig_helm_v3.json`; no other ship does.
+  Other ship types, as its own ship or as the enemy it fights, are not tested beyond the sloop it was trained against.
+  On a ship with no `CircleHelm`, as in `LearnedHelmCaptureTests`, it is always engaged and steers by the network whenever an enemy is within its search radius.
+- **The weights.** `Assets/Settings/brig_helm_v3.json`, a copy of `Tools/sim/weights/brig_helm_v3.json` (its format is in `Tools/sim/README.md`, "The exported policy"), set on the helm as a `TextAsset`.
+  It was trained among the game's islands and forts, and on the open sea one time in five, against a sloop that circles either way round, sails straight on, or keeps station abeam of the brig (`TERRAIN_MIXED_DUEL` in `Tools/sim/sim/env.py`).
+  The earlier exports, `brig_helm_v1.json` and `brig_helm_v2.json`, stay in `Tools/sim/weights` only; they observe 14 numbers, and the helm refuses them.
+  `MlpPolicy` reads it with `JsonUtility` and runs it by hand: dense layers of 26, 64, 64 and 2, tanh after each, no allocation per decision.
   It reads dense layers and tanh only; a network that needs more goes through Unity's Inference Engine instead.
 - **A decision** every 0.1 s of game time (the file's `decision_seconds`), summed from the frame steps: it observes, runs the network, and holds the throttle and steering it gives through `SetInput` until the next.
-- **The observation**, 14 numbers in the simulator's order (`OBSERVATION` in `Tools/sim/sim/env.py`).
+- **The observation**, 26 numbers in the simulator's order (`OBSERVATION` in `Tools/sim/sim/env.py`).
   Its own ship: speed over the type's top speed, smoothed steering, health; for starboard then port, the reload left over the reload time (0 when ready) and 1 while a volley fires.
   The enemy: the range between the ships' origins over the gun range; the sine and cosine of its bearing off the bow (`atan2(dx, dz)` less the own yaw, clockwise from above, positive to starboard); the sine and cosine of its yaw less the own yaw; its speed over its type's top speed; its health.
+  The land: eight rays, the first along the bow, then every 45 degrees clockwise, each sampled every 4 m out to 120 m on the world's ground (`UseGround`, given with `HullContact`'s by `GameSceneWiring` and `ShipRespawn`); the distance to the first sample shallower than the ship's draft or on a pier, over 120 m, 1 when clear or with no ground.
+  The simulator reads a pier at the nearest sample of its 4 m grid and the game exactly, so a pier ray can differ by up to one sample.
+  The fort: the nearest fort of the ship's own side that can fight within 240 m of the ship, measured to the fort's root (found on the `Fort` layer); its range over 240 m, the sine and cosine of its bearing off the bow, and 1; with none, 1, 0, 0 and 0.
+  `LearnedHelmTests` checks the 26 numbers against the simulator's for the same places, from the fixture `Tools/sim/fixtures/helm_parity.json` that `Tools/sim/sim/parity.py` writes.
 - **The enemy** is the nearest afloat ship of another side, of any type, found on the gunnery's target layers within `_searchRadius` (400 m).
-  Forts are not observed, as in training.
   With no enemy the helm holds throttle 0 and the rudder amidships; a sinking ship no longer answers it.
+- **The switch**, with a `CircleHelm` beside it:
+  idle, the circle sails the ship and the helm only looks for an enemy at each decision; it engages, switching the circle off and steering by the network, when the nearest enemy is within `_engageRange` (150 m), or when the ship's `ShipDamage.Damaged` has fired since the last decision and an enemy is within the search radius.
+  `Damaged` cannot tell a ball from a ram or a grounding, so a blow with no enemy within the search radius changes nothing and is forgotten at the next decision.
+  Engaged, it hands the ship back, switching the circle on, once `_leaveSeconds` (10 s) have passed with no enemy within `_leaveRange` (300 m); an enemy within it, seen at any decision, restarts the count.
+  Engaged with no enemy at all it holds throttle 0 until then.
+  The circle steers the ship back onto its circle from wherever it is, as after a push.
+  It subscribes to `Damaged` in `OnEnable` and unsubscribes in `OnDisable`; a `ShipRespawn` copy is made inactive and switched on, so each copy subscribes on its own.
+  The three numbers are serialized fields with tooltips.
 - It observes through internal reads: `ShipController.Speed` and `Steering`, `Broadside.ReloadLeft`, `IsFiring` and `Gunnery`.
 
 ## In the player's view
@@ -118,9 +132,9 @@ Other ships sail on their own through a helm, and a sunk one comes back.
 - `FortTests` (EditMode): a fort bears on a ship of another side within its range and its arc, not beyond the range or behind it, never on its own side, on the nearest; its guns one at a time a gap apart, each reloading, each from its mouth; a target far to one side fired at only by the guns on that side, the others at rest; its balls striking a ship for its damage over the ship's strength; a ship's broadside bearing on a fort, its balls taking their damage over the fort's strength; silenced at no health (no more shots, barrels at rest, smoke, not fought), restored whole and firing; a fort's ball passing through its own body.
 - `CombatEffectsTests` (EditMode): a launch flashes and smokes, a hull hit throws splinters and dust, a wreck smokes from above its heaviest hit only below the threshold.
 - `CircleHelmTests` (EditMode): onto the circle from inside and outside, round the way it is told, back after a push.
-- `LearnedHelmTests` (EditMode): the C# forward pass gives the simulator's actions on the 100 checks exported with the weights; a file with another activation refused; the game's copy of the weights the simulator's; two hand-placed ships observed, at rest and under way with the port side firing, as the simulator's `observe_ship` does; the helm steering by the network, and holding still with no enemy.
+- `LearnedHelmTests` (EditMode): the C# forward pass gives the simulator's actions on the 100 checks exported with the weights; a file with another activation refused; the game's copy of the weights the simulator's; two hand-placed ships observed, at rest and under way with the port side firing, as the simulator's `observe_ship` does; the helm steering by the network, and holding still with no enemy; the switch: idle with no enemy or one just beyond 150 m, engaged within 150 m, engaged by a hit from farther with an enemy in the search radius, not by a hit with none, given back after 10 s with the enemy beyond 300 m or gone, not while one is within 300 m (shorter spells away do not add up), and always engaged with no `CircleHelm`.
 - `LearnedHelmCaptureTests` (PlayMode): the learned brig against one sloop and against two on `CircleHelm` circles to starboard, against one circling to port, and against one sailing straight on past it, in open water; with `CAPTURE_SEQUENCE_DIR`, a folder per fight with frames from above, `fight.csv` (a line per second) and `summary.txt`.
 - `ShipBarsTests` (EditMode): a bar for each other ship in reach, none for the player's, beyond reach or behind the camera, coloured by side, filled to health; a red bar over a fort in reach at its bar point, filled to its health, none beyond reach or once silenced; the shake dying away.
-- `ShipsAtSeaTests` (PlayMode): a sunk ship back after the delay only when the player is clear; the Game scene's circling brig on its circle for a minute without running aground; the anchored giant in water deeper than its draft along its whole hull in three new worlds.
+- `ShipsAtSeaTests` (PlayMode): a sunk ship back after the delay only when the player is clear; the Game scene's circling brig on its circle for a minute without running aground and not engaged while the player is far; it turns to fight and fires a volley when the player's sloop is 120 m off; a hit from farther engages it only while its helm is on (so a respawned copy hears its hull's hits); the anchored giant in water deeper than its draft along its whole hull in three new worlds.
 - `FightTests` (PlayMode): the sloop abeam of the anchored brig; both fire and both are hit, a bar over the brig, the sunk brig back.
 - `BuiltModelTests`: a barrel's mouth at each of the type's guns, every battery; a barrel object per gun of each battery, a broadside's on its side.
