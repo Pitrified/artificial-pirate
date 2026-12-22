@@ -1,0 +1,38 @@
+---
+status: planned
+---
+
+# Phase 3 - The water under that sky
+
+## Overview
+
+The water reflects the sky that is there, lets light through its crests, and glitters toward the sun.
+Context: [`00_start.md`](00_start.md), depends on [`02_sky.md`](02_sky.md). The reference's numbers are in `3d-ultra-realistic-water/SKILL.md` of MengTo/Skills at `e822e1e`; they were tuned with bloom and tone mapping, so they are starting points.
+
+## Goals
+
+1. The reflection from `SkyColour` in place of the flat `_WaterSky`.
+2. Light through the wave crests when looking toward the sun.
+3. A glitter path in place of the white blotches.
+4. The first GPU numbers of the change.
+
+## Plan
+
+One change at a time, each compared with the frame before it from the same captures:
+
+- **Reflection**: `SkyColour` at the view reflected in the wave's normal, kept above the horizon (`abs(y)`), since wave backs otherwise reflect the ground; `_WaterSky` goes. The Fresnel's 0.6 cap is looked at again.
+- **Crests**: the palette's shallow colour added where a wave is high, steep and toward the sun.
+- **Glitter**: a narrow lobe on the detail normals over a broad faint one, in the light's colour; fading with distance as the waves do, so it does not shimmer far out; the moon's at night.
+- **Shadows** on the water keep what they do now: less sunlight and glint, not less sky.
+- **Cost**: the added work per water pixel is one `SkyColour` for the reflection and one for the fade, with no new texture read. If the phone shows it too dear, the fade's is dropped nearer than 400 m, where it does nothing.
+
+## Out of scope
+
+- Wake and foam, more or other waves (the C# `WaveField` stays the same sum), planar reflections.
+
+## Done when
+
+- The chase view at the golden hour beside the reference's `preview.jpg`, and all palettes on one sheet, sent to the user.
+- A sequence shows no boiling or shimmer in the far water at any palette, measured with `measure.py motion` against the same sequence before the phase.
+- `Tools/gates.sh all` passes; `docs/systems/water.md` updated.
+- A `dev` APK built from the commit. The user's Pixel 6 run is wanted here but holds nothing up: phase 4 can start without it.

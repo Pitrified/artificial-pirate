@@ -1,5 +1,5 @@
 ---
-status: draft
+status: planned
 priority: 1
 description: |
   What this game's graphics can take from MengTo/Skills, a public library of agent skills whose
@@ -101,7 +101,8 @@ Without a night the sun would have to jump back or go backwards in view.
 - The last run on a Pixel 7 class phone read in the plans is of 2026-11-30, on a Pixel 7 Pro (`19_shadow_streaks`): GPU p50 12.3 ms and p95 13.8 ms on the giant, of 16.7. About 3 ms of room, with work added since.
 - The Pixel 10 Pro on 2026-12-22, in a fight: GPU p50 8.3 ms, p95 10.3 ms.
 - The four palettes add next to nothing. What costs is the clouds in the sky and the sky's function in each water pixel, and the water fills much of the screen.
-  Two runs on the same phone, before and after, settle it; best on the Pixel 7 Pro.
+  Two runs on the same phone, before and after, settle it: the Pixel 6 (Q6). Its numbers are not comparable with the Pixel 7 Pro's above.
+- The setting that holds the time (Q4) also serves the runs after the change: each at one hour, not a mix. The run before has only today's light.
 
 ## The proposal
 
@@ -109,7 +110,7 @@ Rows 1 to 3 here, with the four palettes (Q1). They change every frame of the ga
 
 | # | Phase | Ends with |
 | - | ----- | --------- |
-| 1 | The clock and the palettes: sun, ambient, fog and the water's present colours driven by four palettes; the checks of ambient and reflections | captures at the four times and halfway between |
+| 1 | The clock and the palettes: sun, ambient, fog and the water's present colours driven by four palettes; the setting that holds the time; the checks of ambient and reflections | captures at the four times and halfway between |
 | 2 | The sky: our own shader, `SkyColour`, clouds, the sun and moon; the sea and islands fading into it | no line at the horizon at any of the eight times |
 | 3 | The water: the sky's reflection, light through the crests, the glitter | side by side with the reference; a `dev` APK and the first phone numbers |
 | 4 | The night and the rest: particles tinted, lanterns, shadows at a low sun, the time in the save, the docs and spec | the gates, and the user's run on the phone |
@@ -126,33 +127,36 @@ Rows 4 to 7 become folders of their own, if wanted, after this one: each stands 
   - b. The four palettes on today's sky and water only, to see the look first.
   - c. All seven rows.
   - Recommended: a, because the sky, the horizon and the water share one function, and new colours on today's flat water would undersell the change.
-  - NEW_ANS:
+  - ANS: a, 2026-12-22 (the user tweaked Q2, Q4 and Q6 and left the others as recommended).
 - Q2: Which four palettes?
   - a. Morning, midday, golden hour, moonlit night.
   - b. Morning, midday, golden hour, dusk, with no night; the sun jumps back to morning under a dimmed sky.
   - c. Others.
   - Recommended: a, because the day closes on itself without a jump in view, and the lanterns get a use. The night stays bright enough to fight in.
-  - NEW_ANS:
+  - ANS: a, the user, 2026-12-22: "we start with four and assess if more are needed if the blends are hard to tune".
+    So the clock takes a list of palettes, each with its time, and a fifth is one more asset; assessed at the end of phase 2, on the halfway captures.
 - Q3: How long is a whole day?
   - a. About 12 minutes, 3 a palette.
   - b. About 24 minutes.
   - c. About 4 minutes.
   - Recommended: a. The first phone fight lasted about 80 s of play, so a day much longer would never be seen to change; one much shorter makes the shadows visibly slide. One number, tuned on the phone.
-  - NEW_ANS:
+  - ANS: a, 2026-12-22, as recommended.
 - Q4: When does a new game start?
   - a. Always in the morning.
   - b. At a random time.
   - c. At the golden hour.
   - Recommended: a, because every game then opens in good light and sails towards the golden hour, and tests and captures start the same. Continue takes the time from the save.
-  - NEW_ANS:
+  - ANS: a, the user, 2026-12-22: "ok new game at morning, but we also add a setting to change the time directly to debug it".
+    Read as a choice in development builds only, as the ship sailed is, taking effect at once: running, or held at one of the palettes or halfway between two.
 - Q5: How should it look: stylized as now, or towards the reference's realism?
   - a. Stylized: painted colours and clouds, with the reference's light.
   - b. As close to the reference as the phone allows.
   - Recommended: a, because the ships and islands are flat-coloured and stylized water is a locked decision of the spec; realistic water would sit oddly beside them.
-  - NEW_ANS:
+  - ANS: a, 2026-12-22, as recommended.
 - Q6: Can the Pixel 7 Pro be used for the before and after runs?
   - Recommended: yes, one run of today's `main` before phase 2 and one after phase 3; the Pixel 10 Pro has too much room to show a problem.
-  - NEW_ANS:
+  - ANS: the user, 2026-12-22: "pixel 7 pro is not at hand right now. We have the 10 pro and a pixel 6. Not a blocker".
+    The before and after runs are on the Pixel 6, a year older than the reference phone, so what fits there should fit on it; the Pixel 10 Pro is for the look. No phase waits for a phone run except the last.
 - Q7: Which game did you mean by "the game they produced"?
   - It only matters if there is something in it to take beyond the pirate scene, or if its numbers are still wanted.
   - ANS: the user, 2026-12-22: no game in particular, just the general patterns from any that looked interesting for us.
