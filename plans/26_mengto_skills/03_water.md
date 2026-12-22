@@ -20,6 +20,7 @@ Context: [`00_start.md`](00_start.md), depends on [`02_sky.md`](02_sky.md). The 
 
 One change at a time, each compared with the frame before it from the same captures:
 
+- **The unlit share**: the 0.45 of the water's light that does not depend on the sun comes from the ambient, not from the sun's colour, so dusk and dawn are not grey and an orange sun does not turn the sea olive. The palettes' water colours are tuned again after it.
 - **Reflection**: `SkyColour` at the view reflected in the wave's normal, kept above the horizon (`abs(y)`), since wave backs otherwise reflect the ground; `_WaterSky` goes. The Fresnel's 0.6 cap is looked at again.
 - **Crests**: the palette's shallow colour added where a wave is high, steep and toward the sun.
 - **Glitter**: a narrow lobe on the detail normals over a broad faint one, in the light's colour; fading with distance as the waves do, so it does not shimmer far out; the moon's at night.

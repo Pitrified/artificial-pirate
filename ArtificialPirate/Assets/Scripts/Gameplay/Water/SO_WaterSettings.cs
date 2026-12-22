@@ -18,7 +18,8 @@ namespace Game.Gameplay.Water
 
     /// <summary>
     /// Everything the water looks and moves like: the waves (read by both the shader and
-    /// <see cref="WaveField"/>), the colours and the foam. One asset per body of water.
+    /// <see cref="WaveField"/>), the detail and the foam. One asset per body of water. The colours are the
+    /// time of day's (<see cref="WaterColours"/>).
     /// See docs/systems/water.md.
     /// </summary>
     [CreateAssetMenu(menuName = "artificial-pirate/Water Settings", fileName = "SO_WaterSettings")]
@@ -33,11 +34,7 @@ namespace Game.Gameplay.Water
             new GerstnerWave { directionDeg = 100f, wavelength = 3.4f, steepness = 0.06f },
         };
 
-        [Header("Colour")]
-        [SerializeField] private Color _shallow = new Color(0.20f, 0.62f, 0.62f);
-        [SerializeField] private Color _deep = new Color(0.03f, 0.20f, 0.33f);
-        [SerializeField] private Color _sky = new Color(0.62f, 0.76f, 0.88f);
-        [SerializeField] private Color _foam = new Color(0.92f, 0.95f, 0.96f);
+        [Header("Depth")]
         [SerializeField] private float _deepAt = 4f;
 
         [Header("Surface detail")]
@@ -56,18 +53,6 @@ namespace Game.Gameplay.Water
 
         /// <summary>The waves; at most <see cref="WaveField.MaxWaves"/> are used.</summary>
         public GerstnerWave[] Waves => _waves;
-
-        /// <summary>Colour over sand just under the surface.</summary>
-        public Color Shallow => _shallow;
-
-        /// <summary>Colour once the water is <see cref="DeepAt"/> deep or more.</summary>
-        public Color Deep => _deep;
-
-        /// <summary>The sky colour the surface reflects at grazing angles.</summary>
-        public Color Sky => _sky;
-
-        /// <summary>Foam colour, at the shore, on crests and in ripples.</summary>
-        public Color Foam => _foam;
 
         /// <summary>Depth in metres at which the water reaches its deep colour.</summary>
         public float DeepAt => _deepAt;

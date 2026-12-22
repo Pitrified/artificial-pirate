@@ -10,6 +10,17 @@
     margin-bottom: 8px;
 }
 
+/* Two groups on one line: with a row each, the panel is taller than a 20:9 phone's screen. */
+.settings-groups {
+    flex-direction: row;
+    justify-content: center;
+}
+
+.settings-group--beside {
+    margin-left: 24px;
+    margin-right: 24px;
+}
+
 .settings-row {
     flex-direction: row;
     justify-content: center;
@@ -27,6 +38,11 @@
     border-width: 0;
     background-color: rgba(45, 50, 66, 1);
     color: rgba(200, 205, 220, 1);
+}
+
+.settings-btn--small {
+    width: 164px;
+    font-size: 22px;
 }
 
 .settings-btn--on {

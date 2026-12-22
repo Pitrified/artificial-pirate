@@ -83,6 +83,7 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(CameraView.Chase, first.Camera);
             Assert.IsFalse(first.HelmRides);
             Assert.AreEqual(PlayerShipKind.Sloop, first.Ship);
+            Assert.AreEqual(HeldTime.Running, first.Time);
             int changes = 0;
             first.Changed += () => changes++;
 
@@ -90,12 +91,14 @@ namespace Game.Tests.EditMode
             first.NextCamera();
             first.SetHelmRides(true);
             first.SetShip(PlayerShipKind.Brig);
+            first.SetTime(HeldTime.Dusk);
 
             var second = new GameSettings();
             Assert.AreEqual(CameraView.Helm, second.Camera);
             Assert.IsTrue(second.HelmRides);
             Assert.AreEqual(PlayerShipKind.Brig, second.Ship);
-            Assert.AreEqual(4, changes);
+            Assert.AreEqual(HeldTime.Dusk, second.Time);
+            Assert.AreEqual(5, changes);
             second.NextCamera();
             Assert.AreEqual(CameraView.Chase, second.Camera, "from the last back to the first");
         }

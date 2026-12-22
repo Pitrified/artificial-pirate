@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in progress
 priority: 1
 description: |
   What this game's graphics can take from MengTo/Skills, a public library of agent skills whose

@@ -1,0 +1,38 @@
+# 📄 `docs/systems/sky.md`
+
+## Overview
+
+The time of day: a clock goes round a few palettes and sets the light, the ambient, the fog and the water's colours to a blend of the two it is between.
+One directional light is the sun, and the moon by night.
+Few palettes and a blend, rather than a simulated atmosphere: each look is tuned by eye, and a frame costs the same however many there are.
+
+---
+
+## Parts
+
+| Part | Where | What it does |
+| ---- | ----- | ------------ |
+| `SkyLook` | `Game.Gameplay.Sky` | One moment's light, ambient, fog and water colours; `Blend` mixes two, colours in linear light |
+| `SO_SkyPalette` | `Assets/Settings/SO_SkyPalette_*.asset` | A look and its time in the day: Morning 0, Midday 0.25, GoldenHour 0.5, Night 0.75 |
+| `TimeOfDay` | on the `TimeOfDay` object | The palettes in order and the day's length (720 s); applies the blend every frame, with no allocation; in the Editor it shows midday |
+
+---
+
+## Rules
+
+- **A new game starts at 0**, the morning.
+- **The day goes on only while `Playing`.** The game pauses by its state, not `Time.timeScale`, so `GameSceneWiring` sets `TimeOfDay.Running`.
+- **Each palette holds, then changes**: the blend is eased, so the look stays near a palette round its time.
+- **The light changes place only while dark.** Between a sun's palette and a moon's (`moon`) it fades to nothing, moves, and fades in.
+- **No palette's light under about 15 degrees**: a shadow is 3.7 times the mast's height there, and the shadow map coarser with it.
+- **The ambient is three colours, not the skybox's**, which is worked out ahead and does not follow the clock. The ships (URP Lit), `Island.shader` and `Flag.shader` all read it.
+- **The reflections on shiny things** come from a cube of the sky made once, by day, so a palette dims them (`reflections`).
+- **Pinning**: `Pin(time)` holds a time and `Release()` goes back to the clock, which stood still meanwhile. The sequence capture pins midday unless `CAPTURE_TIME_OF_DAY` says otherwise (`docs/headless-unity.md` §3).
+- **The setting** (`GameSettings.Time`, development builds only) holds a palette or a point halfway between two. `HeldTime` lists them in the palettes' order, so a new palette needs its two entries there and its buttons in `UI/Settings.uxml`.
+
+---
+
+## Checking it
+
+- `TimeOfDayTests` (EditMode), `SettingsScreenTests` (PlayMode: runs, stops paused, held at once).
+- Look at each palette and each halfway point, and sweep across dusk and dawn (`CAPTURE_TIME_OF_DAY="GoldenHour>Night"`).

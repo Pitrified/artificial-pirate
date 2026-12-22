@@ -153,7 +153,7 @@ namespace Game.UI
         {
             if (_settingsPanel != null || _settingsRoot == null || _settings == null)
                 return;
-            _settingsPanel = new SettingsPanel(_settingsRoot, _settings, GameSettings.ShipChoiceOffered);
+            _settingsPanel = new SettingsPanel(_settingsRoot, _settings, GameSettings.ShipChoiceOffered, GameSettings.TimeChoiceOffered);
             _settingsPanel.CloseRequested += () => HideScreen(ScreenId.Settings);
         }
 

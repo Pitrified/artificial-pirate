@@ -12,9 +12,9 @@ The middle ground, with no package: a Gerstner sum in the vertex shader with the
 
 | Part | Where | What it does |
 | ---- | ----- | ------------ |
-| `SO_WaterSettings` | `Game.Gameplay.Water`, `Assets/Settings/SO_WaterSettings.asset` | Sea level, four Gerstner waves, colours, foam, detail normals, calm depth |
+| `SO_WaterSettings` | `Game.Gameplay.Water`, `Assets/Settings/SO_WaterSettings.asset` | Sea level, four Gerstner waves, foam, detail normals, calm depth |
 | `WaveField` | `Game.Gameplay.Water` | The Gerstner sum on the CPU: displacement, height at a world point, normal; no allocations |
-| `WaterSurface` | on the `Water` object | Owns the `WaveField` and the clock; moves the grid under the ship in whole 2 m quads; hands the shader the waves, clock, colours and depth map as globals every frame; runs in the Editor too |
+| `WaterSurface` | on the `Water` object | Owns the `WaveField` and the clock; moves the grid under the ship in whole 2 m quads; hands the shader the waves, clock and depth map as globals every frame, and the colours the time of day gives it (`UseColours`, `docs/systems/sky.md`); runs in the Editor too |
 | `Water.shader` | `Assets/Shaders/` | Vertex: the same Gerstner sum, calmed in the shallows and far out. Fragment: the waves' normal and crest again per pixel, shallow-to-deep colour, detail normals, Fresnel to the sky, sun glint, foam (waterline swash, shore bands, crests, ripples, the wake), no water over land |
 | `WorldDepthMap` | `Game.Gameplay.World`, on the `World` object | Draws the seabed depth around the ship from the world's ground into a 256 x 256 map over 512 m (0 at the surface, 1 at the depth range), a few rows a frame, and hands it to `WaterSurface`; see `docs/systems/world.md` |
 | `Buoyancy` | on a Rigidbody | Floats it on a `WaterSurface` by its volume and density |

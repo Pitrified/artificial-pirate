@@ -34,4 +34,5 @@ Context: [`00_start.md`](00_start.md), depends on [`01_clock_and_palettes.md`](0
 - Captures at the palettes and halfway points, toward the sun, away from it and across it, show no line at the horizon.
 - The clouds move in a sequence and show no repeated tile or seam from the chase, the helm and looking up.
 - The question of a fifth palette is answered in the log.
-- `Tools/gates.sh all` passes; `docs/systems/sky.md` written and linked from the spec's systems table.
+- `Tools/gates.sh all` passes; `docs/systems/sky.md` updated.
+- The sky does not jump when the light changes place, in the sweeps across dusk and dawn.

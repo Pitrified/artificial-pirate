@@ -105,6 +105,15 @@ namespace Game.Gameplay.Water
             _followStep = step;
         }
 
+        /// <summary>Colours the water; the time of day calls it, as the shader's colours are globals.</summary>
+        public static void UseColours(in WaterColours colours)
+        {
+            Shader.SetGlobalColor(Shallow, colours.shallow);
+            Shader.SetGlobalColor(Deep, colours.deep);
+            Shader.SetGlobalColor(Sky, colours.sky);
+            Shader.SetGlobalColor(Foam, colours.foam);
+        }
+
         /// <summary>Points the depth map at <paramref name="map"/>, covering <paramref name="rect"/>.</summary>
         public void SetDepthMap(Texture2D map, Vector4 rect)
         {
@@ -170,10 +179,6 @@ namespace Game.Gameplay.Water
             Shader.SetGlobalVector(WaveD, field.PackedWave(3));
             Shader.SetGlobalFloat(WaterTime, Now);
             Shader.SetGlobalFloat(SeaLevelId, _settings.SeaLevel);
-            Shader.SetGlobalColor(Shallow, _settings.Shallow);
-            Shader.SetGlobalColor(Deep, _settings.Deep);
-            Shader.SetGlobalColor(Sky, _settings.Sky);
-            Shader.SetGlobalColor(Foam, _settings.Foam);
             Shader.SetGlobalVector(Detail, new Vector4(
                 _settings.NormalTiling, _settings.NormalStrength, _settings.NormalScroll, _settings.DeepAt));
             Shader.SetGlobalVector(FoamParams, new Vector4(

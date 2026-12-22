@@ -17,7 +17,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase                          | Plan                                             | Status  |
 | -- | ------------------------------ | ------------------------------------------------ | ------- |
-| 1  | The clock and the palettes     | [`01_clock_and_palettes.md`](01_clock_and_palettes.md) | planned |
+| 1  | The clock and the palettes     | [`01_clock_and_palettes.md`](01_clock_and_palettes.md) | in progress |
 | 2  | The sky and the horizon        | [`02_sky.md`](02_sky.md)                         | planned |
 | 3  | The water under that sky       | [`03_water.md`](03_water.md)                     | planned |
 | 4  | The night, the save, the phone | [`04_night_and_save.md`](04_night_and_save.md)   | planned |
@@ -30,3 +30,4 @@ Append-only. Newest at the bottom.
 
 - 2026-12-22 : picked up on `feat/26_mengto_skills`; the library read from a clone at `e822e1e`, the game's light, sky, water and shadows read beside it; assessment and Q1 to Q7 in `00_start.md`.
 - 2026-12-22 : Q1 to Q7 answered and folded in; four phases planned.
+- 2026-12-22 : phase 1 - `SkyLook`, four `SO_SkyPalette` assets, `TimeOfDay` in the Game scene and the setting (nine buttons); the water's colours moved from `SO_WaterSettings` to the palettes; scene and assets written by a one-off editor method, since deleted. Saving the scene also wrote `_underwaterReach: 2` on the cannonballs, the field's default, missing from the file until now. Gates pass (EditMode 408, PlayMode 46). The settings screen had grown taller than a 20:9 phone, so its two camera groups now share a line. Captures at the eight times and sweeps across dusk and dawn: only Unity's sky jumps.

@@ -15,7 +15,8 @@ namespace Game.Core
     /// the hull bar once its save is restored, bars over the other ships near it, shakes the camera on
     /// its volleys and the hits it takes, keeps shadows drawn around its stern in every view, follows the camera setting (and the HUD's camera button
     /// cycles it) but shows the chase while the ship sinks, and shows the HUD only
-    /// while playing, since its canvas sorts above the screens shown over the paused game. Place this on
+    /// while playing, since its canvas sorts above the screens shown over the paused game; lets the day go
+    /// on only while playing, and holds it where the setting says. Place this on
     /// any root object in Game.unity and assign the serialized references in the Inspector.
     /// </summary>
     public sealed class GameSceneWiring : MonoBehaviour
@@ -35,6 +36,9 @@ namespace Game.Core
         [Tooltip("The HUD's camera button, which cycles the cameras.")]
         [SerializeField] private Button _cameraButton;
         [SerializeField] private GameObject _hud;
+
+        [Tooltip("The day, which goes on only while playing.")]
+        [SerializeField] private Game.Gameplay.Sky.TimeOfDay _timeOfDay;
 
         [Tooltip("The scene's sun, whose shadows development builds log.")]
         [SerializeField] private Light _sun;
@@ -103,6 +107,12 @@ namespace Game.Core
             _gameManager = gm;
             gm.StateChanged += OnStateChanged;
             ShowHud(gm.CurrentState);
+            if (_timeOfDay != null)
+            {
+                _timeOfDay.Running = gm.CurrentState == GameState.Playing;
+                gm.Settings.Changed += ShowTime;
+                ShowTime();
+            }
 
             if (_ship == null)
             {
@@ -191,6 +201,7 @@ namespace Game.Core
                 if (_gameManager.Settings != null)
                 {
                     _gameManager.Settings.Changed -= ShowView;
+                    _gameManager.Settings.Changed -= ShowTime;
                 }
             }
             if (_cameraButton != null)
@@ -209,7 +220,28 @@ namespace Game.Core
             }
         }
 
-        private void OnStateChanged(GameState from, GameState to) => ShowHud(to);
+        private void OnStateChanged(GameState from, GameState to)
+        {
+            ShowHud(to);
+            if (_timeOfDay != null)
+            {
+                _timeOfDay.Running = to == GameState.Playing;
+            }
+        }
+
+        /// <summary>Holds the time of day where the setting says, or lets it run where the build offers no choice.</summary>
+        private void ShowTime()
+        {
+            HeldTime held = GameSettings.TimeChoiceOffered ? _gameManager.Settings.Time : HeldTime.Running;
+            if (held == HeldTime.Running)
+            {
+                _timeOfDay.Release();
+            }
+            else
+            {
+                _timeOfDay.Pin(_timeOfDay.TimeAtStep((int)held - 1));
+            }
+        }
 
         private void ShowHud(GameState state)
         {

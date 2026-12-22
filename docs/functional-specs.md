@@ -136,6 +136,7 @@ Each has a page under [systems/](systems/):
 | Chase camera | [camera-controller](systems/camera-controller.md) | |
 | The world | [world](systems/world.md) | regions, islands, villages, piers and forts, streaming, the water's depth, the minimap and map |
 | Water | [water](systems/water.md) | waves, floating props, ripples, shore |
+| Sky | [sky](systems/sky.md) | the time of day: light, ambient, fog and the water's colours |
 | JSON save | [save-system](systems/save-system.md) | the save's schema |
 | Music and sound | [audio-manager](systems/audio-manager.md) | |
 | UI Toolkit roots, screens, safe area | [ui-system](systems/ui-system.md) | the HUD, the hull bar |

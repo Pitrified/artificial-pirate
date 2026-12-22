@@ -20,11 +20,11 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 400
   m_LinearFogEnd: 900
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
-  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
-  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_AmbientSkyColor: {r: 0.40999997, g: 0.50499994, b: 0.647, a: 1}
+  m_AmbientEquatorColor: {r: 0.482, g: 0.537, b: 0.615, a: 1}
+  m_AmbientGroundColor: {r: 0.42399997, g: 0.40399998, b: 0.38299996, a: 1}
   m_AmbientIntensity: 1
-  m_AmbientMode: 0
+  m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
   m_SkyboxMaterial: {fileID: 2100000, guid: 9b9c51ce4491df3e29a92751953aebab, type: 2}
   m_HaloStrength: 0.5
@@ -443,6 +443,7 @@ MonoBehaviour:
   _poolSize: 96
   _radius: 0.12
   _maxSeconds: 6
+  _underwaterReach: 2
   _splashRadius: 1.2
   _splashDepth: 0.35
   _foamRadius: 1.5
@@ -5971,6 +5972,58 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 800319960}
   m_CullTransparentMesh: 1
+--- !u!1 &833373402
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 833373404}
+  - component: {fileID: 833373403}
+  m_Layer: 0
+  m_Name: TimeOfDay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &833373403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 833373402}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84d4d4dddc6aae68da966034bc0dc2f9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Gameplay::Game.Gameplay.Sky.TimeOfDay
+  _palettes:
+  - {fileID: 11400000, guid: ae0dfd64b92b5ab92b046f0b6c729c46, type: 2}
+  - {fileID: 11400000, guid: f8be93a0177d53969aee931853a7a653, type: 2}
+  - {fileID: 11400000, guid: 0e8243c1eab6f49e9bed6628243627fd, type: 2}
+  - {fileID: 11400000, guid: bc344dc36a6f9548aa59409cea813d43, type: 2}
+  _dayLength: 720
+  _editorTime: 0.25
+  _light: {fileID: 364565067}
+--- !u!4 &833373404
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 833373402}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &876271250 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 672527971328669480, guid: a05cf38ee98964670ac18434b1b0044d, type: 3}
@@ -21741,6 +21794,7 @@ MonoBehaviour:
   _shipBars: {fileID: 576535906}
   _cameraButton: {fileID: 897045622}
   _hud: {fileID: 1194384197}
+  _timeOfDay: {fileID: 833373403}
   _sun: {fileID: 364565067}
   _respawns:
   - {fileID: 1568120357}
@@ -28396,3 +28450,4 @@ SceneRoots:
   - {fileID: 969527626}
   - {fileID: 1796412567}
   - {fileID: 194449796}
+  - {fileID: 833373404}

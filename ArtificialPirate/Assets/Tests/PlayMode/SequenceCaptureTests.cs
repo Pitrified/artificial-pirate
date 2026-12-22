@@ -10,6 +10,7 @@ namespace Game.Tests.PlayMode
     using UnityEngine.TestTools;
     using Game.Core;
     using Game.Gameplay;
+    using Game.Gameplay.Sky;
     using Game.Gameplay.World;
 
     /// <summary>
@@ -32,7 +33,8 @@ namespace Game.Tests.PlayMode
     /// before the game starts, so a new game's world seed, and its islands, are the same every run),
     /// CAPTURE_SWITCH ("View@seconds": the camera changes to that view, easing as the game's button does,
     /// that many seconds into the frames), CAPTURE_QUALITY (a quality level's name, such as Mobile:
-    /// set for the run and put back after).
+    /// set for the run and put back after), CAPTURE_TIME_OF_DAY (a HeldTime, such as Night or Dusk, or a
+    /// share of the day from 0 to 1; "from&gt;to" goes from one to the other over the frames; default Midday).
     /// Run alone with <c>-testFilter Game.Tests.PlayMode.SequenceCaptureTests</c>.
     /// </summary>
     public sealed class SequenceCaptureTests
@@ -143,6 +145,11 @@ namespace Game.Tests.PlayMode
                     }
                 }
             }
+            string[] times = (Environment.GetEnvironmentVariable("CAPTURE_TIME_OF_DAY") ?? nameof(Game.Systems.HeldTime.Midday)).Split('>');
+            TimeOfDay day = UnityEngine.Object.FindAnyObjectByType<TimeOfDay>();
+            float dayFrom = ParseTime(day, times[0]);
+            float daySpan = Mathf.Repeat(ParseTime(day, times[^1]) - dayFrom, 1f);
+            day.Pin(dayFrom);
             Vector3 startPosition = ship.transform.position;
 
             Camera camera = SetUpCamera();
@@ -183,6 +190,10 @@ namespace Game.Tests.PlayMode
                 {
                     UnityEngine.Object.FindAnyObjectByType<CameraController>().SetView(switchTo, false);
                     Debug.Log($"SequenceCapture: the view changes to {switchTo} at frame {i}");
+                }
+                if (daySpan > 0f)
+                {
+                    day.Pin(dayFrom + daySpan * i / frames);
                 }
                 yield return null; // WaitForEndOfFrame never fires in batch mode; the camera renders on demand below
                 if (target != null && i % every == 0)
@@ -250,6 +261,12 @@ namespace Game.Tests.PlayMode
                 }
             }
         }
+
+        /// <summary>A time of day as CAPTURE_TIME_OF_DAY gives it: a held time's name or a share of the day.</summary>
+        private static float ParseTime(TimeOfDay day, string text) =>
+            Enum.TryParse(text, out Game.Systems.HeldTime held) && Enum.IsDefined(typeof(Game.Systems.HeldTime), held) && !char.IsDigit(text[0])
+                ? day.TimeAtStep((int)held - 1)
+                : float.Parse(text, CultureInfo.InvariantCulture);
 
         internal static void WriteFrame(Camera camera, RenderTexture target, Texture2D image, string path)
         {

@@ -9,6 +9,7 @@ namespace Game.Tests.PlayMode
     using UnityEngine.UIElements;
     using Game.Core;
     using Game.Gameplay;
+    using Game.Gameplay.Sky;
     using Game.Systems;
     using Game.UI;
 
@@ -95,6 +96,41 @@ namespace Game.Tests.PlayMode
             button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             Assert.AreEqual(CameraView.Chase, camera.View, "from the last back to the first");
             Assert.AreEqual(CameraView.Chase, gm.Settings.Camera, "and remembered");
+        }
+
+        [UnityTest]
+        public IEnumerator TheTimeOfDay_RunsWhilePlaying_StopsPaused_AndIsHeldAtOnceByTheSetting()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
+            yield return WaitForState(GameState.Menu);
+            GameManager gm = GameManager.Instance;
+            UISystem ui = Object.FindAnyObjectByType<UISystem>();
+            var start = gm.StartNewGameAsync();
+            while (!start.IsCompleted)
+            {
+                yield return null;
+            }
+            yield return WaitForState(GameState.Playing);
+
+            TimeOfDay day = Object.FindAnyObjectByType<TimeOfDay>();
+            float before = day.Now;
+            yield return null;
+            yield return null;
+            Assert.Greater(day.Now, before, "the day goes on while playing");
+            Assert.Less(day.Now, 0.1f, "a new game starts in the morning");
+
+            gm.PauseGame();
+            yield return null;
+            float paused = day.Now;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(paused, day.Now, "it stands still while paused");
+
+            Press(ui.SettingsRoot, "btn-time-night");
+            Assert.AreEqual(HeldTime.Night, gm.Settings.Time);
+            Assert.AreEqual(day.TimeAtStep((int)HeldTime.Night - 1), day.Now, "held at once, in the paused game");
+            Press(ui.SettingsRoot, "btn-time-running");
+            Assert.AreEqual(paused, day.Now, "back where the day was");
         }
 
         private static IEnumerator WaitForState(GameState state)
