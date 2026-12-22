@@ -20,7 +20,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 1  | The clock and the palettes     | [`01_clock_and_palettes.md`](01_clock_and_palettes.md) | done |
 | 2  | The sky and the horizon        | [`02_sky.md`](02_sky.md)                         | done |
 | 3  | The water under that sky       | [`03_water.md`](03_water.md)                     | done |
-| 4  | The night, the save, the phone | [`04_night_and_save.md`](04_night_and_save.md)   | planned |
+| 4  | The night, the save, the phone | [`04_night_and_save.md`](04_night_and_save.md)   | in progress |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -34,3 +34,4 @@ Append-only. Newest at the bottom.
 - 2026-12-22 : phase 1 done. `dev` APK of `f523b71` played on the Pixel 10 Pro: "They look pretty good" (the user, on the times of day). Three fights at a held golden hour: GPU p50 8.8 and p95 9.8 ms (8.3 and 10.3 on the run before the change), frame p95 16.8 ms, 0 problems. That build overwrote the "before" APK of `5385023`; it is rebuilt from that commit when phase 4 needs it.
 - 2026-12-22 : phase 2 done - `Sky.hlsl`, `Sky.shader`, `T_Clouds`; the water and islands fade into `SkyColour`; the disc sets and rises. Captures at the eight times, toward the sun, across, away and up: no line at the horizon. Two fixes on the way: a flat patch inside thick clouds (the texture clipped) and compression blocks overhead (high-quality compression). Four palettes are enough for the sky; checked again after the water. Gates pass (408, 46).
 - 2026-12-22 : phase 3 done - the water's light split into ambient and sun, `SkyColour` reflected, light through the crests, a glitter path; `_WaterSky` gone. Shimmer compared before and after, no worse for its contrast. The golden hour deepened. Four palettes are enough, so no fifth. Gates pass (408, 46). The `dev` APK for the Pixel 6 is left to phase 4's build, which has all of it.
+- 2026-12-22 : phase 4 code - the time saved and continued (save version still 4), particles tinted by the day, the light turned in 0.25 degree steps, global colours converted to linear; spec and system pages updated. Waiting for the phone: a whole day played, and the Pixel 6 before and after.

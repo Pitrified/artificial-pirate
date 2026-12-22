@@ -22,11 +22,14 @@ Few palettes and a blend, rather than a simulated atmosphere: each look is tuned
 
 ## Rules
 
-- **A new game starts at 0**, the morning.
+- **A new game starts at 0**, the morning; the time is saved (`Clock`, not a time a setting holds) and continued (`docs/systems/save-system.md`).
 - **The day goes on only while `Playing`.** The game pauses by its state, not `Time.timeScale`, so `GameSceneWiring` sets `TimeOfDay.Running`.
 - **Each palette holds, then changes**: the blend is eased, so the look stays near a palette round its time.
 - **The light changes place only while dark.** Between a sun's palette and a moon's (`moon`) it fades to nothing, moves, and fades in.
 - **What is drawn sets and rises**: the disc and the glow (`bodyHeightDeg`, `_SkyBody`) go under the horizon where the light only fades, so no shadow is cast from the horizon.
+- **The light turns in steps** of 0.25 degrees (`_lightStepDeg`): shadow edges crawl over the shadow map's texels while it turns, and stand still between steps. The disc moves smoothly.
+- **Globals are set in linear** (`.linear`): `Shader.SetGlobalColor` does not convert a colour as a material's or a property block's `SetColor` does, and without it everything is paler than its palette.
+- **What is drawn unlit takes `UnlitTint`**, the light against midday's: the particles (`docs/systems/combat.md`).
 - **One sky function.** The sky, the water and the islands read the same `SkyColour`, so there is no line where they meet. What uses URP's own shaders (ships, houses, forts) and the flags fade into one colour all round, the palette's horizon.
 - **No palette's light under about 15 degrees**: a shadow is 3.7 times the mast's height there, and the shadow map coarser with it.
 - **The ambient is three colours, not the skybox's**, which is worked out ahead and does not follow the clock. The ships (URP Lit), `Island.shader` and `Flag.shader` all read it.

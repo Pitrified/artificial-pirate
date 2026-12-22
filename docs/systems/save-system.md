@@ -58,7 +58,8 @@ Stored as `save.json` in `Application.persistentDataPath`:
     "ship": { "x": 0.0, "y": 0.0, "z": 0.0, "yawDeg": 0.0 },
     "world": { "seed": 1234567, "explored": [ { "x": 0, "z": 0 }, { "x": 1, "z": 0 } ] },
     "damage": { "lost": 0.25, "starboard": 0.2, "port": 0.05,
-                "hits": [ { "x": 3.1, "y": 0.4, "z": 6.0, "amount": 0.2 } ], "brokenMasts": [ 0 ] }
+                "hits": [ { "x": 3.1, "y": 0.4, "z": 6.0, "amount": 0.2 } ], "brokenMasts": [ 0 ] },
+    "timeOfDay": 0.4
   }
 }
 ```
@@ -68,6 +69,7 @@ This example is the one place the docs state the version; `Tools/spec_check.py` 
 Version 1 had `ship` at the top level; version 2 had no `world`; version 3 had no `damage`. Any of them is reset.
 `world.seed` 0 means no world was saved, and a new one begins ([world](world.md)).
 `damage` is the player's hull: the health lost, in all and on each side, the latest hits in the hull's local space, oldest first, and the masts brought down by the builder's number ([ship-controller](ship-controller.md)); none means a whole hull.
+`timeOfDay` goes from 0, the morning, up to 1 ([sky](sky.md)); a save from before it was kept has none and reads 0, so it did not need a new version.
 
 ---
 
@@ -86,7 +88,7 @@ Version 1 had `ship` at the top level; version 2 had no `world`; version 3 had n
 
 ### Used by
 - GameManager (save on pause/quit, load on Continue)
-- The payload type and its version are the game's (`GameSaveData` in `Game.Gameplay`, filled from the ship's state, its hull's damage and the world by GameManager; the schema is [above](#schema))
+- The payload type and its version are the game's (`GameSaveData` in `Game.Gameplay`, filled from the ship's state, its hull's damage, the world and the time of day by GameManager; the schema is [above](#schema))
 
 ---
 

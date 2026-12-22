@@ -35,6 +35,9 @@ namespace Game.Gameplay.Sky
         [Range(0f, 1f)]
         [SerializeField] private float _editorTime = 0.25f;
 
+        [Tooltip("The light turns in steps of this (degrees), so shadow edges stand still between them; 0 turns it smoothly.")]
+        [SerializeField] private float _lightStepDeg = 0.25f;
+
         [Tooltip("The scene's one directional light: the sun, and the moon by night.")]
         [SerializeField] private Light _light;
 
@@ -50,7 +53,10 @@ namespace Game.Gameplay.Sky
         public bool Running { get; set; }
 
         /// <summary>The day's own time, which a pin does not move.</summary>
-        internal float Clock { get; private set; }
+        public float Clock { get; private set; }
+
+        /// <summary>The light on what is drawn without lighting of its own, against midday's: the particles.</summary>
+        public Color UnlitTint { get; private set; } = Color.white;
 
         /// <summary>The time shown, from 0 (the morning) up to 1: the clock's, unless it is pinned.</summary>
         public float Now => _pinned ? _pinnedTime : Application.isPlaying ? Clock : _editorTime;
@@ -60,6 +66,13 @@ namespace Game.Gameplay.Sky
         {
             _pinned = true;
             _pinnedTime = Mathf.Repeat(time, 1f);
+            Apply();
+        }
+
+        /// <summary>Sets the day's own time (a continued game's).</summary>
+        public void SetClock(float time)
+        {
+            Clock = Mathf.Repeat(time, 1f);
             Apply();
         }
 
@@ -129,6 +142,8 @@ namespace Game.Gameplay.Sky
             return span > 0f ? span : 1f;
         }
 
+        private float Stepped(float degrees) => _lightStepDeg > 0f ? Mathf.Round(degrees / _lightStepDeg) * _lightStepDeg : degrees;
+
         private void OnEnable()
         {
             if (_palettes.Length == 0 || _light == null)
@@ -158,7 +173,7 @@ namespace Game.Gameplay.Sky
                 return;
             }
             SkyLook look = LookAt(Now);
-            _light.transform.rotation = Quaternion.Euler(look.lightHeightDeg, look.lightTowardDeg, 0f);
+            _light.transform.rotation = Quaternion.Euler(Stepped(look.lightHeightDeg), Stepped(look.lightTowardDeg), 0f);
             _light.color = look.lightColour;
             _light.intensity = look.lightIntensity;
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -167,15 +182,17 @@ namespace Game.Gameplay.Sky
             RenderSettings.ambientGroundColor = look.ambientGround;
             RenderSettings.reflectionIntensity = look.reflections;
             RenderSettings.fogColor = look.horizon; // what is drawn with URP's own shaders: one colour all round
-            Shader.SetGlobalColor(Zenith, look.zenith);
-            Shader.SetGlobalColor(Middle, look.middle);
-            Shader.SetGlobalColor(Horizon, look.horizon);
-            Shader.SetGlobalColor(Glow, look.glow);
+            // Linear: unlike a material's colours, a global is handed to the shader as it is.
+            Shader.SetGlobalColor(Zenith, look.zenith.linear);
+            Shader.SetGlobalColor(Middle, look.middle.linear);
+            Shader.SetGlobalColor(Horizon, look.horizon.linear);
+            Shader.SetGlobalColor(Glow, look.glow.linear);
             Shader.SetGlobalVector(Body, Quaternion.Euler(look.bodyHeightDeg, look.lightTowardDeg, 0f) * Vector3.back);
-            Shader.SetGlobalColor(BodyColour, look.body);
-            Shader.SetGlobalColor(CloudLit, look.cloudLit);
-            Shader.SetGlobalColor(CloudShade, look.cloudShade);
+            Shader.SetGlobalColor(BodyColour, look.body.linear);
+            Shader.SetGlobalColor(CloudLit, look.cloudLit.linear);
+            Shader.SetGlobalColor(CloudShade, look.cloudShade.linear);
             Shader.SetGlobalVector(CloudDrift, new Vector4(_drift.x, _drift.y, look.stars, 0f));
+            UnlitTint = look.UnlitTint();
             WaterSurface.UseColours(look.water);
         }
     }

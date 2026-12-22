@@ -100,5 +100,8 @@ namespace Game.Gameplay
 
         /// <summary>The ship's hull at the time of save.</summary>
         public DamageSaveData damage;
+
+        /// <summary>The time of day, 0 (the morning) up to 1; 0 in a save from before it was kept, so the version stays.</summary>
+        public float timeOfDay;
     }
 }

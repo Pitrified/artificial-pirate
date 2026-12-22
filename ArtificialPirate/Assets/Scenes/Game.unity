@@ -15,7 +15,7 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.50999993, g: 0.64, b: 0.72, a: 1}
+  m_FogColor: {r: 0.72, g: 0.8399999, b: 0.92, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.01
   m_LinearFogStart: 400
@@ -554,6 +554,7 @@ MonoBehaviour:
     Ahead: 0
     Colour: {r: 0.35, g: 0.34, b: 0.33, a: 0.85}
     Lifetime: 6
+  _day: {fileID: 833373403}
   _seed: 5
 --- !u!4 &193731121
 Transform:
@@ -6009,6 +6010,7 @@ MonoBehaviour:
   _dayLength: 720
   _editorTime: 0.25
   _light: {fileID: 364565067}
+  _cloudSpeed: 0.002
 --- !u!4 &833373404
 Transform:
   m_ObjectHideFlags: 0

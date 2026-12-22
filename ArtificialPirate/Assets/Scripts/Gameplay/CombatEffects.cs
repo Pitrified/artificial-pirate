@@ -30,10 +30,16 @@ namespace Game.Gameplay
         [SerializeField] private Burst _groundDirt = new Burst { Count = 8, ConeDeg = 50f, MinSpeed = 2f, MaxSpeed = 5f };
         [SerializeField] private Burst _damageSmoke = new Burst { Count = 3, ConeDeg = 15f, MinSpeed = 1f, MaxSpeed = 2f, Colour = new Color(0.35f, 0.34f, 0.33f, 0.85f), Lifetime = 6f };
 
+        [Tooltip("Its light tints the smoke, splinters, splashes and dirt, which are drawn unlit; the flash gives its own.")]
+        [SerializeField] private Sky.TimeOfDay _day;
+
         [Tooltip("Seeds the directions and speeds.")]
         [SerializeField] private int _seed = 5;
 
+        private static readonly int BaseColour = Shader.PropertyToID("_BaseColor");
+
         private System.Random _random;
+        private MaterialPropertyBlock _tint;
 
         /// <summary>How many particles a burst emits and how: within a cone around its direction, at a speed between two, from a point some way ahead.</summary>
         [Serializable]
@@ -101,6 +107,33 @@ namespace Game.Gameplay
             _balls.HitHull -= OnHitHull;
             _balls.HitWater -= OnHitWater;
             _balls.HitGround -= OnHitGround;
+        }
+
+        private void LateUpdate()
+        {
+            if (_day != null)
+            {
+                Tint(_day.UnlitTint);
+            }
+        }
+
+        /// <summary>Tints every particle but the flash's, those in the air too. Exposed internally for tests.</summary>
+        internal void Tint(Color colour)
+        {
+            _tint ??= new MaterialPropertyBlock();
+            _tint.SetColor(BaseColour, colour);
+            Tint(_smoke);
+            Tint(_splinters);
+            Tint(_splash);
+            Tint(_dirt);
+        }
+
+        private void Tint(ParticleSystem system)
+        {
+            if (system != null && system.TryGetComponent(out ParticleSystemRenderer drawn))
+            {
+                drawn.SetPropertyBlock(_tint);
+            }
         }
 
         /// <summary>Smoke rising from <paramref name="point"/>, <paramref name="times"/> the damage smoke's burst.</summary>

@@ -23,6 +23,7 @@ namespace Game.Tests.PlayMode
     using UnityEngine.TestTools;
     using Game.Core;
     using Game.Gameplay;
+    using Game.Gameplay.Sky;
     using Game.Gameplay.World;
     using Game.UI;
 
@@ -217,6 +218,40 @@ namespace Game.Tests.PlayMode
             Assert.IsNotNull(bar, "The HUD has a hull bar");
             var fill = (RectTransform)bar.transform.Find("Fill");
             Assert.AreEqual(1f - Damage, fill.anchorMax.x, 1e-4f, "The bar shows it");
+        }
+
+        /// <summary>The time of day is saved as the clock has it, not as a setting holds it, and Continue goes on from there.</summary>
+        [UnityTest]
+        public IEnumerator SaveReloadContinue_RestoresTheTimeOfDay()
+        {
+            const float Evening = 0.55f;
+
+            yield return SceneManager.LoadSceneAsync(SceneNames.Boot, LoadSceneMode.Single);
+            yield return WaitForState(GameState.Menu);
+
+            var startTask = GameManager.Instance.StartNewGameAsync();
+            while (!startTask.IsCompleted)
+                yield return null;
+            yield return WaitForState(GameState.Playing);
+            yield return null;
+
+            TimeOfDay day = Object.FindAnyObjectByType<TimeOfDay>();
+            Assert.Less(day.Clock, 0.05f, "A new game starts in the morning");
+            day.SetClock(Evening);
+            day.Pin(0.1f);
+
+            var returnTask = GameManager.Instance.ReturnToMenuAsync();
+            while (!returnTask.IsCompleted)
+                yield return null;
+            yield return WaitForState(GameState.Menu);
+
+            var continueTask = GameManager.Instance.ContinueAsync();
+            while (!continueTask.IsCompleted)
+                yield return null;
+            yield return WaitForState(GameState.Playing);
+            yield return null;
+
+            Assert.AreEqual(Evening, Object.FindAnyObjectByType<TimeOfDay>().Now, 0.01f, "The same time of day");
         }
 
         // ------------------------------------------------------------------ helpers

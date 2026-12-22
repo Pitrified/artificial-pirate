@@ -160,6 +160,22 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(0.05f, _day.Clock, Tolerance, "round into the next day");
         }
 
+        [Test]
+        public void TheClock_IsSet_AsAContinuedGameDoes()
+        {
+            _day.SetClock(0.4f);
+            Assert.AreEqual(0.4f, _day.Clock, Tolerance);
+        }
+
+        [Test]
+        public void TheUnlitTint_IsDarkerAtNight()
+        {
+            _day.Pin(0.25f);
+            float midday = _day.UnlitTint.grayscale;
+            _day.Pin(0.75f);
+            Assert.Less(_day.UnlitTint.grayscale, midday);
+        }
+
         private static void AssertColour(Color expected, Color actual)
         {
             Assert.AreEqual(expected.r, actual.r, 0.005f);

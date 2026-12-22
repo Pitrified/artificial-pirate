@@ -78,6 +78,24 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
+        public void TheDaysLight_TintsAllButTheFlash()
+        {
+            _effects.Tint(Color.blue);
+            foreach (ParticleSystem lit in new[] { _smoke, _splinters, _splash, _dirt })
+            {
+                Assert.AreEqual(1f, TintOf(lit).b, 1e-3f, lit.name);
+            }
+            Assert.AreEqual(0f, TintOf(_flash).b, "the flash is its own light: no tint set");
+        }
+
+        private static Color TintOf(ParticleSystem system)
+        {
+            var block = new MaterialPropertyBlock();
+            system.GetComponent<ParticleSystemRenderer>().GetPropertyBlock(block);
+            return block.GetColor("_BaseColor");
+        }
+
+        [Test]
         public void Launch_FlashesAndSmokes_AtTheMuzzle()
         {
             _balls.Launch(Far, Vector3.right * 60f, null);

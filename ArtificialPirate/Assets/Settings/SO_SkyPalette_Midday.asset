@@ -23,15 +23,15 @@ MonoBehaviour:
     ambientEquator: {r: 0.482, g: 0.537, b: 0.615, a: 1}
     ambientGround: {r: 0.424, g: 0.404, b: 0.383, a: 1}
     reflections: 1
-    zenith: {r: 0.2, g: 0.42, b: 0.76, a: 1}
-    middle: {r: 0.42, g: 0.64, b: 0.88, a: 1}
-    horizon: {r: 0.72, g: 0.84, b: 0.92, a: 1}
-    glow: {r: 0.3, g: 0.3, b: 0.26, a: 1}
-    body: {r: 1, g: 1, b: 0.94, a: 1}
+    zenith: {r: 0.485, g: 0.68, b: 0.886, a: 1}
+    middle: {r: 0.68, g: 0.821, b: 0.945, a: 1}
+    horizon: {r: 0.865, g: 0.926, b: 0.964, a: 1}
+    glow: {r: 0.584, g: 0.584, b: 0.547, a: 1}
+    body: {r: 1, g: 1, b: 0.973, a: 1}
     cloudLit: {r: 1, g: 1, b: 1, a: 1}
-    cloudShade: {r: 0.7, g: 0.78, b: 0.88, a: 1}
+    cloudShade: {r: 0.854, g: 0.896, b: 0.945, a: 1}
     stars: 0
     water:
-      shallow: {r: 0.2, g: 0.62, b: 0.62, a: 1}
-      deep: {r: 0.03, g: 0.2, b: 0.33, a: 1}
-      foam: {r: 0.92, g: 0.95, b: 0.96, a: 1}
+      shallow: {r: 0.485, g: 0.809, b: 0.809, a: 1}
+      deep: {r: 0.19, g: 0.485, b: 0.61, a: 1}
+      foam: {r: 0.964, g: 0.978, b: 0.982, a: 1}

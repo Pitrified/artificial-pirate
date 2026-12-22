@@ -107,9 +107,9 @@ namespace Game.Gameplay.Water
         /// <summary>Colours the water; the time of day calls it, as the shader's colours are globals.</summary>
         public static void UseColours(in WaterColours colours)
         {
-            Shader.SetGlobalColor(Shallow, colours.shallow);
-            Shader.SetGlobalColor(Deep, colours.deep);
-            Shader.SetGlobalColor(Foam, colours.foam);
+            Shader.SetGlobalColor(Shallow, colours.shallow.linear);
+            Shader.SetGlobalColor(Deep, colours.deep.linear);
+            Shader.SetGlobalColor(Foam, colours.foam.linear);
         }
 
         /// <summary>Points the depth map at <paramref name="map"/>, covering <paramref name="rect"/>.</summary>

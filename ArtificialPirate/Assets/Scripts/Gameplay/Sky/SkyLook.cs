@@ -108,6 +108,19 @@ namespace Game.Gameplay.Sky
             return look;
         }
 
+        /// <summary>
+        /// The colour for things drawn unlit (smoke, splashes): what the ambient and half the light give a
+        /// white surface, against a clear midday's, and no brighter than white.
+        /// </summary>
+        public Color UnlitTint()
+        {
+            Color light = (ambientEquator.linear + lightColour.linear * (lightIntensity * LightShare)) / MiddayLight;
+            return new Color(Mathf.Clamp01(light.r), Mathf.Clamp01(light.g), Mathf.Clamp01(light.b)).gamma;
+        }
+
+        private const float LightShare = 0.5f;
+        private const float MiddayLight = 0.72f; // what the sum comes to at midday, linear
+
         private static Color Mix(Color from, Color to, float t) => Color.Lerp(from.linear, to.linear, t).gamma;
     }
 }

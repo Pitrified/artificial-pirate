@@ -71,6 +71,7 @@ Other ships sail on their own through a helm, and a sunk one comes back.
   - the water: a splash (20 drops), with the ripple ring and foam;
   - the ground: dirt.
 - **A wreck smokes.** `DamageSmoke` on `PF_Ship`: below a quarter of its health a ship sends dark smoke up from the rail above its heaviest kept hit every 0.3 s, living 6 s, more while it sinks.
+- **The day tints them.** They are drawn unlit, so `CombatEffects` multiplies all but the flash by `TimeOfDay.UnlitTint` each frame, the ones in the air too; otherwise smoke glows white at night (`docs/systems/sky.md`).
 - `M_Particles` is queued after the water (3010): both are transparent and neither writes depth, so whichever sorted later would cover the other. A particle that falls below the surface shows through until it fades.
 
 ## Ships at sea (`CircleHelm`, `ShipRespawn`)

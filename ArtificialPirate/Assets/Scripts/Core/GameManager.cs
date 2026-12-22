@@ -6,6 +6,7 @@ namespace Game.Core
     using UnityEngine;
     using Game.Systems;
     using Game.Gameplay;
+    using Game.Gameplay.Sky;
     using Game.Gameplay.World;
     using Game.UI;
 
@@ -64,6 +65,7 @@ namespace Game.Core
         private ShipController _activeShip;
         private readonly Collider[] _mapHulls = new Collider[32];
         private WorldStreamer _activeWorld;
+        private TimeOfDay _activeDay;
 
         // ------------------------------------------------------------------ initializer
 
@@ -164,6 +166,20 @@ namespace Game.Core
                 saved.seed, world.Explored.Count);
         }
 
+        /// <summary>
+        /// Called by <see cref="GameSceneWiring"/> when the Game scene loads: the day whose time is saved,
+        /// set to the saved time if a save exists. A new game, or a save from before the time was kept,
+        /// starts in the morning.
+        /// </summary>
+        public void RegisterDay(TimeOfDay day)
+        {
+            _activeDay = day;
+            if (day != null && SaveSystem != null && SaveSystem.HasSave)
+            {
+                day.SetClock(SaveSystem.Load<GameSaveData>(GameSaveData.CurrentVersion).timeOfDay);
+            }
+        }
+
         // ------------------------------------------------------------------ IGameManager public API
 
         /// <inheritdoc/>
@@ -246,6 +262,7 @@ namespace Game.Core
                 PersistCurrentState();
             RegisterShip(null);                         // Game scene is about to unload
             _activeWorld = null;
+            _activeDay = null;
             UISystem?.HideScreen(ScreenId.Map);
             UISystem?.HideScreen(ScreenId.Pause);       // clear any lingering pause overlay
             UISystem?.HideScreen(ScreenId.GameOver);
@@ -561,6 +578,11 @@ namespace Game.Core
                         explored[i++] = new CellSaveData { x = cell.X, z = cell.Z };
                     }
                     data.world = new WorldSaveData { seed = _activeWorld.World.Seed, explored = explored };
+                }
+
+                if (_activeDay != null)
+                {
+                    data.timeOfDay = _activeDay.Clock; // not the time a setting holds
                 }
 
                 SaveSystem.Save(data, GameSaveData.CurrentVersion);

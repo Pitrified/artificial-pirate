@@ -110,6 +110,7 @@ namespace Game.Core
             if (_timeOfDay != null)
             {
                 _timeOfDay.Running = gm.CurrentState == GameState.Playing;
+                gm.RegisterDay(_timeOfDay);
                 gm.Settings.Changed += ShowTime;
                 ShowTime();
             }
