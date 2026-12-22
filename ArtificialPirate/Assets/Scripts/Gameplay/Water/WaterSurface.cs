@@ -22,7 +22,6 @@ namespace Game.Gameplay.Water
         private static readonly int SeaLevelId = Shader.PropertyToID("_WaterSeaLevel");
         private static readonly int Shallow = Shader.PropertyToID("_WaterShallow");
         private static readonly int Deep = Shader.PropertyToID("_WaterDeep");
-        private static readonly int Sky = Shader.PropertyToID("_WaterSky");
         private static readonly int Foam = Shader.PropertyToID("_WaterFoam");
         private static readonly int Detail = Shader.PropertyToID("_WaterDetail");
         private static readonly int FoamParams = Shader.PropertyToID("_WaterFoamParams");
@@ -110,7 +109,6 @@ namespace Game.Gameplay.Water
         {
             Shader.SetGlobalColor(Shallow, colours.shallow);
             Shader.SetGlobalColor(Deep, colours.deep);
-            Shader.SetGlobalColor(Sky, colours.sky);
             Shader.SetGlobalColor(Foam, colours.foam);
         }
 

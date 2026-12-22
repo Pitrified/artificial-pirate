@@ -48,7 +48,7 @@ Shader "artificial-pirate/Water"
             float4 _WaterWaveA, _WaterWaveB, _WaterWaveC, _WaterWaveD; // dir x, dir z, steepness, wavelength
             float  _WaterTime;
             float  _WaterSeaLevel;
-            half4  _WaterShallow, _WaterDeep, _WaterSky, _WaterFoam;
+            half4  _WaterShallow, _WaterDeep, _WaterFoam;
             float4 _WaterDetail;      // normal tiling, normal strength, normal scroll, deep at
             float4 _WaterFoamParams;  // shore foam depth, shore band speed, crest foam, calm depth
             float4 _WaterDepthRect;   // x min, z min, size, depth range
@@ -56,7 +56,13 @@ Shader "artificial-pirate/Water"
             float4 _WaterRippleRect;  // x min, z min, size (0 when no ripples), texel size in uv
 
             static const float Gravity = 9.81;
-            static const float ShadowDarkening = 0.45; // how much of the water's light a shadow takes
+            static const float AmbientShare = 1.9;     // of the ambient, in the water's own colour
+            static const float SunShare = 0.55;        // of the sun's light, in the water's own colour
+            static const float SkyShare = 0.75;        // the most of the sky it reflects, at a grazing angle
+            static const float CrestLight = 1.1;       // light through a crest, looking toward the sun
+            // The sun's reflection: a broad faint sheen, the path, and the sparks in it.
+            static const float3 GlitterPower = float3(12.0, 90.0, 700.0);
+            static const float3 GlitterStrength = float3(0.10, 0.9, 5.0);
             static const float PixelsPerWave = 4.0;    // a wave fades out from twice this many pixels a wavelength to this
             // Far out, the detail map again at a tenth of its tiling: broad patches across the long waves.
             static const float PatchTiling = 0.1;
@@ -220,19 +226,28 @@ Shader "artificial-pirate/Water"
                 half3 water = lerp(_WaterShallow.rgb, _WaterDeep.rgb, saturate(depth / _WaterDetail.w));
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                // In shadow the water loses the sun's share of its light and its glint, not the sky's.
-                float sunlit = lerp(1.0 - ShadowDarkening, 1.0, sun.shadowAttenuation);
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float nl = saturate(dot(n, sun.direction));
-                half3 lit = water * (0.45 + 0.55 * nl) * sun.color * sunlit;
+                // In shadow the water loses the sun's light and its glitter, not the sky's.
+                half3 sunlight = sun.color * sun.shadowAttenuation;
+                half3 colour = water * (SampleSH(n) * AmbientShare + sunlight * (SunShare * nl));
 
-                // Sky at grazing angles (Schlick, F0 of water), the sun's glint.
-                // Fresnel on a mostly geometric normal: the detail would sparkle sky everywhere at a low angle.
+                // Light through the crests: where a wave is high and steep, looking toward the sun.
+                float towardSun = saturate(dot(-v, _SkyBody.xyz));
+                colour += _WaterShallow.rgb * sunlight
+                        * (CrestLight * towardSun * towardSun * crest * (0.35 + 4.0 * (1.0 - waveNormal.y)));
+
+                // The sky at grazing angles (Schlick, F0 of water), read where the surface reflects to.
+                // On a mostly geometric normal: the detail would sparkle sky everywhere at a low angle.
                 float3 nf = normalize(lerp(waveNormal, n, 0.35));
                 float fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(nf, v)), 5.0);
-                half3 colour = lerp(lit, _WaterSky.rgb, fresnel * 0.6);
-                float3 h = normalize(sun.direction + v);
-                colour += sun.color * pow(saturate(dot(n, h)), 220.0) * 1.6 * sun.shadowAttenuation;
+                float3 mirrored = reflect(-v, nf);
+                mirrored.y = abs(mirrored.y); // the back of a wave would reflect what is under the horizon
+                colour = lerp(colour, SkyColour(mirrored), fresnel * SkyShare);
+
+                // The sun or moon itself, on the detail normal.
+                float sparkle = saturate(dot(reflect(-v, n), _SkyBody.xyz));
+                colour += sunlight * dot(pow(sparkle, GlitterPower), GlitterStrength);
 
                 // Foam: a line at the waterline, bands running up the beach, crests, ripples.
                 float shoreDepth = _WaterFoamParams.x;

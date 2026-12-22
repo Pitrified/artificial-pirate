@@ -34,5 +34,4 @@ MonoBehaviour:
     water:
       shallow: {r: 0.2, g: 0.62, b: 0.62, a: 1}
       deep: {r: 0.03, g: 0.2, b: 0.33, a: 1}
-      sky: {r: 0.62, g: 0.76, b: 0.88, a: 1}
       foam: {r: 0.92, g: 0.95, b: 0.96, a: 1}

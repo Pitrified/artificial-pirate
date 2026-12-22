@@ -103,7 +103,6 @@ namespace Game.Gameplay.Sky
             {
                 shallow = Mix(from.water.shallow, to.water.shallow, t),
                 deep = Mix(from.water.deep, to.water.deep, t),
-                sky = Mix(from.water.sky, to.water.sky, t),
                 foam = Mix(from.water.foam, to.water.foam, t),
             };
             return look;

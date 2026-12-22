@@ -32,7 +32,6 @@ MonoBehaviour:
     cloudShade: {r: 0.68, g: 0.68, b: 0.77, a: 1}
     stars: 0
     water:
-      shallow: {r: 0.22, g: 0.62, b: 0.72, a: 1}
-      deep: {r: 0.04, g: 0.23, b: 0.43, a: 1}
-      sky: {r: 0.76, g: 0.76, b: 0.74, a: 1}
+      shallow: {r: 0.24, g: 0.63, b: 0.62, a: 1}
+      deep: {r: 0.04, g: 0.22, b: 0.35, a: 1}
       foam: {r: 0.92, g: 0.95, b: 0.96, a: 1}

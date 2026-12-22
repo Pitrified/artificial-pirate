@@ -12,9 +12,6 @@ namespace Game.Gameplay.Water
         [Tooltip("Once the water is as deep as the settings' Deep At, or more.")]
         public Color deep;
 
-        [Tooltip("The sky the surface reflects at grazing angles.")]
-        public Color sky;
-
         [Tooltip("At the shore, on crests and in ripples.")]
         public Color foam;
     }

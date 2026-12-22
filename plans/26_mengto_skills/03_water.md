@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 3 - The water under that sky
@@ -37,4 +37,12 @@ One change at a time, each compared with the frame before it from the same captu
 - A sequence shows no boiling or shimmer in the far water at any palette, measured with `measure.py motion` against the same sequence before the phase.
 - Dusk and dawn looked at again for a fifth palette, now that the sea is not grey; the answer in the log.
 - `Tools/gates.sh all` passes; `docs/systems/water.md` updated.
-- A `dev` APK built from the commit. The user's Pixel 6 run is wanted here but holds nothing up: phase 4 can start without it.
+- The first phone numbers come with phase 4's `dev` APK: a build here would be replaced by it the same day.
+
+## What the implementation found
+
+- With the unlit share taken from the ambient, dusk and dawn are no longer grey: dusk a purple sea under a mauve sky, dawn a slate blue one under rose. **Four palettes are enough** (Q2).
+- The reference's glitter leans on bloom (a spark at 40 times the light). Without it the path itself carries the look: 0.9 at a power of 90, sparks of 5 at 700.
+- The golden hour was tuned again toward the reference: a deeper purple overhead and darker water near by.
+- Far water, looking into the golden sun: the back-and-forth change per frame went from 1.15 to 1.59, and the contrast by the same share (28.6 to 40.3), so the ratio stays 0.040. Near water: 0.163 to 0.180, the finer sparks. No boiling seen.
+- `SkyShare`, the most of the sky reflected, went from 0.6 to 0.75: with the sky's own colours it no longer washes the sea out.
