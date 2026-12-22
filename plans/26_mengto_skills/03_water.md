@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in progress
 ---
 
 # Phase 3 - The water under that sky
@@ -35,5 +35,6 @@ One change at a time, each compared with the frame before it from the same captu
 
 - The chase view at the golden hour beside the reference's `preview.jpg`, and all palettes on one sheet, sent to the user.
 - A sequence shows no boiling or shimmer in the far water at any palette, measured with `measure.py motion` against the same sequence before the phase.
+- Dusk and dawn looked at again for a fifth palette, now that the sea is not grey; the answer in the log.
 - `Tools/gates.sh all` passes; `docs/systems/water.md` updated.
 - A `dev` APK built from the commit. The user's Pixel 6 run is wanted here but holds nothing up: phase 4 can start without it.

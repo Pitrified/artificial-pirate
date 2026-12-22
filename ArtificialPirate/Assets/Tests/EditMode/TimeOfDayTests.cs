@@ -69,13 +69,13 @@ namespace Game.Tests.EditMode
             RenderSettings.reflectionIntensity = _reflections;
         }
 
-        private SO_SkyPalette Palette(float time, bool moon, float height, float toward, float intensity, Color fog)
+        private SO_SkyPalette Palette(float time, bool moon, float height, float toward, float intensity, Color horizon)
         {
             var palette = ScriptableObject.CreateInstance<SO_SkyPalette>();
             palette.Set(time, new SkyLook
             {
                 moon = moon, lightHeightDeg = height, lightTowardDeg = toward, lightIntensity = intensity,
-                lightColour = Color.white, fog = fog,
+                lightColour = Color.white, horizon = horizon, glow = Color.white,
             });
             _made.Add(palette);
             return palette;
@@ -89,7 +89,7 @@ namespace Game.Tests.EditMode
                 _day.Pin(palette.Time);
                 Assert.AreEqual(palette.Look.lightIntensity, _light.intensity, Tolerance);
                 Assert.AreEqual(palette.Look.lightHeightDeg, _light.transform.eulerAngles.x, 0.01f);
-                AssertColour(palette.Look.fog, RenderSettings.fogColor);
+                AssertColour(palette.Look.horizon, RenderSettings.fogColor);
                 Assert.AreEqual(AmbientMode.Trilight, RenderSettings.ambientMode);
             }
         }
@@ -102,15 +102,15 @@ namespace Game.Tests.EditMode
             Assert.AreEqual(35f, look.lightHeightDeg, 0.01f);
             Assert.AreEqual(-65f, look.lightTowardDeg, 0.01f);
             Assert.AreEqual(0.9f, look.lightIntensity, Tolerance);
-            AssertColour(new Color(1f, 0.5f, 0.5f, 1f).gamma, look.fog);
+            AssertColour(new Color(1f, 0.5f, 0.5f, 1f).gamma, look.horizon);
         }
 
         [Test]
         public void TheDayCloses_FromTheLastPaletteToTheFirst()
         {
             Assert.AreEqual(0.875f, _day.TimeAtStep(7), Tolerance);
-            AssertColour(new Color(0.5f, 0f, 0.5f, 1f).gamma, _day.LookAt(0.875f).fog);
-            AssertColour(Color.red, _day.LookAt(0.99999f).fog);
+            AssertColour(new Color(0.5f, 0f, 0.5f, 1f).gamma, _day.LookAt(0.875f).horizon);
+            AssertColour(Color.red, _day.LookAt(0.99999f).horizon);
         }
 
         [Test]
@@ -136,6 +136,8 @@ namespace Game.Tests.EditMode
                 if (turned > 1f)
                 {
                     Assert.Less(Mathf.Max(now.lightIntensity, before.lightIntensity), 0.02f, $"moved {turned} degrees while lit at step {i}");
+                    Assert.Less(Mathf.Max(now.bodyHeightDeg, before.bodyHeightDeg), -3f, $"the disc under the horizon at step {i}");
+                    Assert.Less(Mathf.Max(now.glow.linear.r, before.glow.linear.r), 0.03f, $"no glow at step {i}");
                 }
                 before = now;
             }

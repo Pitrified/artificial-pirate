@@ -266,6 +266,10 @@ namespace Game.Core
                 Log.Warn(LogCat.Gameplay, "GameSceneWiring: WorldStreamer or ShipController not assigned - the ship cannot run aground");
                 return;
             }
+            if (_timeOfDay != null)
+            {
+                _timeOfDay.UseWind(_world.World.WindFromDeg);
+            }
             if (_ship.TryGetComponent(out HullContact contact))
             {
                 contact.UseGround(_world.World);

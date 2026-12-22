@@ -48,7 +48,7 @@ The middle ground, with no package: a Gerstner sum in the vertex shader with the
 2. `WaterSurface` on the grid, with an `SO_WaterSettings` and the ship to follow.
 3. The seabed depth: a `WorldDepthMap` with the water, the `WorldStreamer` and the ship (`docs/systems/world.md`). Without one, the shader reads whatever depth map was set last.
 4. Optional: `WaterRipples` on the same object with `M_WaterRippleSim`, centred where things happen or following the player's ship.
-5. A procedural sky whose ground colour is the far water's, or the horizon shows a band past the grid's edge.
+5. A `TimeOfDay` with its palettes, and `M_Sky` as the skybox (`docs/systems/sky.md`): the water takes its colours from it and fades into the sky.
 
 ## Making something float
 

@@ -17,9 +17,9 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 
 | #  | Phase                          | Plan                                             | Status  |
 | -- | ------------------------------ | ------------------------------------------------ | ------- |
-| 1  | The clock and the palettes     | [`01_clock_and_palettes.md`](01_clock_and_palettes.md) | in progress |
-| 2  | The sky and the horizon        | [`02_sky.md`](02_sky.md)                         | planned |
-| 3  | The water under that sky       | [`03_water.md`](03_water.md)                     | planned |
+| 1  | The clock and the palettes     | [`01_clock_and_palettes.md`](01_clock_and_palettes.md) | done |
+| 2  | The sky and the horizon        | [`02_sky.md`](02_sky.md)                         | done |
+| 3  | The water under that sky       | [`03_water.md`](03_water.md)                     | in progress |
 | 4  | The night, the save, the phone | [`04_night_and_save.md`](04_night_and_save.md)   | planned |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
@@ -31,3 +31,5 @@ Append-only. Newest at the bottom.
 - 2026-12-22 : picked up on `feat/26_mengto_skills`; the library read from a clone at `e822e1e`, the game's light, sky, water and shadows read beside it; assessment and Q1 to Q7 in `00_start.md`.
 - 2026-12-22 : Q1 to Q7 answered and folded in; four phases planned.
 - 2026-12-22 : phase 1 - `SkyLook`, four `SO_SkyPalette` assets, `TimeOfDay` in the Game scene and the setting (nine buttons); the water's colours moved from `SO_WaterSettings` to the palettes; scene and assets written by a one-off editor method, since deleted. Saving the scene also wrote `_underwaterReach: 2` on the cannonballs, the field's default, missing from the file until now. Gates pass (EditMode 408, PlayMode 46). The settings screen had grown taller than a 20:9 phone, so its two camera groups now share a line. Captures at the eight times and sweeps across dusk and dawn: only Unity's sky jumps.
+- 2026-12-22 : phase 1 done. `dev` APK of `f523b71` played on the Pixel 10 Pro: "They look pretty good" (the user, on the times of day). Three fights at a held golden hour: GPU p50 8.8 and p95 9.8 ms (8.3 and 10.3 on the run before the change), frame p95 16.8 ms, 0 problems. That build overwrote the "before" APK of `5385023`; it is rebuilt from that commit when phase 4 needs it.
+- 2026-12-22 : phase 2 done - `Sky.hlsl`, `Sky.shader`, `T_Clouds`; the water and islands fade into `SkyColour`; the disc sets and rises. Captures at the eight times, toward the sun, across, away and up: no line at the horizon. Two fixes on the way: a flat patch inside thick clouds (the texture clipped) and compression blocks overhead (high-quality compression). Four palettes are enough for the sky; checked again after the water. Gates pass (408, 46).

@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Phase 2 - The sky and the horizon
@@ -36,3 +36,11 @@ Context: [`00_start.md`](00_start.md), depends on [`01_clock_and_palettes.md`](0
 - The question of a fifth palette is answered in the log.
 - `Tools/gates.sh all` passes; `docs/systems/sky.md` updated.
 - The sky does not jump when the light changes place, in the sweeps across dusk and dawn.
+
+## What the implementation found
+
+- Clouds, streaks and stars fit one 1024 texture, one channel each; the clouds are read twice, the second time a step toward the sun, for their lit side.
+- The disc sets and rises while the light stands still at its palette's height and fades, which reads as a sunset and keeps shadows short of the horizon.
+- The largest change of the sky in one frame of an 8 s sweep across dusk or dawn is 2.7 of 255, where the old sky jumped by about 14.
+- Turning the reflection cube off changes a ship by 1 to 2 of 255 on average, so the cube the build makes of the new sky is no risk.
+- **Four palettes are enough for the sky** (Q2): dusk is mauve and dawn a pale rose, neither grey. The sea under them is still grey, which is the water's shader (phase 3's first step); the answer is looked at once more there.

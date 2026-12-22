@@ -32,6 +32,7 @@ Shader "artificial-pirate/Water"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Sky.hlsl"
 
             TEXTURE2D(_NormalMap);      SAMPLER(sampler_NormalMap);
             TEXTURE2D(_WaterDepthMap);  SAMPLER(sampler_WaterDepthMap);
@@ -253,7 +254,7 @@ Shader "artificial-pirate/Water"
                 alpha = max(alpha, foam);
                 clip(depth - 0.02);
 
-                colour = MixFog(colour, i.fogFactor);
+                colour = MixSky(colour, i.positionWS, i.fogFactor);
                 return half4(colour, alpha);
             }
             ENDHLSL

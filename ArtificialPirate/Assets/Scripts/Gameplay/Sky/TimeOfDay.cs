@@ -6,8 +6,8 @@ namespace Game.Gameplay.Sky
     using Game.Systems;
 
     /// <summary>
-    /// The time of day: goes round the palettes and sets the scene's light, ambient, fog and the
-    /// water's colours to the blend of the two it is between. It moves only while
+    /// The time of day: goes round the palettes and sets the scene's light, ambient, fog, sky
+    /// and the water's colours to the blend of the two it is between, and drifts the clouds with the wind. It moves only while
     /// <see cref="Running"/>, which the Game scene ties to the game being played; a setting, a
     /// capture or a test can pin it. In the Editor it shows one fixed time.
     /// See docs/systems/sky.md.
@@ -15,6 +15,16 @@ namespace Game.Gameplay.Sky
     [ExecuteAlways]
     public sealed class TimeOfDay : MonoBehaviour
     {
+        private static readonly int Zenith = Shader.PropertyToID("_SkyZenith");
+        private static readonly int Middle = Shader.PropertyToID("_SkyMiddle");
+        private static readonly int Horizon = Shader.PropertyToID("_SkyHorizon");
+        private static readonly int Glow = Shader.PropertyToID("_SkyGlow");
+        private static readonly int Body = Shader.PropertyToID("_SkyBody");
+        private static readonly int BodyColour = Shader.PropertyToID("_SkyBodyColour");
+        private static readonly int CloudLit = Shader.PropertyToID("_SkyCloudLit");
+        private static readonly int CloudShade = Shader.PropertyToID("_SkyCloudShade");
+        private static readonly int CloudDrift = Shader.PropertyToID("_SkyCloudDrift");
+
         [Tooltip("The palettes, in order of their time.")]
         [SerializeField] private SO_SkyPalette[] _palettes = System.Array.Empty<SO_SkyPalette>();
 
@@ -28,6 +38,11 @@ namespace Game.Gameplay.Sky
         [Tooltip("The scene's one directional light: the sun, and the moon by night.")]
         [SerializeField] private Light _light;
 
+        [Tooltip("How fast the clouds drift with the wind, in repeats of their texture a second.")]
+        [SerializeField] private float _cloudSpeed = 0.002f;
+
+        private Vector2 _wind;
+        private Vector2 _drift;
         private bool _pinned;
         private float _pinnedTime;
 
@@ -55,6 +70,13 @@ namespace Game.Gameplay.Sky
             Apply();
         }
 
+        /// <summary>Drifts the clouds with a wind from <paramref name="fromDeg"/> (degrees clockwise from +Z).</summary>
+        public void UseWind(float fromDeg)
+        {
+            float rad = fromDeg * Mathf.Deg2Rad;
+            _wind = new Vector2(Mathf.Sin(rad), Mathf.Cos(rad)); // the texture is read upwind of where it shows
+        }
+
         /// <summary>
         /// The time of a step round the day in halves: an even step is a palette's own time, an odd
         /// one is halfway from it to the next.
@@ -78,10 +100,15 @@ namespace Game.Gameplay.Sky
             return SkyLook.Blend(_palettes[from].Look, _palettes[(from + 1) % _palettes.Length].Look, Mathf.SmoothStep(0f, 1f, t));
         }
 
-        /// <summary>Moves the clock on by <paramref name="seconds"/> while running.</summary>
+        /// <summary>Moves the clock and the clouds on by <paramref name="seconds"/> while running; a pin holds only the clock.</summary>
         internal void Advance(float seconds)
         {
-            if (Running && !_pinned)
+            if (!Running)
+            {
+                return;
+            }
+            _drift += _wind * (_cloudSpeed * seconds);
+            if (!_pinned)
             {
                 Clock = Mathf.Repeat(Clock + seconds / _dayLength, 1f);
             }
@@ -139,7 +166,16 @@ namespace Game.Gameplay.Sky
             RenderSettings.ambientEquatorColor = look.ambientEquator;
             RenderSettings.ambientGroundColor = look.ambientGround;
             RenderSettings.reflectionIntensity = look.reflections;
-            RenderSettings.fogColor = look.fog;
+            RenderSettings.fogColor = look.horizon; // what is drawn with URP's own shaders: one colour all round
+            Shader.SetGlobalColor(Zenith, look.zenith);
+            Shader.SetGlobalColor(Middle, look.middle);
+            Shader.SetGlobalColor(Horizon, look.horizon);
+            Shader.SetGlobalColor(Glow, look.glow);
+            Shader.SetGlobalVector(Body, Quaternion.Euler(look.bodyHeightDeg, look.lightTowardDeg, 0f) * Vector3.back);
+            Shader.SetGlobalColor(BodyColour, look.body);
+            Shader.SetGlobalColor(CloudLit, look.cloudLit);
+            Shader.SetGlobalColor(CloudShade, look.cloudShade);
+            Shader.SetGlobalVector(CloudDrift, new Vector4(_drift.x, _drift.y, look.stars, 0f));
             WaterSurface.UseColours(look.water);
         }
     }

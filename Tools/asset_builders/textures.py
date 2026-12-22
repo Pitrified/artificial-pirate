@@ -3,7 +3,7 @@
 Run from this folder:
 
     uv run --no-sync python textures.py water_normals   (or palette, sail_canvas, hull_planks, deck_planks, flag, hull_marks,
-                                                         spar_wood, ship_wood, rope, particles, map_icons, app_icon)
+                                                         spar_wood, ship_wood, rope, particles, clouds, map_icons, app_icon)
 
 Each texture is a function below. Tiling comes from building the height field out of
 waves with integer frequencies over the tile, so the edges meet. The same seed gives
@@ -289,6 +289,42 @@ FORT_ICON_EMBRASURE = 0.08  # an embrasure's width, as a share of the plan's wid
 FORT_ICON_SHADE = (150, 150, 150)  # the gun platform inside the walls, as the tint multiplies it
 
 
+def _tiling_puffs(size: int, cells: int, rng: np.random.Generator) -> np.ndarray:
+    """Round bumps, 1 at their middles, one at a random place in each of cells x cells squares; tiling."""
+    points = rng.uniform(0, 1, (cells, cells, 2))
+    y, x = np.mgrid[0:size, 0:size] / size * cells
+    column, row = x.astype(int), y.astype(int)
+    nearest = np.full((size, size), 9.0)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            point = points[(row + dy) % cells, (column + dx) % cells]
+            nearest = np.minimum(nearest, np.hypot(column + dx + point[..., 0] - x, row + dy + point[..., 1] - y))
+    return np.clip(1 - nearest, 0, 1)
+
+
+def clouds() -> Path:
+    """The sky's: puffy clouds' thickness in red, thin streaks in green, stars in blue; tiling."""
+    size = 1024
+    rng = np.random.default_rng(5)
+    banks = tiling_height(size, waves=60, min_freq=2, max_freq=6, falloff=1.1, seed=23) * 1.3
+    puffs = sum(weight * _tiling_puffs(size, cells, rng) for cells, weight in ((9, 0.55), (20, 0.28), (44, 0.14), (90, 0.06)))
+    thickness = np.clip(banks + puffs - 0.62, 0, None)
+    thickness = 1 - np.exp(-thickness * 1.7)  # toward 1 without reaching it: a flat top would show
+    streaks = tiling_height(size, waves=140, min_freq=2, max_freq=26, falloff=0.9, seed=31, max_freq_x=11)
+    streaks = np.clip(streaks * 1.6 - 0.15, 0, 1) * np.clip(banks * 0.8 + 0.6, 0, 1)
+    stars = np.zeros((size, size))
+    y, x = np.mgrid[0:size, 0:size]
+    for _ in range(420):
+        cx, cy = rng.uniform(4, size - 4, 2)
+        brightness, radius = rng.uniform(0.25, 1.0) ** 2, rng.uniform(0.8, 1.5)
+        x0, y0 = int(cx) - 4, int(cy) - 4
+        patch = np.s_[y0:y0 + 9, x0:x0 + 9]
+        distance = np.hypot(x[patch] - cx, y[patch] - cy)
+        stars[patch] = np.maximum(stars[patch], brightness * np.exp(-(distance / radius) ** 2))
+    rgb = np.round(np.stack([thickness, streaks, stars], axis=-1) * 255).astype(np.uint8)
+    return _save(Image.fromarray(rgb, "RGB"), "T_Clouds")
+
+
 def map_icons() -> list[Path]:
     """Each ship type's map icon: its hull from above, the widest of its waterline and its rail (past a
     tumblehome amidships, round a counter aft) from the stern's transom to
@@ -427,6 +463,7 @@ TEXTURES = {
     "ship_wood": ship_wood,
     "rope": rope,
     "particles": particles,
+    "clouds": clouds,
     "map_icons": map_icons,
     "app_icon": app_icon,
 }

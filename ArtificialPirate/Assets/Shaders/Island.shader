@@ -1,6 +1,6 @@
 // An island's ground: sand below a height and grass above it, blended over a band, read per
 // pixel from the height in the island's local space (its y is the height above the waterline).
-// Lit by the main light with its shadows, ambient and fog. Built by Game.Gameplay.World.IslandMeshBuilder.
+// Lit by the main light with its shadows, ambient, and fades into the sky. Built by Game.Gameplay.World.IslandMeshBuilder.
 Shader "Game/Island"
 {
     Properties
@@ -43,6 +43,7 @@ Shader "Game/Island"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Sky.hlsl"
 
             struct Varyings
             {
@@ -72,7 +73,7 @@ Shader "Game/Island"
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
                 half diffuse = saturate(dot(normal, sun.direction)) * sun.shadowAttenuation;
                 half3 colour = albedo * (SampleSH(normal) + sun.color * diffuse);
-                return half4(MixFog(colour, input.fogFactor), 1);
+                return half4(MixSky(colour, input.positionWS, input.fogFactor), 1);
             }
             ENDHLSL
         }
