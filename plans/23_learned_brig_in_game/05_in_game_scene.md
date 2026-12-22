@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 ---
 
 # Phase 5 - The brig in `Game.unity`
@@ -37,3 +37,15 @@ Context: [`00_start.md`](00_start.md) Q1, Q2, Q11; depends on [`04_helm_in_game.
 - The gates pass; the scene's brig engages and returns in the tests.
 - `docs/functional-specs.md` and `docs/systems/combat.md` updated.
 - The `dev` APK is built; the fight on the phone is yours, and the phase stays `in progress` until you have played it.
+
+## What the implementation found
+
+- The phone run, 2026-12-22, the `dev` APK of `5385023` on the Pixel 10 Pro, one fight: the brig sank the player.
+  The user: "It's cool I got trounced but that's kinda ok it was the first time playing".
+- The player sailed a **brig**, not the sloop v3 was trained against, and v3 won all the same:
+  27 balls hit the player in three volleys of 9, about 5.7 s apart; the player hit back with 16 in two volleys and left it at health 0.4.
+  From the first hit to the player sinking took 12.5 s.
+  One fight against another ship type, not a test of it: `combat.md` keeps saying other types are untested.
+- Frame time over 76 s of play: p50 16.8 ms, p95 16.8 ms, one frame over 33 ms; GPU p50 8.3 ms, p95 10.3 ms. No problems in the report.
+- Not seen on the phone: the brig going back to its circle (the player sank first; the EditMode tests cover it), and a fight close to a shore.
+  The land rays close in are still untested in the game (`04_helm_in_game.md`).

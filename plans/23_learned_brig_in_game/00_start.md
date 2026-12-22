@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 priority: 0
 description: |
   Put the learned brig captain into the real game scene against the player. The simulator gains

@@ -20,7 +20,7 @@ Analysis and decisions in [`00_start.md`](00_start.md).
 | 2  | Forts in the simulator         | [`02_forts.md`](02_forts.md)                  | done |
 | 3  | Train v3                       | [`03_train_v3.md`](03_train_v3.md)            | done        |
 | 4  | The helm in the game           | [`04_helm_in_game.md`](04_helm_in_game.md)    | done        |
-| 5  | The brig in `Game.unity`       | [`05_in_game_scene.md`](05_in_game_scene.md)  | in progress |
+| 5  | The brig in `Game.unity`       | [`05_in_game_scene.md`](05_in_game_scene.md)  | done        |
 
 Status values: draft / planned / in progress / done / superseded / discarded.
 
@@ -41,3 +41,4 @@ Append-only. Newest at the bottom.
 - 2026-12-21 : phase 4 done - `cf31506` the helm observes the 26 inputs (parity with the simulator, 9 cases, 2.4e-7), v3 replaces v1 and v2 in `Assets/Settings`; `a7a0c0f` captures by the start island, the fort and a chase to land, each replayed in the simulator by `replay.py`: every game number within the simulator's range over 20 streams, the brig never grounds. Gates: compile 0/0, EditMode 393/393, PlayMode 43/43; pytest 230.
 - 2026-12-21 : phase 5 review - `ShipDamage.Damaged` cannot tell a ball from a ram or a grounding, so a hit engages only with an enemy within the search radius (an engaged helm with no enemy would stop the ship); the scene edit as a one-off editor method deleted before the commit. Otherwise the plan holds.
 - 2026-12-21 : phase 5 code in `5385023` (the switch in `LearnedHelm`, the scene's SailingBrig template, spec and combat.md; gates: compile 0/0, EditMode 402/402, PlayMode 45/45); `dev` APK built from it (84.8 MB). Waiting for the fight on the phone.
+- 2026-12-22 : phase 5 done - the user's fight on the phone: sailing a brig, sunk by the learned brig in 12.5 s from the first hit, 27 hits against 16; 60 fps held. The return to the circle and a fight close to a shore were not seen on the phone. All phases done; the branch waits for the merge.
